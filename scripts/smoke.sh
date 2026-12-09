@@ -7,7 +7,10 @@ BASE="${1:-http://localhost:8080}"
 fail=0
 
 check() { # descrição, esperado, obtido
-  if [ "$2" = "$3" ]; then echo "  ok   $1 ($3)"; else echo "  FAIL $1: esperado $2, obtido $3"; fail=1; fi
+  local description="$1"
+  local expected="$2"
+  local actual="$3"
+  if [[ "$actual" == "$expected" ]]; then echo "  ok   $description ($actual)"; else echo "  FAIL $description: esperado $expected, obtido $actual"; fail=1; fi
 }
 get_status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 post_department() { # corpo JSON [cabeçalhos extras...]
@@ -33,4 +36,4 @@ s=$(post_department "$body_dup");               check "nome duplicado" 409 "$s"
 s=$(post_department "$body_invalid");           check "campos inválidos" 400 "$s"
 s=$(post_department '{}' -H 'API-Version: 2');  check "versão de API não suportada" 400 "$s"
 
-if [ "$fail" -eq 0 ]; then echo "SMOKE OK"; else echo "SMOKE FALHOU"; exit 1; fi
+if [[ "$fail" -eq 0 ]]; then echo "SMOKE OK"; else echo "SMOKE FALHOU"; exit 1; fi
