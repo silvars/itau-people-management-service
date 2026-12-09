@@ -9,7 +9,7 @@
 | Ferramenta / modelo | Agente assistente usando Copilot SDK no VS Code / modelo não identificado |
 | Branch do baseline (descartável) | `experiment/phase-4-3-outbox-baseline`, criada de `main` em `b63e206` |
 | Branch da skill | `feat/phase-4-3-event-driven-outbox-skill`, criada de `main` em `b63e206` |
-| Hash de referência do baseline | **Pendente** — o baseline foi implementado no working tree e guardado (`git stash -u`) para liberar a branch; commit **não autorizado nesta rodada**. Quando autorizado, o hash deste commit passa a ser a referência de arquivamento |
+| Hash de referência do baseline | `0c675ce` (commit único na branch `experiment/phase-4-3-outbox-baseline`, autorizado e publicado nesta mesma rodada) |
 | Execução | Nenhuma (`Maven`, `Docker`, testes) — só leitura/inspeção estática, por restrição explícita do autor |
 
 ## 1. Estado inicial do repositório (Etapa A)
@@ -99,7 +99,7 @@ Relay, Kafka, DLT e consumidor **não existem** neste diagrama — são as fatia
 - **Problemas identificados**: P1–P9 (seção 5); hipóteses em aberto (seção 6).
 - **Limitações da análise estática**: nada foi confirmado contra PostgreSQL/Kafka reais; a hipótese mais importante não confirmada é a atomicidade real (seção 6, linha 1). O próprio baseline se apoiou em ADRs já bastante detalhadas (0006/0007/0015) — um engenheiro realmente partindo do zero, sem esses ADRs, enfrentaria mais decisões do que esta baseline revelou; isso é uma limitação do experimento, não um resultado a esconder.
 - **O que não deve ser repetido na implementação definitiva (fatia 4.4)**: serialização manual de JSON (trocar por Jackson, declarado explicitamente em `infrastructure/pom.xml`); gerar um novo `UUID.randomUUID()` para o PK da linha de outbox quando `envelope.eventId()` já serve a esse propósito (achado menor, não listado como P# por ser estilístico, registrado aqui para não se perder); deixar a pergunta do mapeamento de `seq` para depois do relay estar pela metade — resolver antes de escrever a consulta `SELECT ... FOR UPDATE SKIP LOCKED`.
-- **Hash de referência**: pendente de autorização de commit (ver tabela de metadados). A branch `experiment/phase-4-3-outbox-baseline` está preservada no working tree local (`git stash -u`), não integrada à `main`, e não será integrada.
+- **Hash de referência**: `0c675ce` — commit único na branch `experiment/phase-4-3-outbox-baseline`, publicada em `origin` (push autorizado nesta rodada). A branch está preservada, não integrada à `main`, e não deve ser integrada.
 
 ## 8. Criação da skill 8 v1 (Etapa E)
 
@@ -129,7 +129,7 @@ As skills 1–7 **não foram alteradas** (confirmado: nenhuma mudança em `.clau
 
 ## 11. Pendências para a Fase 4.4
 
-1. Commitar (sob autorização) a branch `experiment/phase-4-3-outbox-baseline` para fixar o hash de referência, **sem mergeá-la**.
+1. ~~Commitar a branch `experiment/phase-4-3-outbox-baseline` para fixar o hash de referência~~ — feito nesta rodada (`0c675ce`, push autorizado).
 2. Implementar o outbox real: declarar Jackson em `infrastructure/pom.xml`; resolver o mapeamento de `seq`; decidir entre aceitar o padrão de teste "em `app/src/test`" ou dar a `infrastructure` suas próprias dependências de teste.
 3. `OutboxAtomicityExperimentIT` (ou um IT equivalente, escrito do zero contra o outbox real) precisa rodar contra PostgreSQL real para confirmar a hipótese de atomicidade (seção 6).
 4. Relay (`@Scheduled`, `SELECT ... FOR UPDATE SKIP LOCKED`), `MessagePublisher` (Kafka + in-process), consumidor idempotente e DLT — nada disso foi tocado nesta fatia, por restrição explícita.
