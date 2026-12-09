@@ -94,6 +94,7 @@ O resultado acima vale **apenas** para o commit `2172814`. Execuções posterior
 | [48213446917](https://github.com/silvars/itau-people-management-service/actions/runs/48213446917) | `pull_request` (#10) | `42aec52` | *success*; o log do `quality` mostra "15 passaram, 0 falharam" (testes do script de migrations) e a checagem de migrations OK |
 | [48213961178](https://github.com/silvars/itau-people-management-service/actions/runs/48213961178) | `push` na `main` | `5246c19` (merge do #10) | workflow *success* (os jobs não foram reinspecionados um a um) |
 | [48214556039](https://github.com/silvars/itau-people-management-service/actions/runs/48214556039) | `pull_request` (#11) | `2637ad5` | workflow *success*; `build-test`, `quality` e SonarCloud *success* (fatia 3.3; esta execução **não** valida permissões de agente) |
+| [48221973378](https://github.com/silvars/itau-people-management-service/actions/runs/48221973378) | `push` na `main` | `9da76e6` (merge da PR #11) | `build-test` e `quality` *success* |
 
 O PR #10 foi mergeado em 2026-12-08 às 23:32:46 (merge commit `5246c19`).
 

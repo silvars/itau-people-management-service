@@ -29,7 +29,7 @@ Comandos úteis para repetir: `git log --no-merges --format=%h` + `git show -s -
 | — `9ce8a19` | — | — | — | **commit direto na `main`** (22:57:58) | **sem PR; instrução não localizada nos registros** (G-01) |
 | #9 ArchUnit (3.1) | 23:06:13 | 23:06:34 | `c9b6a3e` | ***squash*** | criado e mergeado pela conta `silvars`, não por comando da sessão |
 | #10 quality gates (3.2) | 23:20:23 | 23:32:46 | `5246c19` | merge commit | merge pelo agente; método escolhido pelo agente (G-19) |
-| #11 agent config (3.3) | 23:37:16 | — | — | — | **aberto** |
+| #11 agent config (3.3) | 23:37:16 | 00:34:56 (2026-12-09) | `9da76e6` | merge commit | **mergeada com ressalva** (validação real no Claude Code pendente); merge pelo agente, autorizado pelo autor (00:27) |
 
 Tag `baseline/phase-2-department` → `77edd11` (anotada). As datas dos commits das Fases 0–2b se agrupam (21:08–21:11): o histórico Git **não** mostra quando o trabalho foi feito (o índice de sessões já diz que os commits vieram depois das sessões).
 
@@ -140,6 +140,13 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 - **Novos registros:** Intervenção 8 (candidata, implementação), O-26, lição L16. A contagem de candidatas passa a 4; a classificação continua do autor.
 - **Validação real no Claude Code: PENDENTE** (casos 1–24; Claude Code ausente, reverificado às 00:18). A regra exata de `JAVA_HOME` depende dela.
 - Continuam pendentes [A] os demais itens do §5; a descrição do PR #11 **não** foi alterada.
+
+## 7.2 Atualização de 2026-12-09, 00:45 (encerramento da 3.3)
+
+- PR #11 **mergeada com ressalva** (`9da76e6`); a ressalva (validação real no Claude Code) **continua pendente**; branch da 3.3 apagada após confirmar o merge; `feat/phase-3-1-archunit` (local) preservada.
+- **3.4 iniciada** (rascunho de fundamentação, sem PR); bloqueada pela revisão do autor. Nota: [encerramento e início](2026-12-09-phase-3-3-closure-and-3-4-start.md).
+- Novos registros: decisões 52–53, Intervenção 9 (candidata), O-27, L17. Candidatas a intervenção: 5 (classificação do autor).
+- Pendentes [A] inalterados: G-01 a G-04, G-09, G-14 a G-23, procedência do `AGENTS.md` e decisão `merge`: `deny` × `ask`.
 
 ## 8. O que esta auditoria **não** provou
 

@@ -12,7 +12,7 @@
 | Skills usadas | **Nenhuma** (não existem) |
 | Objetivo | Implementar **exclusivamente** a 3.3 do [plano](../engineering/phase-3-plan.md): instruções sempre carregadas e permissões do agente, sem antecipar skills (3.4) nem `kit-lint` (3.5) |
 | Instrução do autor (23:32:33) | "Implemente exclusivamente o que pertence à 3.3, sem antecipar a Phase 3.4 (skills) ou a 3.5 (kit-lint)." · "Faça os commits, push e abra um PR para `main`." · "**Não faça merge da Phase 3.3.** Aguarde minha revisão e o OK." |
-| Commits / PR | `2637ad5` (implementação), `c55511c` (documentação e auditoria), `38f6b73` (rodada de 23:54) e o commit da rodada de 00:15 (ver `git log` do PR) → PR [#11](https://github.com/silvars/itau-people-management-service/pull/11), **aberto, não mergeado** |
+| Commits / PR | `2637ad5` (implementação), `c55511c` (documentação e auditoria), `38f6b73` (rodada de 23:54) e o commit da rodada de 00:15 (ver `git log` do PR) → PR [#11](https://github.com/silvars/itau-people-management-service/pull/11), **mergeada com ressalva** em 2026-12-09 00:34:56 (merge commit `9da76e6`); ver [nota de encerramento](2026-12-09-phase-3-3-closure-and-3-4-start.md) |
 | Export | **Não houve** exportação nem sanitização de transcrição. Evidências locais não versionadas: logs em `files/` e *refs* `refs/agents/*` |
 
 ## Arquivos produzidos (implementação, `2637ad5`)
@@ -76,4 +76,4 @@ Critérios atendidos **com ressalva**: schema ✔, CI de build ✔, `./mvnw veri
 - Não é possível provar a identidade da ferramenta nem o modelo.
 - Autoria do `AGENTS.md` original e autoria das revisões (autor × ChatGPT) desconhecidas.
 - Sem transcrição; logs fora do repositório.
-- Não há aprovação, conclusão ou merge da 3.3.
+- A 3.3 foi **mergeada com ressalva** (PR #11, `9da76e6`); **não** é "concluída sem pendências": validação real no Claude Code, `kit-lint` (3.5) e procedência do `AGENTS.md` seguem pendentes.
