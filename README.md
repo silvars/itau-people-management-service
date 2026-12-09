@@ -109,6 +109,10 @@ make test         # build completo: unitários + integração com PostgreSQL rea
 
 Relatórios de cobertura: `app/target/site/jacoco-aggregate/index.html`. Mutation testing do domínio (sob demanda): `./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage`.
 
+### Quality gates
+
+`make test` (= `./mvnw verify`) também executa **Spotless** (formatação), os gates de cobertura **G1/G2** (`domain` e `application`: ≥ 90% linhas / ≥ 80% ramos) e **G3** (agregado ≥ 80% linhas). Atalhos: `make format` (aplica a formatação), `make format-check`, `make check-migrations` e `make hooks` (pre-commit opcional). O CI (`build-test` e `quality`) roda os mesmos comandos. Detalhes, limitações e evidências: [quality-gates](docs/engineering/quality-gates.md).
+
 ### Validar um "clone novo"
 
 ```bash
@@ -153,7 +157,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Agent Engineering Kit
 
-**Ainda não criado.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Nenhuma fatia foi implementada e nenhuma skill existe; cada skill só será criada depois de vinculada a um fundamento revisado pelo autor. Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
+**Ainda não criado.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Implementadas as fatias 3.1 (ArchUnit) e 3.2 ([quality gates](docs/engineering/quality-gates.md)); nenhuma skill existe; cada skill só será criada depois de vinculada a um fundamento revisado pelo autor. Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
 
 ## Estado do projeto
 
@@ -163,6 +167,8 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | `POST /departments` (domínio, caso de uso, JPA, REST, erros RFC 9457) | ✅ Fase 2 encerrada e aprovada (baseline revisado) |
 | Modo local (H2) e modo Compose (API + PostgreSQL), smoke e validação de clone | ✅ ([evidência](docs/ai-sessions/2026-12-08-phase-2b-local-run.md)) |
 | Kafka no Compose (**obrigatório** no Compose completo), Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
-| ArchUnit, Spotless, gates de cobertura (fatia 3.1); CI, hooks (3.2); `AGENTS.md` (3.3); skills e `kit-lint` (3.4–3.5) | ⏳ Fase 3 aprovada por fatias; **nenhuma iniciada** |
+| ArchUnit (fatia 3.1) | ✅ |
+| Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ ([quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
+| `AGENTS.md` (3.3); skills e `kit-lint` (3.4–3.5) | ⏳ Fase 3 aprovada por fatias; **não iniciadas** |
 
 Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md).
