@@ -44,7 +44,7 @@ make down                    # = docker compose down -v  (para e remove contêin
 
 `--wait` só retorna quando **todos** os serviços estão saudáveis. A ordem é garantida por healthcheck: o PostgreSQL precisa estar `healthy` (`pg_isready`) para a API iniciar, e a API só é dada como pronta quando `/actuator/health` responde. O Flyway migra o banco e carrega o seed ao subir. A primeira execução baixa imagens e compila (~3 min); as seguintes usam cache.
 
-Portas: `APP_PORT` (padrão 8080) e `POSTGRES_PORT` (5432), ex.: `APP_PORT=9090 make up`. Credenciais do compose são **sintéticas**.
+Portas: `APP_PORT` (padrão 8080) e `POSTGRES_PORT` (5432), ex.: `APP_PORT=9090 make up`. A senha do PostgreSQL vem de `POSTGRES_PASSWORD` (padrão sintético `people`, só para desenvolvimento).
 
 ## Pré-requisitos
 
