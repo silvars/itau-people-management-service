@@ -20,6 +20,15 @@ spring:
 people:
   api:
     problem-type-base-uri: https://people-management.example/problems/
+  outbox:
+    relay:
+      # Desligado por padrão: ativado explicitamente nos perfis que rodam de verdade (local,
+      # docker) e nos próprios testes do relay, para não mudar o comportamento dos ITs existentes
+      # (que não ativam perfil nenhum e carregam este arquivo).
+      enabled: false
+      fixed-delay-ms: 500
+      batch-size: 50
+      max-attempts: 5
 
 springdoc:
   swagger-ui:

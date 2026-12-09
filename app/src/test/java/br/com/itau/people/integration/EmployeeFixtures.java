@@ -40,9 +40,13 @@ final class EmployeeFixtures {
 
   /**
    * Colaborador referencia departamento e cargo por FK: apagar na ordem inversa. Os ITs de
-   * departamento e de cargo também fazem {@code delete from}, então nada pode sobrar daqui.
+   * departamento e de cargo também fazem {@code delete from}, então nada pode sobrar daqui. {@code
+   * outbox_events} não tem FK para {@code employees}, mas precisa ser limpa aqui também (fatia
+   * 4.4): sem isso, linhas de testes anteriores ficariam visíveis para o relay e para asserções de
+   * outros testes que rodam contra o mesmo container Postgres estático.
    */
   static void clean(JdbcClient jdbc) {
+    jdbc.sql("delete from outbox_events").update();
     jdbc.sql("delete from employees").update();
     jdbc.sql("delete from departments").update();
     jdbc.sql("delete from positions").update();

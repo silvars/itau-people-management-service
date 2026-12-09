@@ -7,6 +7,7 @@ import br.com.itau.people.application.employee.usecase.ListEmployees;
 import br.com.itau.people.application.employee.usecase.SearchEmployeesByDepartment;
 import br.com.itau.people.application.organization.usecase.CreateDepartment;
 import br.com.itau.people.application.organization.usecase.CreatePosition;
+import br.com.itau.people.application.shared.DomainEventPublisher;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.domain.employee.EmployeeHiringService;
 import br.com.itau.people.domain.employee.EmployeeRepository;
@@ -71,14 +72,21 @@ class UseCaseConfiguration {
 
   @Bean
   CreateEmployee createEmployee(
-      EmployeeRepository employees, EmployeeHiringService hiring, IdGenerator ids, Clock clock) {
-    return new CreateEmployee(employees, hiring, ids, clock);
+      EmployeeRepository employees,
+      EmployeeHiringService hiring,
+      DomainEventPublisher eventPublisher,
+      IdGenerator ids,
+      Clock clock) {
+    return new CreateEmployee(employees, hiring, eventPublisher, ids, clock);
   }
 
   @Bean
   DeactivateEmployee deactivateEmployee(
-      EmployeeRepository employees, IdGenerator ids, Clock clock) {
-    return new DeactivateEmployee(employees, ids, clock);
+      EmployeeRepository employees,
+      DomainEventPublisher eventPublisher,
+      IdGenerator ids,
+      Clock clock) {
+    return new DeactivateEmployee(employees, eventPublisher, ids, clock);
   }
 
   @Bean

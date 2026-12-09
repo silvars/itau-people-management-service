@@ -4,6 +4,7 @@ import br.com.itau.people.application.employee.CreateEmployeeCommand;
 import br.com.itau.people.application.employee.EmployeeErrors;
 import br.com.itau.people.application.employee.EmployeeView;
 import br.com.itau.people.application.shared.CommandUseCase;
+import br.com.itau.people.application.shared.DomainEventPublisher;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.application.shared.InvalidRequestException;
 import br.com.itau.people.application.shared.InvalidRequestException.FieldError;
@@ -25,20 +26,26 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Cadastra um colaborador (RF-01, RN-01…RN-04). Os eventos acumulados pelo agregado ainda não são
- * publicados: o outbox entra na fatia 4.4.
+ * Cadastra um colaborador (RF-01, RN-01…RN-04). Publica {@code EmployeeCreatedEvent} via Outbox
+ * (ADR-0006) depois de gravar o agregado, ainda dentro desta transação (ADR-0015).
  */
 public class CreateEmployee implements CommandUseCase {
 
   private final EmployeeRepository employees;
   private final EmployeeHiringService hiring;
+  private final DomainEventPublisher eventPublisher;
   private final IdGenerator ids;
   private final Clock clock;
 
   public CreateEmployee(
-      EmployeeRepository employees, EmployeeHiringService hiring, IdGenerator ids, Clock clock) {
+      EmployeeRepository employees,
+      EmployeeHiringService hiring,
+      DomainEventPublisher eventPublisher,
+      IdGenerator ids,
+      Clock clock) {
     this.employees = employees;
     this.hiring = hiring;
+    this.eventPublisher = eventPublisher;
     this.ids = ids;
     this.clock = clock;
   }
@@ -68,6 +75,9 @@ public class CreateEmployee implements CommandUseCase {
               ids.next(),
               clock.instant().truncatedTo(ChronoUnit.MICROS));
       employees.save(employee);
+      // pullDomainEvents() uma única vez, depois do save: mesma transação do caso de uso: se a
+      // escrita do outbox falhar, a exceção propaga e o agregado também sofre rollback.
+      employee.pullDomainEvents().forEach(eventPublisher::publish);
     } catch (DomainException e) {
       throw EmployeeErrors.translate(e);
     }

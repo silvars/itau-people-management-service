@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.itau.people.application.employee.usecase.CreateEmployee;
 import br.com.itau.people.application.shared.ConflictException;
+import br.com.itau.people.application.shared.DomainEventPublisher;
 import br.com.itau.people.application.shared.ErrorCode;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.application.shared.InvalidRequestException;
@@ -16,7 +17,6 @@ import br.com.itau.people.domain.employee.EmployeeHiringService;
 import br.com.itau.people.domain.employee.EmployeeStatus;
 import br.com.itau.people.domain.organization.DepartmentId;
 import br.com.itau.people.domain.organization.PositionId;
-import br.com.itau.people.domain.shared.DomainEvent;
 import br.com.itau.people.domain.shared.DomainException;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,12 +38,17 @@ class CreateEmployeeTest {
   private final InMemoryEmployeeRepository employees = new InMemoryEmployeeRepository();
   private final KnownDepartments departments = new KnownDepartments();
   private final KnownPositions positions = new KnownPositions();
+  private final RecordingDomainEventPublisher eventPublisher = new RecordingDomainEventPublisher();
   private final Deque<UUID> generated = new ArrayDeque<>(List.of(EMPLOYEE_ID, EVENT_ID));
   private final IdGenerator ids = generated::remove;
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final CreateEmployee useCase =
       new CreateEmployee(
-          employees, new EmployeeHiringService(employees, departments, positions), ids, clock);
+          employees,
+          new EmployeeHiringService(employees, departments, positions),
+          eventPublisher,
+          ids,
+          clock);
 
   private CreateEmployeeCommand command(String email) {
     return new CreateEmployeeCommand("  Ana Souza (sintético) ", email, DEPARTMENT_ID, POSITION_ID);
@@ -87,7 +92,50 @@ class CreateEmployeeTest {
 
     Employee saved = employees.saved.get(0);
     assertThat(saved.id().value()).isEqualTo(EMPLOYEE_ID);
-    assertThat(saved.pullDomainEvents()).extracting(DomainEvent::eventId).containsExactly(EVENT_ID);
+    assertThat(saved.pullDomainEvents()).isEmpty(); // já publicado (e drenado) pelo execute()
+  }
+
+  @Test
+  void publishesTheCreatedEventAfterSavingTheEmployee() {
+    knownReferences();
+
+    useCase.execute(command("ana@example.test"));
+
+    assertThat(eventPublisher.published).hasSize(1);
+    assertThat(eventPublisher.published.get(0))
+        .isInstanceOfSatisfying(
+            br.com.itau.people.domain.employee.EmployeeCreatedEvent.class,
+            event -> {
+              assertThat(event.eventId()).isEqualTo(EVENT_ID);
+              assertThat(event.employeeId().value()).isEqualTo(EMPLOYEE_ID);
+              assertThat(event.departmentId().value()).isEqualTo(DEPARTMENT_ID);
+              assertThat(event.positionId().value()).isEqualTo(POSITION_ID);
+              assertThat(event.status()).isEqualTo(EmployeeStatus.ACTIVE);
+            });
+  }
+
+  /**
+   * Prova por unidade (fake) que a exceção da publicação não é mascarada; a prova real de rollback
+   * do agregado exige transação de verdade (ver {@code OutboxAtomicityIT}, PostgreSQL real).
+   */
+  @Test
+  void aFailureWhilePublishingIsNotSwallowed() {
+    knownReferences();
+    RuntimeException publishFailure = new RuntimeException("falha simulada de publicação");
+    DomainEventPublisher failingPublisher =
+        event -> {
+          throw publishFailure;
+        };
+    CreateEmployee useCaseWithFailingPublisher =
+        new CreateEmployee(
+            employees,
+            new EmployeeHiringService(employees, departments, positions),
+            failingPublisher,
+            ids,
+            clock);
+
+    assertThatThrownBy(() -> useCaseWithFailingPublisher.execute(command("ana@example.test")))
+        .isSameAs(publishFailure);
   }
 
   @Test
@@ -148,6 +196,7 @@ class CreateEmployeeTest {
             ConflictException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.EMPLOYEE_EMAIL_ALREADY_REGISTERED));
     assertThat(employees.saved).hasSize(1);
+    assertThat(eventPublisher.published).hasSize(1); // só o 1º evento, da criação bem-sucedida
   }
 
   @Test
@@ -160,14 +209,20 @@ class CreateEmployeeTest {
             throw new EmployeeEmailAlreadyRegisteredException();
           }
         };
+    RecordingDomainEventPublisher racingEventPublisher = new RecordingDomainEventPublisher();
     CreateEmployee racingUseCase =
         new CreateEmployee(
-            racing, new EmployeeHiringService(racing, departments, positions), ids, clock);
+            racing,
+            new EmployeeHiringService(racing, departments, positions),
+            racingEventPublisher,
+            ids,
+            clock);
 
     assertThatThrownBy(() -> racingUseCase.execute(command("ana@example.test")))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.EMPLOYEE_EMAIL_ALREADY_REGISTERED));
+    assertThat(racingEventPublisher.published).isEmpty(); // save() falhou antes do publish()
   }
 
   @Test
@@ -183,7 +238,11 @@ class CreateEmployeeTest {
         };
     CreateEmployee failingUseCase =
         new CreateEmployee(
-            failing, new EmployeeHiringService(failing, departments, positions), ids, clock);
+            failing,
+            new EmployeeHiringService(failing, departments, positions),
+            new RecordingDomainEventPublisher(),
+            ids,
+            clock);
 
     assertThatThrownBy(() -> failingUseCase.execute(command("ana@example.test")))
         .isSameAs(unmapped);

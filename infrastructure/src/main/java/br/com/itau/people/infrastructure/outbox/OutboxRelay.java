@@ -1,0 +1,160 @@
+package br.com.itau.people.infrastructure.outbox;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Relay do Outbox (ADR-0006): a cada {@code fixed-delay-ms}, abre uma transação própria ({@link
+ * TransactionTemplate}, não o marcador de caso de uso — ADR-0015, L7, "código fora de caso de uso
+ * usa `TransactionTemplate` próprio"), seleciona um lote de linhas {@code PENDING} com {@code
+ * SELECT ... FOR UPDATE SKIP LOCKED} (concorrência real só em PostgreSQL; H2 diverge, ADR-0006) e
+ * tenta publicar cada uma. Sucesso marca {@code PUBLISHED}; falha incrementa {@code attempts} e
+ * marca {@code FAILED} só ao esgotar o limite — uma linha com falha não bloqueia as demais do lote.
+ *
+ * <p>Desligado por padrão ({@code people.outbox.relay.enabled=false} em `application.yml`): ativado
+ * explicitamente em `application-docker.yml` e nos testes do próprio relay, para não mudar o
+ * comportamento dos ITs existentes (que carregam o perfil padrão).
+ *
+ * <p>Usa {@code JdbcClient} direto (não o repositório JPA de escrita): o Spring Data JPA não
+ * expressa {@code SKIP LOCKED} de forma natural/portável; a leitura e a atualização de estado do
+ * relay são SQL explícito, separadas do {@code OutboxDomainEventPublisher} (que só insere).
+ */
+@Component
+@ConditionalOnProperty(prefix = "people.outbox.relay", name = "enabled", havingValue = "true")
+class OutboxRelay {
+
+  private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
+
+  private final JdbcClient jdbc;
+  private final TransactionTemplate transactionTemplate;
+  private final MessagePublisher publisher;
+  private final ObjectMapper objectMapper;
+  private final int batchSize;
+  private final int maxAttempts;
+
+  OutboxRelay(
+      JdbcClient jdbc,
+      PlatformTransactionManager transactionManager,
+      MessagePublisher publisher,
+      ObjectMapper objectMapper,
+      @Value("${people.outbox.relay.batch-size:50}") int batchSize,
+      @Value("${people.outbox.relay.max-attempts:5}") int maxAttempts) {
+    this.jdbc = jdbc;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
+    this.publisher = publisher;
+    this.objectMapper = objectMapper;
+    this.batchSize = batchSize;
+    this.maxAttempts = maxAttempts;
+  }
+
+  @Scheduled(fixedDelayString = "${people.outbox.relay.fixed-delay-ms:500}")
+  void pollAndPublish() {
+    transactionTemplate.executeWithoutResult(status -> processBatch());
+  }
+
+  private void processBatch() {
+    for (PendingRow row : selectPendingBatch()) {
+      try {
+        publisher.publish(row.aggregateId().toString(), buildEnvelopeJson(row));
+        markPublished(row.id());
+      } catch (RuntimeException e) {
+        // Uma linha com falha não impede as demais do lote (ADR-0006): o erro é absorvido aqui,
+        // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira.
+        markFailedAttempt(row, e);
+      }
+    }
+  }
+
+  private List<PendingRow> selectPendingBatch() {
+    return jdbc.sql(
+            "select id, aggregate_type, aggregate_id, event_type, schema_version, payload, "
+                + "occurred_at, attempts from outbox_events "
+                + "where status = 'PENDING' order by seq limit :batchSize for update skip locked")
+        .param("batchSize", batchSize)
+        .query((rs, rowNum) ->
+            new PendingRow(
+                rs.getObject("id", UUID.class),
+                rs.getString("aggregate_type"),
+                rs.getObject("aggregate_id", UUID.class),
+                rs.getString("event_type"),
+                rs.getInt("schema_version"),
+                rs.getString("payload"),
+                rs.getTimestamp("occurred_at").toInstant(),
+                rs.getInt("attempts")))
+        .list();
+  }
+
+  private void markPublished(UUID id) {
+    // published_at é timestamp with time zone (migration V4); o pgjdbc não infere o tipo SQL para
+    // java.time.Instant via setObject — OffsetDateTime em UTC é o tipo que ele reconhece.
+    jdbc.sql("update outbox_events set status = 'PUBLISHED', published_at = :now where id = :id")
+        .param("now", OffsetDateTime.now(ZoneOffset.UTC))
+        .param("id", id)
+        .update();
+  }
+
+  private void markFailedAttempt(PendingRow row, RuntimeException error) {
+    int attempts = row.attempts() + 1;
+    String status = attempts >= maxAttempts ? "FAILED" : "PENDING";
+    String message = truncate(String.valueOf(error.getMessage()), 500);
+    log.warn(
+        "outbox.relay.publish_failed id={} attempts={} status={}",
+        row.id(),
+        attempts,
+        status,
+        error);
+    jdbc.sql(
+            "update outbox_events set attempts = :attempts, last_error = :error, status = :status "
+                + "where id = :id")
+        .param("attempts", attempts)
+        .param("error", message)
+        .param("status", status)
+        .param("id", row.id())
+        .update();
+  }
+
+  private String buildEnvelopeJson(PendingRow row) {
+    try {
+      ObjectNode envelope = objectMapper.createObjectNode();
+      envelope.put("eventId", row.id().toString());
+      envelope.put("eventType", row.eventType());
+      envelope.put("schemaVersion", row.schemaVersion());
+      envelope.put("occurredAt", row.occurredAt().toString());
+      envelope.put("aggregateType", row.aggregateType());
+      envelope.put("aggregateId", row.aggregateId().toString());
+      envelope.set("payload", objectMapper.readTree(row.payload()));
+      return objectMapper.writeValueAsString(envelope);
+    } catch (JacksonException e) {
+      throw new IllegalStateException("Falha ao montar o envelope para publicação", e);
+    }
+  }
+
+  private static String truncate(String value, int max) {
+    return value.length() <= max ? value : value.substring(0, max);
+  }
+
+  private record PendingRow(
+      UUID id,
+      String aggregateType,
+      UUID aggregateId,
+      String eventType,
+      int schemaVersion,
+      String payload,
+      Instant occurredAt,
+      int attempts) {}
+}
