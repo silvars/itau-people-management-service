@@ -63,6 +63,12 @@
       <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Kafka real nos ITs de mensageria (fatia 4.5); versão gerenciada pelo BOM do Spring Boot -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-kafka</artifactId>
+      <scope>test</scope>
+    </dependency>
     <!-- Regras de arquitetura (Fase 3.1): só o `app` enxerga todos os módulos -->
     <dependency>
       <groupId>com.tngtech.archunit</groupId>

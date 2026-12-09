@@ -18,7 +18,7 @@ O desafio exige rodar "com ou sem container", `Dockerfile` e `docker-compose.yml
    | Comando | `make local` | `make up` (`docker compose up -d --build --wait`) |
    | Perfil | `local` | `docker` |
    | Banco | H2 em memória (modo PostgreSQL) | PostgreSQL 17 |
-   | Mensageria | — (Fase 4: adaptador em processo) | — hoje; **Kafka a partir da fatia 4.5** |
+   | Mensageria | adaptador em processo (fatia 4.5; só demonstração) | Kafka (KRaft, nó único; fatia 4.5) |
    | Docker | **não** | sim |
    | Serve para | demonstrar fluxos básicos | demonstrar com banco real, healthchecks e ordem de subida |
 
@@ -57,3 +57,7 @@ O autor **confirmou** que o **Compose completo mantém PostgreSQL e Kafka**, con
 ## Como é protegida e skills relacionadas
 
 `LocalModeSmokeTest`, `DepartmentPersistenceIT` (seed ausente no padrão), `scripts/smoke.sh`, `scripts/verify-clean-start.sh` (com teste negativo registrado), CI `clean-start`. Skills: `testing-and-verification` (comandos de execução e a regra de evidência), `persistence-and-migrations` (seed).
+
+## Atualização (fatia 4.5, 2026-12-09; proposta, não validada por execução)
+
+Kafka entrou no Compose junto do adaptador que o usa (item 9 cumprido; EXE-11 **implementado, pendente de validação real**): serviço `kafka` (`apache/kafka:4.0.0`, KRaft, nó único; imagem do spike) com *healthcheck* (`kafka-broker-api-versions.sh`) e `depends_on: service_healthy` na API; `KAFKA_PORT` (padrão 9092) só para depuração a partir do host. Os tópicos são declarados pela API na subida (`NewTopic`, retenção de 7 dias; `spring.kafka.admin.fail-fast=true` no perfil `docker`), **não** por serviço *init* — ajuste ao item 3, justificado na [ADR-0018](0018-kafka-retry-dlt-and-broker-unavailability.md#decisão) (item 9). `scripts/smoke.sh` cria departamento, cargo e colaborador, inativa-o e, no modo Compose, confere os 2 registros em `employee_events` (via `psql`) e os tópicos (via `kafka-topics.sh`); no modo local essa verificação é pulada (coberta por `LocalModeSmokeTest`). O perfil `local` passou a ligar o relay e o adaptador em processo (grupo de perfis `local` ⇒ `inprocess`).

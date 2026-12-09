@@ -26,6 +26,7 @@ Status possíveis: `Proposta` → `Aceita` → (`Substituída por ADR-XXXX` | `O
 | [0015](0015-transaction-boundary-without-spring-in-application.md) | Fronteira transacional sem Spring em `application` (revisa D-06) | Proposta |
 | [0016](0016-execution-modes-local-and-compose.md) | Modos de execução: local (H2) e completo (Docker Compose) | Proposta |
 | [0017](0017-error-translation-by-layer.md) | Responsabilidade por camada na tradução de erros (Domain → Application → Interfaces) | Proposta |
+| [0018](0018-kafka-retry-dlt-and-broker-unavailability.md) | Kafka: retry, DLT, classificação de falhas e indisponibilidade do broker (fatia 4.5; **nova, proposta pelo agente, não revisada pelo autor**) | Proposta |
 
 ## Template
 

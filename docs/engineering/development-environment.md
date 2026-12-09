@@ -80,7 +80,7 @@ docker compose down -v                                # remove contêiner e volu
 
 A configuração vem de variáveis (`DB_URL`, `DB_USER`, `DB_PASSWORD`); os padrões em `app/src/main/resources/application.yml` casam com o compose. **Nunca** coloque credenciais reais no repositório (ADR-0013).
 
-> Os dois modos de execução (local com H2 e Docker Compose completo), os atalhos `make` e a validação de clone novo estão no [README](../../README.md) e na [ADR-0016](../adr/0016-execution-modes-local-and-compose.md). O Kafka entra no Compose na fatia 4.5.
+> Os dois modos de execução (local com H2 e Docker Compose completo), os atalhos `make` e a validação de clone novo estão no [README](../../README.md) e na [ADR-0016](../adr/0016-execution-modes-local-and-compose.md). O Compose inclui o Kafka desde a fatia 4.5 (implementado, ainda não validado por execução); fluxo de eventos em [event-flow](../architecture/event-flow.md).
 
 ## 4. Armadilhas conhecidas
 

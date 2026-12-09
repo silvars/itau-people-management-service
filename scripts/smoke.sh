@@ -36,4 +36,73 @@ s=$(post_department "$body_dup");               check "nome duplicado" 409 "$s"
 s=$(post_department "$body_invalid");           check "campos inválidos" 400 "$s"
 s=$(post_department '{}' -H 'API-Version: 2');  check "versão de API não suportada" 400 "$s"
 
+# --- Fluxo de eventos (EXE-11): colaborador -> Outbox -> Kafka -> consumidor -> employee_events ---
+tmp_body=$(mktemp)
+trap 'rm -f "$tmp_body"' EXIT
+last_status=""
+last_body=""
+send_json() { # método, caminho, corpo (opcional) -> define last_status e last_body
+  local method="$1"
+  local path="$2"
+  local body="${3:-}"
+  if [[ -n "$body" ]]; then
+    last_status=$(curl -s -o "$tmp_body" -w '%{http_code}' -X "$method" "$BASE$path" -H 'Content-Type: application/json' -d "$body")
+  else
+    last_status=$(curl -s -o "$tmp_body" -w '%{http_code}' -X "$method" "$BASE$path")
+  fi
+  last_body=$(cat "$tmp_body")
+}
+json_field() { # JSON, campo -> valor de "campo":"valor" (sem jq; resposta plana)
+  local json="$1"
+  local field="$2"
+  printf '%s' "$json" | grep -o "\"${field}\":\"[^\"]*\"" | head -1 | cut -d'"' -f4
+}
+compose_running() { # modo completo: há contêiner do Kafka neste projeto Compose
+  command -v docker >/dev/null 2>&1 && [[ -n $(docker compose ps -q kafka 2>/dev/null) ]]
+}
+history_count() { # employeeId -> linhas em employee_events (só modo Compose, via psql)
+  local id="$1"
+  docker compose exec -T postgres psql -U people -d people -tAc "select count(*) from employee_events where employee_id = '${id}'" 2>/dev/null | tr -d '[:space:]' || true
+}
+wait_history() { # employeeId, esperado, segundos -> imprime a última contagem lida
+  local id="$1"
+  local expected="$2"
+  local seconds="$3"
+  local waited=0
+  local count=""
+  while [[ "$waited" -lt "$seconds" ]]; do
+    count=$(history_count "$id")
+    if [[ "$count" == "$expected" ]]; then echo "$count"; return 0; fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  echo "$count"
+  return 1
+}
+
+send_json POST /departments "{\"name\":\"Depto Eventos ${stamp}\",\"costCenterCode\":\"EVT${stamp: -5}\"}"
+check "eventos: criar departamento" 201 "$last_status"
+department_id=$(json_field "$last_body" id)
+send_json POST /positions "{\"title\":\"Analista Eventos ${stamp}\",\"level\":\"PLENO\"}"
+check "eventos: criar cargo" 201 "$last_status"
+position_id=$(json_field "$last_body" id)
+send_json POST /employees "{\"name\":\"Ana Smoke (sintético)\",\"email\":\"smoke.${stamp}@example.test\",\"departmentId\":\"${department_id}\",\"positionId\":\"${position_id}\"}"
+check "eventos: criar colaborador" 201 "$last_status"
+employee_id=$(json_field "$last_body" id)
+send_json DELETE "/employees/${employee_id}"
+check "eventos: inativar colaborador" 204 "$last_status"
+
+if compose_running; then
+  count=$(wait_history "$employee_id" 2 60) || true
+  check "eventos: 2 registros em employee_events (criado + inativado) via Kafka" 2 "$count"
+  topic_info=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1 2>/dev/null || true)
+  [[ "$topic_info" == *"PartitionCount: 3"* && "$topic_info" == *"retention.ms=604800000"* ]] && topic_ok=ok || topic_ok=ausente
+  check "eventos: tópico people.employee-events.v1 (3 partições, retenção 7 dias)" ok "$topic_ok"
+  dlt_info=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1.dlt 2>/dev/null || true)
+  [[ "$dlt_info" == *"PartitionCount: 3"* ]] && dlt_ok=ok || dlt_ok=ausente
+  check "eventos: DLT people.employee-events.v1.dlt declarado" ok "$dlt_ok"
+else
+  echo "  skip eventos: histórico e tópicos só são verificados no modo Compose (psql/kafka-topics); o modo local é coberto por LocalModeSmokeTest"
+fi
+
 if [[ "$fail" -eq 0 ]]; then echo "SMOKE OK"; else echo "SMOKE FALHOU"; exit 1; fi

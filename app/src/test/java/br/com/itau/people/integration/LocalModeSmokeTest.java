@@ -1,16 +1,23 @@
 package br.com.itau.people.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,6 +31,55 @@ import org.springframework.test.web.servlet.MockMvc;
 class LocalModeSmokeTest {
 
   @Autowired MockMvc mvc;
+  @Autowired JdbcClient jdbc;
+
+  private String create(String path, String json) throws Exception {
+    String body =
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.read(body, "$.id");
+  }
+
+  private long historyRows(String employeeId) {
+    return jdbc.sql("select count(*) from employee_events where employee_id = :id")
+        .param("id", UUID.fromString(employeeId))
+        .query(Long.class)
+        .single();
+  }
+
+  /**
+   * Adaptador em processo (perfil {@code inprocess}, ativado pelo grupo do perfil {@code local}):
+   * criar e inativar um colaborador chega ao histórico sem broker. Só prova que a demonstração
+   * local funciona — NÃO conta como evidência de entrega confiável, idempotência ou DLT (ADR-0007).
+   */
+  @Test
+  void theInProcessTransportDeliversEmployeeEventsToTheHistory() throws Exception {
+    String departmentId =
+        create(
+            "/departments",
+            "{\"name\":\"Departamento Evento Local\",\"costCenterCode\":\"EVL01\"}");
+    String positionId =
+        create("/positions", "{\"title\":\"Analista Evento Local\",\"level\":\"PLENO\"}");
+    String employeeId =
+        create(
+            "/employees",
+            "{\"name\":\"Ana Local (sintético)\",\"email\":\"ana.local@example.test\","
+                + "\"departmentId\":\"%s\",\"positionId\":\"%s\"}"
+                    .formatted(departmentId, positionId));
+
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() -> assertThat(historyRows(employeeId)).isEqualTo(1L));
+
+    mvc.perform(delete("/employees/" + employeeId)).andExpect(status().isNoContent());
+
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .untilAsserted(() -> assertThat(historyRows(employeeId)).isEqualTo(2L));
+  }
 
   @Test
   void healthIsUpAndModeIsAnnouncedAsDemoOnly() throws Exception {

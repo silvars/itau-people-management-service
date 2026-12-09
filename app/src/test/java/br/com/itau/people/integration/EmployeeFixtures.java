@@ -46,6 +46,7 @@ final class EmployeeFixtures {
    * outros testes que rodam contra o mesmo container Postgres estático.
    */
   static void clean(JdbcClient jdbc) {
+    jdbc.sql("delete from employee_events").update();
     jdbc.sql("delete from outbox_events").update();
     jdbc.sql("delete from employees").update();
     jdbc.sql("delete from departments").update();

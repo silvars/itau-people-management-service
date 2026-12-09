@@ -16,7 +16,7 @@ itau-people-management-service/
 ├── Dockerfile                     # ✅ F2b multi-stage (JDK 21 → JRE 21, não-root, HEALTHCHECK)
 ├── .dockerignore                  # ✅ F2b
 ├── Makefile                       # ✅ F2b atalhos: local, up, down, test, test-fast, smoke, clean
-├── docker-compose.yml             # ✅ F2b postgres + app (healthchecks); Kafka na 4.5
+├── docker-compose.yml             # ✅ postgres + kafka (KRaft) + app (healthchecks, depends_on); Kafka desde a 4.5
 │
 ├── domain/                        # módulo Maven — puro Java
 │   └── src/{main,test}/java/br/com/itau/people/domain/
@@ -30,14 +30,14 @@ itau-people-management-service/
 │       ├── java/.../infrastructure/
 │       │   ├── persistence/{organization,employee,history}/   # entidades JPA + mapeadores + repos
 │       │   ├── outbox/                                         # OutboxDomainEventPublisher, relay
-│       │   ├── messaging/{kafka,inprocess}/                    # MessagePublisher + consumidores (inprocess: só perfil local)
+│       │   ├── messaging/                                      # 4.5: MessagePublisher (porta), KafkaMessagePublisher, InProcessMessagePublisher (só `local`), listeners, EmployeeEventConsumer, config Kafka (pacote único; classes pacote-privadas)
 │       │   └── observability/
 │       └── resources/db/{migration,seed}/                      # V1…V5 (Flyway; V1 já existe), seeds sintéticos
 ├── interfaces/                    # módulo Maven — REST
 │   └── .../interfaces/rest/{organization,employee,shared}/     # controllers, DTOs, erros (ProblemDetail)
 ├── app/                           # módulo Maven — composição e testes de ponta a ponta
 │   ├── src/main/java/.../PeopleApplication.java, config/
-│   ├── src/main/resources/application*.yml                     # default, local, docker, kafka
+│   ├── src/main/resources/application*.yml                     # default (grupos de perfil), local, docker
 │   └── src/test/java/.../{architecture,integration,contract}/  # ArchUnit, ITs Testcontainers, OpenAPI
 │
 ├── .claude/

@@ -9,7 +9,7 @@ help:
 	@echo "make check-migrations  reprova se uma migration já publicada em origin/main foi alterada"
 	@echo "make hooks      ativa o pre-commit local (.githooks)"
 	@echo "make local      sobe a API sem Docker (Java 21 + H2) em http://localhost:8080"
-	@echo "make up         sobe API + PostgreSQL com Docker Compose e espera ficarem saudáveis"
+	@echo "make up         sobe API + PostgreSQL + Kafka com Docker Compose e espera ficarem saudáveis"
 	@echo "make down       derruba o Compose e remove volumes"
 	@echo "make smoke      fluxos básicos contra http://localhost:8080 (APP_PORT para mudar)"
 	@echo "make clean      remove artefatos de build (target/)"

@@ -5,7 +5,7 @@
 #   --fresh-m2     usa um repositório Maven local vazio (simula máquina sem cache)
 #   --with-tests   roda também `./mvnw verify` (exige Docker, Testcontainers)
 # Modo local roda com DOCKER_HOST inválido, provando que NÃO depende de Docker.
-# Usa portas altas (LOCAL_PORT=18090, APP_PORT=18091, POSTGRES_PORT=15433) para não colidir com o seu ambiente.
+# Usa portas altas (LOCAL_PORT=18090, APP_PORT=18091, POSTGRES_PORT=15433, KAFKA_PORT=19092) para não colidir com o seu ambiente.
 # Requer JDK 21 ativo (veja docs/engineering/development-environment.md). Portável para bash 3.2.
 set -uo pipefail
 
@@ -23,7 +23,7 @@ done
 [[ -n "$SRC" ]] || { echo "uso: $0 <url-ou-caminho-git> [opções]"; exit 2; }
 
 LOCAL_PORT=18090
-export APP_PORT=18091 POSTGRES_PORT=15433 COMPOSE_PROJECT_NAME=people-verify
+export APP_PORT=18091 POSTGRES_PORT=15433 KAFKA_PORT=19092 COMPOSE_PROJECT_NAME=people-verify
 WORK="$(mktemp -d)"
 CLONE="$WORK/clone"
 APP_PID=""
@@ -84,7 +84,7 @@ if [[ "$DO_LOCAL" -eq 1 ]]; then
 fi
 
 if [[ "$DO_COMPOSE" -eq 1 ]]; then
-  echo "== MODO COMPLETO (docker compose: API + PostgreSQL)"
+  echo "== MODO COMPLETO (docker compose: API + PostgreSQL + Kafka)"
   docker compose up -d --build --wait; record "compose: up --wait (healthchecks)" $?
   scripts/smoke.sh "http://localhost:$APP_PORT"; record "compose: smoke" $?
   docker compose down -v >/dev/null 2>&1; record "compose: down -v (limpeza)" $?

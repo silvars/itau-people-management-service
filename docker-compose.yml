@@ -1,6 +1,8 @@
 # Modo completo: `docker compose up --build --wait` sobe tudo e só retorna quando estiver saudável.
-# Hoje: API + PostgreSQL. O Kafka entra na fatia 4.5, junto do adaptador que o usa (ADR-0016).
-# Portas configuráveis: APP_PORT (8080) e POSTGRES_PORT (5432). Credenciais abaixo são sintéticas.
+# API + PostgreSQL + Kafka (KRaft, nó único). Os tópicos são declarados pela própria API na subida
+# (NewTopic, retenção de 7 dias), e a API só inicia depois de Postgres e Kafka saudáveis.
+# Portas configuráveis: APP_PORT (8080), POSTGRES_PORT (5432) e KAFKA_PORT (9092, só para
+# depuração a partir do host). Credenciais abaixo são sintéticas.
 services:
   postgres:
     image: postgres:17-alpine
@@ -18,16 +20,48 @@ services:
       timeout: 3s
       retries: 10
 
+  # Imagem e versão: as do spike do Boot 4.2 (docs/engineering/spikes/boot-4.2-spike.md §1).
+  # Dois listeners: PLAINTEXT (rede do compose, kafka:29092, usado pela API) e PLAINTEXT_HOST
+  # (localhost:${KAFKA_PORT}, para o host). Sem volume: o log do Kafka é descartável (os dados
+  # duráveis estão no PostgreSQL; o replay vem do Outbox).
+  kafka:
+    image: apache/kafka:4.0.0
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29093,PLAINTEXT_HOST://0.0.0.0:${KAFKA_PORT:-9092}
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "${KAFKA_PORT:-9092}:${KAFKA_PORT:-9092}"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
   app:
     build: .
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: docker
       DB_URL: jdbc:postgresql://postgres:5432/people
       DB_USER: people
       DB_PASSWORD: ${POSTGRES_PASSWORD:-people}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
       - "${APP_PORT:-8080}:8080"
     healthcheck:

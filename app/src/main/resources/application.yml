@@ -1,6 +1,12 @@
 spring:
   application:
     name: people-management-service
+  profiles:
+    group:
+      # Transporte de mensagens por perfil (ADR-0007, spec §7.4): `docker` usa Kafka real; `local`
+      # usa o adaptador em processo (só demonstração). Sem nenhum dos dois, não há transporte.
+      docker: kafka
+      local: inprocess
   datasource:
     # Valores de exemplo para desenvolvimento local (docker-compose.yml); sobrescreva por variável de ambiente.
     url: ${DB_URL:jdbc:postgresql://localhost:5432/people}
@@ -10,6 +16,22 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  kafka:
+    # Só é usado com o perfil `kafka`; sem ele nenhuma conexão é aberta. Valor de exemplo local.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      # Ack de todas as réplicas + produtor idempotente (ADR-0007). Os timeouts mantêm a
+      # indisponibilidade do broker curta e explícita: delivery >= request + linger (Kafka exige).
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      # Offset confirmado pelo listener (ack manual), nunca pelo cliente; sem offset, do início.
+      enable-auto-commit: false
+      auto-offset-reset: earliest
   mvc:
     apiversion:
       use:
@@ -20,6 +42,22 @@ spring:
 people:
   api:
     problem-type-base-uri: https://people-management.example/problems/
+  messaging:
+    kafka:
+      topic: people.employee-events.v1 # DLT: <topic>.dlt
+      partitions: 3
+      replicas: 1 # compose de nó único; em cluster, use 3
+      retention: 7d
+      dlt-retention: 30d
+      publish-timeout: 15s
+      consumer:
+        group-id: people-history
+        concurrency: 1
+        retry:
+          max-retries: 4 # 5 entregas no total antes do DLT
+          initial-interval: 1s
+          multiplier: 2.0
+          max-interval: 15s
   outbox:
     relay:
       # Desligado por padrão: ativado explicitamente nos perfis que rodam de verdade (local,

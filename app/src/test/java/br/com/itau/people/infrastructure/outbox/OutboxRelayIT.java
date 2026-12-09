@@ -2,6 +2,9 @@ package br.com.itau.people.infrastructure.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.itau.people.infrastructure.messaging.BrokerUnavailableException;
+import br.com.itau.people.infrastructure.messaging.MessagePublisher;
+import br.com.itau.people.infrastructure.messaging.OutboundMessage;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,17 +21,27 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.annotation.DirtiesContext.ClassMode;
 
 /**
  * IT do relay (fatia 4.4, ADR-0006), contra PostgreSQL real (Testcontainers). Chama {@code
  * pollAndPublish()} diretamente (mesma package: tipo pacote-privado) em vez de esperar o
  * {@code @Scheduled}, para não depender de tempo. Relay desligado por padrão ({@code
  * people.outbox.relay.enabled=false} em `application.yml`); ligado aqui via propriedade de teste,
- * com {@code max-attempts} reduzido para não exigir muitas iterações.
+ * com {@code max-attempts} reduzido para não exigir muitas iterações e com o intervalo do agendador
+ * em 1 h (só a execução inicial, com a tabela vazia, acontece), para o relay de fundo não competir
+ * com as chamadas diretas dos testes. {@code DirtiesContext}: um contexto em cache manteria o relay
+ * agendado vivo e ele continuaria a consumir linhas de outras classes (fatia 4.5).
  */
 @SpringBootTest(
-    properties = {"people.outbox.relay.enabled=true", "people.outbox.relay.max-attempts=2"})
+    properties = {
+      "people.outbox.relay.enabled=true",
+      "people.outbox.relay.max-attempts=2",
+      "people.outbox.relay.fixed-delay-ms=3600000"
+    })
 @Import(OutboxRelayIT.TestMessagePublisherConfig.class)
+@DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
 
   @Autowired OutboxRelay relay;
@@ -40,6 +53,7 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     jdbc.sql("delete from outbox_events").update();
     publisher.calls.clear();
     publisher.alwaysFail.set(false);
+    publisher.brokerDown.set(false);
   }
 
   /**
@@ -141,6 +155,50 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     assertThat(attempts(failing)).isEqualTo(1);
   }
 
+  @Test
+  void brokerUnavailableKeepsTheRowPendingWithoutConsumingAttemptsAndStopsTheBatch() {
+    publisher.brokerDown.set(true);
+    UUID first = insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID());
+    UUID second = insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID());
+
+    // Mais ciclos do que max-attempts (2): se indisponibilidade consumisse tentativas, a linha
+    // acabaria FAILED e nunca mais seria reenviada.
+    relay.pollAndPublish();
+    relay.pollAndPublish();
+    relay.pollAndPublish();
+
+    assertThat(status(first)).isEqualTo("PENDING");
+    assertThat(attempts(first)).isZero();
+    assertThat(status(second)).isEqualTo("PENDING");
+    assertThat(attempts(second)).isZero();
+    assertThat(publisher.calls).hasSize(3); // só a 1ª linha de cada ciclo: o lote é interrompido
+    assertThat(
+            jdbc.sql("select last_error from outbox_events where id = :id")
+                .param("id", first)
+                .query(String.class)
+                .single())
+        .isNotBlank();
+  }
+
+  @Test
+  void afterTheBrokerRecoversPendingRowsArePublishedInOrder() {
+    publisher.brokerDown.set(true);
+    UUID firstAggregate = UUID.randomUUID();
+    UUID secondAggregate = UUID.randomUUID();
+    UUID first = insertPendingRow("EmployeeCreatedEvent", firstAggregate);
+    UUID second = insertPendingRow("EmployeeCreatedEvent", secondAggregate);
+    relay.pollAndPublish();
+    publisher.calls.clear();
+
+    publisher.brokerDown.set(false);
+    relay.pollAndPublish();
+
+    assertThat(status(first)).isEqualTo("PUBLISHED");
+    assertThat(status(second)).isEqualTo("PUBLISHED");
+    assertThat(publisher.calls)
+        .containsExactly(firstAggregate.toString(), secondAggregate.toString());
+  }
+
   @TestConfiguration
   static class TestMessagePublisherConfig {
 
@@ -158,13 +216,17 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
 
     final List<String> calls = new java.util.ArrayList<>();
     final AtomicBoolean alwaysFail = new AtomicBoolean(false);
+    final AtomicBoolean brokerDown = new AtomicBoolean(false);
     final java.util.concurrent.atomic.AtomicReference<String> failForKey =
         new java.util.concurrent.atomic.AtomicReference<>();
 
     @Override
-    public void publish(String partitionKey, String envelopeJson) {
-      calls.add(partitionKey);
-      if (alwaysFail.get() || partitionKey.equals(failForKey.get())) {
+    public void publish(OutboundMessage message) {
+      calls.add(message.partitionKey());
+      if (brokerDown.get()) {
+        throw new BrokerUnavailableException("broker fora do ar (simulado)", null);
+      }
+      if (alwaysFail.get() || message.partitionKey().equals(failForKey.get())) {
         throw new RuntimeException("falha simulada de publicação (teste do relay)");
       }
     }
