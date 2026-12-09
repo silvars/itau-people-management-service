@@ -23,7 +23,7 @@ Dois recortes que protegem a mesma fronteira (o que sai do repositório ou entra
 5. Dado novo que seja pessoal ⇒ revise esta skill e a ADR-0013 **antes** de persistir ou logar.
 
 ## Conduta do agente (permissões)
-6. **Git/GitHub**: `commit`, `push`, `tag` e criação de PR **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza; **o agente não executa `merge`** (`deny`; só o autor); nunca force push nem `git add -f` (AGENTS.md, regra 2). `ask` em `.claude/settings.json` pede confirmação na ferramenta, **mas não substitui** essa autorização.
+6. **Git/GitHub**: `commit`, `push`, `tag` e criação de PR **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza; **o agente não executa `merge`, nem de PR nem local** (`deny`; só o autor); nunca force push nem `git add -f` (AGENTS.md, regra 2). `ask` em `.claude/settings.json` pede confirmação na ferramenta, **mas não substitui** essa autorização.
 7. **Menor privilégio**: `.claude/settings.json` com `deny` > `ask` > `allow` (documentação do Claude Code). Prefira regra **exata** a curinga antes do comando (O-26: `Bash(JAVA_HOME=* ./mvnw *)` aceitaria variáveis extras; hoje é regra exata, **não validada em execução real**).
 8. **Limites honestos**: regras `deny` de Bash cobrem a forma usual do comando e **não são fronteira de segurança**; `./mvnw *` em `allow` executa código escrito pelo agente. A proteção real é: nenhum dado sensível na máquina de desenvolvimento, revisão humana e (futuro) `gitleaks`.
 9. **Alterar permissões** exige decisão do autor; depois valide o JSON e o schema, procure duplicatas literais, atualize `data-and-permissions.md` (§3 e §5.3) e **não** declare a regra funcional sem teste real no Claude Code.

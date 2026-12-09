@@ -48,3 +48,4 @@
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: regras de dados e de conduta, grep de literais com prova nos dois sentidos, validação de schema | P: O-18, incidente de autorização, O-26; R: ADR-0013 (+ D3-08). Sem versão anterior; sem "falha da v1" registrada |
 | 1 (rev.) | 2026-12-09 | Regra 6 e gatilhos: o agente **não executa `merge`** (`deny`); `git add -f` proibido | Decisão do autor em 2026-12-09 ("o agente não pode executar merge de PR"; aprovar a proteção contra `git add -f`); registrada na ADR-0013 por acréscimo e em `data-and-permissions` §3 a e o |
+| 1 (rev.) | 2026-12-09 | Regra 6: o agente não executa `merge` **nem local** (`git merge`) | Decisão do autor em 2026-12-09 (11:06): "o agente NÃO execute merge, nem de PR nem localmente"; `git merge` não tinha regra e passou a `deny`; registrada na ADR-0013 por acréscimo |

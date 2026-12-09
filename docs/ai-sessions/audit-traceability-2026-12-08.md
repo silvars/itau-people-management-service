@@ -175,6 +175,10 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 
 - Aplicadas no working tree, **sem commit/push**: merge = `deny` (ADR-0013 por acréscimo), `deny` de `git add -f`, `*.env` no `.gitignore`, Actuator sem contribuinte de ambiente (`ExecutionModeInfo`). **G-20** (conflito `merge`: `deny` × `ask`) **fica resolvido** em favor de `deny`. Efeito real no Claude Code **PENDENTE** (casos 25–29). Novos registros: decisões 63–65. Nota: [§9](2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante).
 
+## 7.7 Atualização de 2026-12-09, 11:15 (`git add -Af` e `git merge` local)
+
+- `git add -Af`/`-fA`/`-uf` contornavam os `deny` (confirmado) e `git merge` não tinha regra; ambos corrigidos no working tree (deny 36 → 51), **sem commit/push** (instrução conflitante, aguardando o autor). Pendentes: `git pull` (merge implícito, decisão do autor) e efeito real no Claude Code (casos 25–32). Nota: [§10](2026-12-09-phase-3-4-skills-v1.md#10-verificação-de-git-add--af-e-git-merge-local-2026-12-09-1106). Novo registro: decisão 66.
+
 ## 8. O que esta auditoria **não** provou
 
 - Não reexecutou testes, clean starts ou o spike das fases anteriores.
