@@ -1,9 +1,11 @@
 package br.com.itau.people.config;
 
+import br.com.itau.people.application.employee.EmployeeHistoryRepository;
 import br.com.itau.people.application.employee.EmployeeQueries;
 import br.com.itau.people.application.employee.usecase.CreateEmployee;
 import br.com.itau.people.application.employee.usecase.DeactivateEmployee;
 import br.com.itau.people.application.employee.usecase.ListEmployees;
+import br.com.itau.people.application.employee.usecase.RecordEmployeeHistory;
 import br.com.itau.people.application.employee.usecase.SearchEmployeesByDepartment;
 import br.com.itau.people.application.organization.usecase.CreateDepartment;
 import br.com.itau.people.application.organization.usecase.CreatePosition;
@@ -87,6 +89,12 @@ class UseCaseConfiguration {
       IdGenerator ids,
       Clock clock) {
     return new DeactivateEmployee(employees, eventPublisher, ids, clock);
+  }
+
+  @Bean
+  RecordEmployeeHistory recordEmployeeHistory(
+      EmployeeHistoryRepository history, IdGenerator ids, Clock clock) {
+    return new RecordEmployeeHistory(history, ids, clock);
   }
 
   @Bean

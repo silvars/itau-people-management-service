@@ -1,5 +1,6 @@
 # Perfil `local`: demonstração sem Docker (Java 21 + H2 em memória), instância única.
-# NÃO é evidência de concorrência, Outbox ou Kafka (ADR-0005, ADR-0016).
+# NÃO é evidência de concorrência, Outbox ou Kafka (ADR-0005, ADR-0016). O grupo de perfis de
+# application.yml ativa também `inprocess`: o relay publica no adaptador em processo (sem broker).
 spring:
   datasource:
     url: jdbc:h2:mem:people;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
@@ -7,6 +8,11 @@ spring:
     password: ""
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+
+people:
+  outbox:
+    relay:
+      enabled: true
 
 info:
   people:

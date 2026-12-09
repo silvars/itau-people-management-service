@@ -28,3 +28,11 @@ O desafio prefere Kafka e valoriza "mensageria desacoplada via interfaces de pub
 
 ## Proteção e skills
 Teste de contrato do envelope (JSON de referência versionado); IT com Testcontainers Kafka; ArchUnit proíbe `domain`/`application` de importar `org.apache.kafka`/`spring.kafka`. Skill: `event-driven-outbox`.
+
+## Atualização (fatia 4.5, 2026-12-09; proposta, não revisada pelo autor)
+Implementado como decidido, com estes ajustes (detalhes em [ADR-0018](0018-kafka-retry-dlt-and-broker-unavailability.md)):
+- `MessagePublisher.publish(OutboundMessage)` (chave, `eventId`, `eventType`, `schemaVersion`, corpo) em `infrastructure.messaging` — **sem** subpacotes `kafka/`/`inprocess/`: as classes são pacote-privadas num só pacote e o ArchUnit impede `org.apache.kafka`/`org.springframework.kafka` fora dele.
+- Perfis `kafka` e `inprocess` ativados por **grupo de perfis** (`docker` ⇒ `kafka`; `local` ⇒ `inprocess`).
+- O consumo é `EmployeeEventsKafkaListener` → `EmployeeEventConsumer` (lê o envelope, chama `RecordEmployeeHistory`, loga) — o *listener* só confirma a mensagem depois.
+- Header `correlation-id`: **não** emitido ainda (depende do filtro de correlação da fatia 4.6); `event-id`, `event-type` e `schema-version`, sim.
+- O DLT usa a mesma partição da mensagem original e retenção de 30 dias (item 7 da ADR-0018, proposta).

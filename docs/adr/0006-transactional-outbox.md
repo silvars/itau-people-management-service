@@ -30,3 +30,6 @@ Gravar no banco e publicar no Kafka são duas escritas sem transação distribu�
 
 ## Proteção e skills
 ITs **em PostgreSQL e Kafka reais (Testcontainers)**: atomicidade (rollback ⇒ sem linha), broker fora do ar, crash pós-publish, concorrência, duplicata. Nenhum desses é substituído por teste com H2 ou com o adaptador em processo. ArchUnit: `application` só publica via `DomainEventPublisher`. Skill: `event-driven-outbox`.
+
+## Atualização (fatia 4.5, 2026-12-09; proposta, não revisada pelo autor)
+Falha de publicação deixou de ser um bloco único: **broker indisponível não consome tentativa** (a linha segue `PENDING`, o lote é interrompido); só a recusa da própria mensagem faz `attempts++` → `FAILED`. Isso resolve a incompatibilidade entre o item "Falha: `attempts++` … `FAILED`" acima e o spec §7.5 ("broker fora do ar ⇒ permanece `PENDING`"). Detalhe e alternativas: [ADR-0018](0018-kafka-retry-dlt-and-broker-unavailability.md).

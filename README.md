@@ -2,7 +2,7 @@
 
 Serviço backend do time de **Gente & Gestão**: colaboradores, departamentos e cargos, com eventos assíncronos de domínio. Java 21 · Spring Boot 4.2 · arquitetura hexagonal + DDD · PostgreSQL · Flyway.
 
-> **Estado do projeto (honesto):** em construção por fases. Hoje existem o esqueleto, a fatia **`POST /departments`** e os dois modos de execução abaixo. Colaboradores, cargos, Outbox, Kafka, CI e o Agent Engineering Kit ainda **não** existem — veja [Estado](#estado-do-projeto) e o [plano](docs/engineering/execution-plan.md). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
+> **Estado do projeto (honesto):** em construção por fases. Existem o esqueleto, departamentos, cargos, colaboradores, o Transactional Outbox (fatia 4.4) e os dois modos de execução abaixo. **Kafka, consumidores, idempotência e DLT (fatia 4.5) estão implementados na branch `feat/phase-4-5-kafka-consumers`, mas ainda NÃO foram executados nem validados** (nem Maven, nem testes, nem Docker): a validação real com Kafka e PostgreSQL é do autor — veja [Estado](#estado-do-projeto) e o [plano](docs/engineering/execution-plan.md). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
 
 ## Começar em 2 minutos
 
@@ -11,12 +11,12 @@ Escolha **um** dos dois caminhos. Ambos precisam do **JDK 21** ([como ativá-lo]
 | | **A. Local (sem Docker)** | **B. Completo (Docker Compose)** |
 |---|---|---|
 | Comando | `make local` | `make up` |
-| Sobe | API com **H2** em memória | API + **PostgreSQL** (Kafka entra na Fase 4) |
+| Sobe | API com **H2** em memória (relay + adaptador de eventos **em processo**) | API + **PostgreSQL** + **Kafka** (KRaft, nó único) |
 | Precisa de | JDK 21 | JDK 21 não é necessário para rodar; Docker com Compose v2 |
 | Migrations | automáticas (Flyway) | automáticas (Flyway) |
 | Dados de demonstração | sim (sintéticos) | sim (sintéticos) |
 | Serve para | **demonstrar os fluxos básicos** | demonstrar com o banco real e ver healthchecks/ordem de subida |
-| **NÃO prova** | **concorrência, Outbox, Kafka** (H2, instância única) | — (Kafka/Outbox serão provados na Fase 4 com Kafka real) |
+| **NÃO prova** | **concorrência, Outbox, Kafka, idempotência, DLT** (H2, instância única, sem broker) | — (é o modo que demonstra o fluxo com Kafka real; a prova automatizada está nos ITs com Testcontainers) |
 
 Quando subir, em ambos: API em <http://localhost:8080> · **Swagger UI** <http://localhost:8080/swagger-ui.html> · OpenAPI <http://localhost:8080/v3/api-docs> · saúde <http://localhost:8080/actuator/health>.
 
@@ -42,9 +42,20 @@ make smoke                   # fluxos básicos contra http://localhost:8080
 make down                    # = docker compose down -v  (para e remove contêineres e volume)
 ```
 
-`--wait` só retorna quando **todos** os serviços estão saudáveis. A ordem é garantida por healthcheck: o PostgreSQL precisa estar `healthy` (`pg_isready`) para a API iniciar, e a API só é dada como pronta quando `/actuator/health` responde. O Flyway migra o banco e carrega o seed ao subir. A primeira execução baixa imagens e compila (~3 min); as seguintes usam cache.
+`--wait` só retorna quando **todos** os serviços estão saudáveis. A ordem é garantida por healthcheck: PostgreSQL (`pg_isready`) e **Kafka** (`kafka-broker-api-versions.sh`) precisam estar `healthy` para a API iniciar, e a API só é dada como pronta quando `/actuator/health` responde. O Flyway migra o banco e carrega o seed ao subir; a API declara os tópicos do Kafka (`people.employee-events.v1`, 3 partições, retenção de 7 dias, e o DLT `people.employee-events.v1.dlt`) e **não sobe** se não conseguir. A primeira execução baixa imagens e compila (~3 min); as seguintes usam cache.
 
-Portas: `APP_PORT` (padrão 8080) e `POSTGRES_PORT` (5432), ex.: `APP_PORT=9090 make up`. A senha do PostgreSQL vem de `POSTGRES_PASSWORD` (padrão sintético `people`, só para desenvolvimento).
+Portas: `APP_PORT` (padrão 8080), `POSTGRES_PORT` (5432) e `KAFKA_PORT` (9092, só para depurar a partir do host; a API usa `kafka:29092` dentro da rede do compose), ex.: `APP_PORT=9090 make up`. A senha do PostgreSQL vem de `POSTGRES_PASSWORD` (padrão sintético `people`, só para desenvolvimento).
+
+Ver o fluxo de eventos funcionando (depois do `make smoke`, que cria um colaborador e o inativa):
+
+```bash
+docker compose exec postgres psql -U people -d people -c "select event_type, count(*) from employee_events group by event_type"   # histórico gravado pelo consumidor
+docker compose exec postgres psql -U people -d people -c "select status, count(*) from outbox_events group by status"            # outbox: PUBLISHED
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1
+docker compose logs app | grep -E "event\.(recorded|duplicate_ignored|dead_lettered)"                                              # logs estruturados do consumo
+```
+
+Fluxo, idempotência, retry/DLT e reprocessamento: [docs/architecture/event-flow.md](docs/architecture/event-flow.md).
 
 ## Pré-requisitos
 
@@ -91,19 +102,19 @@ Nos perfis `local` e `docker`, o Flyway carrega `infrastructure/src/main/resourc
 
 ## Perfis
 
-| Perfil | Banco | Seed | Uso |
-|---|---|---|---|
-| *(padrão)* | PostgreSQL (`DB_URL`, `DB_USER`, `DB_PASSWORD`) | não | produção-like |
-| `local` | H2 em memória | sim | modo A (demonstração, instância única) |
-| `docker` | PostgreSQL do compose | sim | modo B |
+| Perfil | Banco | Seed | Transporte de eventos | Uso |
+|---|---|---|---|---|
+| *(padrão)* | PostgreSQL (`DB_URL`, `DB_USER`, `DB_PASSWORD`) | não | nenhum (relay desligado) | produção-like; define `KAFKA_BOOTSTRAP_SERVERS` e ative o perfil `kafka` para usar Kafka |
+| `local` (⇒ `inprocess`) | H2 em memória | sim | adaptador em processo (demonstração; sem retry/DLT) | modo A (demonstração, instância única) |
+| `docker` (⇒ `kafka`) | PostgreSQL do compose | sim | Kafka (`KAFKA_BOOTSTRAP_SERVERS`) | modo B |
 
-Banco **padrão**: **PostgreSQL**. H2 existe apenas no perfil `local`.
+Banco **padrão**: **PostgreSQL**. H2 existe apenas no perfil `local`. O perfil `kafka` é ativado automaticamente pelo `docker` (grupo de perfis em `application.yml`); `inprocess`, pelo `local`.
 
 ## Testes
 
 ```bash
 make test-fast    # unitários de domain + application; sem Docker
-make test         # build completo: unitários + integração com PostgreSQL real (Testcontainers; exige Docker)
+make test         # build completo: unitários + integração com PostgreSQL e Kafka reais (Testcontainers; exige Docker)
 ./mvnw -pl app -am test -Dtest=LocalModeSmokeTest -Dsurefire.failIfNoSpecifiedTests=false   # smoke do modo local (H2), sem Docker
 ```
 
@@ -132,7 +143,12 @@ Clona, usa um Maven local vazio, roda os testes rápidos, o **modo A com `DOCKER
 | `Cannot connect to the Docker daemon` | Docker desligado | inicie o Docker Desktop; `docker info` deve responder |
 | Testes de integração falham com Testcontainers | sem Docker / sem rede para baixar imagens | confira `docker info`; use `make test-fast` para o ciclo sem Docker |
 | `make up` demora na 1ª vez | build do JAR e download de imagens | normal (~3 min); depois usa cache |
-| Compose "unhealthy" | API não subiu | `docker compose logs app`; verifique `DB_URL` e se o Postgres está `healthy` |
+| Compose "unhealthy" | API não subiu | `docker compose logs app`; verifique `DB_URL`, se o Postgres está `healthy` e se o Kafka está `healthy` (`docker compose ps`) |
+| `kafka` demora a ficar `healthy` | JVM do broker iniciando (até ~2 min) | aguarde; `docker compose logs kafka` |
+| API não sobe: "Could not configure topics" / falha ao declarar tópicos | Kafka indisponível na subida (`spring.kafka.admin.fail-fast` no perfil `docker`) | `docker compose up -d` de novo depois que o `kafka` estiver `healthy` |
+| Evento não chega ao histórico | relay desligado, Kafka parado ou mensagem no DLT | `outbox_events` (`PENDING`/`FAILED` e `last_error`), `docker compose logs app \| grep event\.`, DLT em [event-flow](docs/architecture/event-flow.md#reprocessamento-a-partir-do-dlt) |
+| `port is already allocated` (9092) | Kafka local ocupando a porta | `KAFKA_PORT=19092 make up` |
+| `BadSqlGrammarException` / erro de sintaxe no modo A (H2) ao criar ou inativar um colaborador | SQL não portável entre PostgreSQL e H2 (corrigido na fatia 4.5: `ON CONFLICT` sem lista de colunas no alvo — [ADR-0018 item 12](docs/adr/0018-kafka-retry-dlt-and-broker-unavailability.md), [ADR-0005](docs/adr/0005-database-and-migrations.md)) | garanta que o código está atualizado (`git log --oneline -- infrastructure/.../JdbcEmployeeHistoryRepository.java`); se reaparecer em SQL novo, teste direto contra o H2 antes de assumir portabilidade — ver `JdbcEmployeeHistoryRepositoryH2Test` como modelo |
 | Dados "sumiram" no modo A | H2 é em memória | esperado; o seed volta ao subir |
 | Dados antigos no modo B | volume persistente | `make down` (remove o volume) e `make up` |
 | Aviso `SpringDoc /v3/api-docs endpoint is enabled by default` | aviso informativo do springdoc | esperado nesta fase; desabilitar em produção é decisão futura |
@@ -153,7 +169,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Eventos assíncronos
 
-**Ainda não implementados** (Fase 4): `EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` via Transactional Outbox + Kafka, com consumidores idempotentes. Desenho: [spec §7](docs/spec.md), [ADR-0006](docs/adr/0006-transactional-outbox.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md). O Kafka entra no Compose junto do adaptador que o usa.
+`EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` seguem **Transactional Outbox → relay → Kafka → consumidor idempotente → `employee_events`**, com retry, **DLT** (`people.employee-events.v1.dlt`) e log estruturado por evento. **Implementado na fatia 4.5 (branch `feat/phase-4-5-kafka-consumers`); testes escritos, NÃO executados até aqui — a validação com Kafka e PostgreSQL reais (`make test`, `make up` + `make smoke`) é do autor e obrigatória.** Fluxo completo, diagramas e reprocessamento: [docs/architecture/event-flow.md](docs/architecture/event-flow.md). Decisões: [spec §7](docs/spec.md), [ADR-0006](docs/adr/0006-transactional-outbox.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md), [ADR-0008](docs/adr/0008-idempotent-consumers-and-history.md), [ADR-0018](docs/adr/0018-kafka-retry-dlt-and-broker-unavailability.md) (todas `Proposta`). O modo local usa um adaptador em processo, só para demonstração.
 
 ## Agent Engineering Kit
 
@@ -166,7 +182,8 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | Esqueleto Maven (5 módulos), Java 21 verificado pelo build | ✅ |
 | `POST /departments` (domínio, caso de uso, JPA, REST, erros RFC 9457) | ✅ Fase 2 encerrada e aprovada (baseline revisado) |
 | Modo local (H2) e modo Compose (API + PostgreSQL), smoke e validação de clone | ✅ ([evidência](docs/ai-sessions/2026-12-08-phase-2b-local-run.md)) |
-| Kafka no Compose (**obrigatório** no Compose completo), Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
+| Kafka no Compose (healthcheck, tópico, `depends_on`), consumidores, idempotência, DLT, fluxo de evento no smoke (fatia 4.5) | 🟡 **implementado na branch `feat/phase-4-5-kafka-consumers`; testes e scripts escritos, NÃO executados** — validação real pendente (EXE-11 só fecha depois dela) |
+| Colaboradores, cargos e Outbox (fatias 4.1, 4.2, 4.4) | ✅ mergeados na `main` |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
 | Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
 | `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **mergeado com ressalva** (PR #11, `9da76e6`, 2026-12-09; revisado pelo autor; [permissões](docs/agent-kit/data-and-permissions.md)). Regras de permissão ajustadas por decisão do autor em 2026-12-09. Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |

@@ -1,7 +1,12 @@
-# Perfil `docker`: usado pelo docker-compose.yml (PostgreSQL real; Kafka entra na Fase 4).
+# Perfil `docker`: usado pelo docker-compose.yml (PostgreSQL e Kafka reais). O grupo de perfis de
+# application.yml ativa também `kafka` (transporte). KAFKA_BOOTSTRAP_SERVERS vem do compose.
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+  kafka:
+    admin:
+      # Sem tópico não há fluxo de eventos: a API não pode subir "saudável" sem declará-lo.
+      fail-fast: true
 
 people:
   outbox:
@@ -10,4 +15,4 @@ people:
 
 info:
   people:
-    mode: "docker-compose (PostgreSQL real)"
+    mode: "docker-compose (PostgreSQL e Kafka reais)"

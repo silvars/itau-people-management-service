@@ -49,6 +49,14 @@
       <groupId>tools.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
     </dependency>
+    <!-- Mensageria (fatia 4.5, ADR-0007): adaptador Kafka do MessagePublisher e consumidores.
+         Versões (Spring Kafka, kafka-clients) vêm do BOM do Spring Boot 4.2.0, sem versão própria.
+         Só as classes de `infrastructure.messaging` a usam; domain/application continuam sem
+         Kafka (bannedDependencies + ArchUnit). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-kafka</artifactId>
+    </dependency>
     <!-- Dependências de teste próprias: até a fatia 4.4, infrastructure não tinha JUnit/AssertJ
          (achado P3 do baseline experimental 4.3); um teste de unidade do mapeador de envelope,
          sem Spring nem banco, precisa delas aqui, no mesmo padrão de domain/application. -->
@@ -60,6 +68,15 @@
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- H2 só para o teste de portabilidade do SQL do histórico (fatia 4.5, correção pós-validação):
+         prova direta (sem Spring, sem Docker) de que `ON CONFLICT DO NOTHING` funciona e é
+         idempotente/concorrente no mesmo motor usado pelo perfil `local` (ADR-0005/0016). Não é
+         usado em main: o perfil `local` recebe o H2 via `app/pom.xml` (runtime), como já era. -->
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

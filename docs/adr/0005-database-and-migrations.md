@@ -31,3 +31,9 @@ O desafio aceita PostgreSQL (preferencial) ou H2, exige JPA, migrations versiona
 
 ## Proteção e skills
 Teste que aplica todas as migrations em PG vazio + `ddl-auto=validate`; verificação de imutabilidade de migrations no CI; *smoke test* H2. Skill: `persistence-and-migrations`.
+
+## Atualização (fatia 4.5, correção pós-validação, 2026-12-09)
+
+O item 6 ("H2 só em *smoke test*… sobe, migra, atende os endpoints") ficou incompleto: desde a 4.5, o perfil `local` também liga o relay do Outbox e o consumidor em processo (ADR-0007/0018) — H2 agora executa mais do que subida/migração/endpoints, embora siga **instância única** e sem Kafka real (a ressalva do item 6 permanece válida: nada disso prova concorrência, falha ou idempotência contra um broker real).
+
+Essa mudança expôs um caso real do "freio" citado na Consequência acima: `JdbcEmployeeHistoryRepository` usava `INSERT … ON CONFLICT (event_id) DO NOTHING`, que compila e passa nos ITs com PostgreSQL real mas falha no H2 com `BadSqlGrammarException` — o H2 (`MODE=PostgreSQL`) só reconhece `ON CONFLICT DO NOTHING` **sem** lista de colunas no alvo (confirmado lendo o bytecode do parser do H2 2.5.252 e com um `INSERT` isolado contra o motor). **Decisão: não descontinuar `local`** — o freio não era do subconjunto portável em si, mas de uma forma de `ON CONFLICT` fora dele; a correção (remover o alvo explícito) é portável, provada por teste dedicado (`JdbcEmployeeHistoryRepositoryH2Test`, concorrência real incluída) e não exige Docker nem dependência nova. Avaliada e descartada a alternativa de padronizar `local` em PostgreSQL real (exigiria Docker, contrariando EXE-01) ou embarcado (dependência nova, fora do escopo). Detalhe: [ADR-0018 item 12](0018-kafka-retry-dlt-and-broker-unavailability.md), [lição L19](../engineering/clean-code-lessons.md), [nota da correção](../ai-sessions/2026-12-09-phase-4-5-h2-postgresql-fix.md).

@@ -1,5 +1,8 @@
 package br.com.itau.people.infrastructure.outbox;
 
+import br.com.itau.people.infrastructure.messaging.BrokerUnavailableException;
+import br.com.itau.people.infrastructure.messaging.MessagePublisher;
+import br.com.itau.people.infrastructure.messaging.OutboundMessage;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -25,6 +28,8 @@ import tools.jackson.databind.node.ObjectNode;
  * SELECT ... FOR UPDATE SKIP LOCKED} (concorrência real só em PostgreSQL; H2 diverge, ADR-0006) e
  * tenta publicar cada uma. Sucesso marca {@code PUBLISHED}; falha incrementa {@code attempts} e
  * marca {@code FAILED} só ao esgotar o limite — uma linha com falha não bloqueia as demais do lote.
+ * Exceção: {@link BrokerUnavailableException} (broker fora do ar) não consome tentativa e encerra o
+ * lote; a linha segue {@code PENDING} até o broker voltar (spec §7.5).
  *
  * <p>Desligado por padrão ({@code people.outbox.relay.enabled=false} em `application.yml`): ativado
  * explicitamente em `application-docker.yml` e nos testes do próprio relay, para não mudar o
@@ -70,8 +75,15 @@ class OutboxRelay {
   private void processBatch() {
     for (PendingRow row : selectPendingBatch()) {
       try {
-        publisher.publish(row.aggregateId().toString(), buildEnvelopeJson(row));
+        publisher.publish(toMessage(row));
         markPublished(row.id());
+      } catch (BrokerUnavailableException e) {
+        // Broker fora do ar não é falha da mensagem: sem consumir tentativa (senão uma queda longa
+        // levaria tudo a FAILED) e sem seguir no lote (repetiria o timeout em cada linha e
+        // publicaria uma linha posterior do mesmo agregado antes desta). O lote reinicia do
+        // mesmo ponto no próximo ciclo, por seq.
+        recordBrokerUnavailable(row, e);
+        return;
       } catch (RuntimeException e) {
         // Uma linha com falha não impede as demais do lote (ADR-0006): o erro é absorvido aqui,
         // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira.
@@ -126,6 +138,27 @@ class OutboxRelay {
         .param("status", status)
         .param("id", row.id())
         .update();
+  }
+
+  private void recordBrokerUnavailable(PendingRow row, BrokerUnavailableException error) {
+    log.warn(
+        "outbox.relay.broker_unavailable id={} attempts={} (tentativa não consumida)",
+        row.id(),
+        row.attempts(),
+        error);
+    jdbc.sql("update outbox_events set last_error = :error where id = :id")
+        .param("error", truncate(String.valueOf(error.getMessage()), 500))
+        .param("id", row.id())
+        .update();
+  }
+
+  private OutboundMessage toMessage(PendingRow row) {
+    return new OutboundMessage(
+        row.aggregateId().toString(),
+        row.id(),
+        row.eventType(),
+        row.schemaVersion(),
+        buildEnvelopeJson(row));
   }
 
   private String buildEnvelopeJson(PendingRow row) {

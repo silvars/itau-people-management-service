@@ -40,6 +40,28 @@ class FrameworkIsolationRulesTest {
           .because(
               "casos de uso são Java puro; a transação é aplicada pela infraestrutura (ADR-0015)");
 
+  /** ADR-0007: o broker é detalhe de infraestrutura; nem as portas nem as regras o conhecem. */
+  @ArchTest
+  static final ArchRule domainAndApplicationDoNotKnowKafka =
+      noClasses()
+          .that()
+          .resideInAnyPackage(Packages.DOMAIN, Packages.APPLICATION)
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.apache.kafka..", "org.springframework.kafka..")
+          .because("Kafka só existe em infrastructure.messaging (ADR-0007)");
+
+  @ArchTest
+  static final ArchRule kafkaOnlyInMessagingPackage =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage(Packages.BASE + ".infrastructure.messaging..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("org.apache.kafka..", "org.springframework.kafka..")
+          .because(
+              "o relay publica pela porta MessagePublisher e não conhece o broker (ADR-0006/0007)");
+
   @ArchTest
   static final ArchRule transactionalClassesOnlyInInfrastructure =
       noClasses()
