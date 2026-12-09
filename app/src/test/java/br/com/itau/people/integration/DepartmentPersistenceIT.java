@@ -49,6 +49,15 @@ class DepartmentPersistenceIT extends AbstractPostgresIT {
   }
 
   @Test
+  void syntheticSeedIsNotLoadedOutsideLocalAndDockerProfiles() {
+    assertThat(
+            jdbc.sql("select count(*) from flyway_schema_history where description like 'seed%'")
+                .query(Long.class)
+                .single())
+        .isZero();
+  }
+
+  @Test
   void savesAndFindsByNameAndCostCenter() {
     repository.save(department("Gestão de Pessoas", "GP001"));
 

@@ -21,8 +21,19 @@ people:
   api:
     problem-type-base-uri: https://people-management.example/problems/
 
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  people:
+    mode: "padrão (PostgreSQL real, sem dados de demonstração)"

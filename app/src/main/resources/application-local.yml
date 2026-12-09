@@ -1,0 +1,13 @@
+# Perfil `local`: demonstração sem Docker (Java 21 + H2 em memória), instância única.
+# NÃO é evidência de concorrência, Outbox ou Kafka (ADR-0005, ADR-0016).
+spring:
+  datasource:
+    url: jdbc:h2:mem:people;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
+info:
+  people:
+    mode: "local-demo (H2 em memória, instância única; NÃO prova concorrência, Outbox nem Kafka)"

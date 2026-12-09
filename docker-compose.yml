@@ -1,4 +1,6 @@
-# Fase 2: somente PostgreSQL. App, Kafka e healthchecks completos entram nas fases seguintes.
+# Modo completo: `docker compose up --build --wait` sobe tudo e só retorna quando estiver saudável.
+# Hoje: API + PostgreSQL. O Kafka entra na fatia 4.5, junto do adaptador que o usa (ADR-0016).
+# Portas configuráveis: APP_PORT (8080) e POSTGRES_PORT (5432). Credenciais abaixo são sintéticas.
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,7 +9,7 @@ services:
       POSTGRES_USER: people
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-people} # padrão sintético de desenvolvimento; sobrescreva por variável
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - people-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +17,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_URL: jdbc:postgresql://postgres:5432/people
+      DB_USER: people
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-people}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 40s
 
 volumes:
   people-pgdata:

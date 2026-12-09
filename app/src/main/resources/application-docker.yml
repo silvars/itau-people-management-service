@@ -1,0 +1,8 @@
+# Perfil `docker`: usado pelo docker-compose.yml (PostgreSQL real; Kafka entra na Fase 4).
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
+info:
+  people:
+    mode: "docker-compose (PostgreSQL real)"
