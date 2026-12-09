@@ -1,6 +1,6 @@
 ---
 name: application-use-cases
-description: Cria ou altera casos de uso do People Management Service (módulo `application`, Java puro): comandos, views, marcador de transação `CommandUseCase`/`QueryUseCase`, portas de aplicação, tradução de exceções de domínio em erros estáveis, e seus testes com fakes. Use ao adicionar um caso de uso, mudar a fronteira transacional, mapear um novo erro de negócio ou quando falhar `useCases*`/`executeDoesNotDeclareCheckedExceptions` no ArchUnit. Não use para regra de negócio (`domain-modeling`), SQL/JPA ou resposta HTTP.
+description: Cria ou altera casos de uso do People Management Service (módulo `application`, Java puro) — comandos, views, marcador de transação `CommandUseCase`/`QueryUseCase`, portas de aplicação, tradução de exceções de domínio em erros estáveis, e seus testes com fakes. Use ao adicionar um caso de uso, mudar a fronteira transacional, mapear um novo erro de negócio ou quando falhar `useCases*`/`executeDoesNotDeclareCheckedExceptions` no ArchUnit. Não use para regra de negócio (`domain-modeling`), SQL/JPA ou resposta HTTP.
 metadata:
   version: "1"
   owner: engineering
@@ -31,7 +31,7 @@ Importar Spring/Jakarta/JPA/web/Kafka; `@Transactional`; classe `final` ou abstr
 
 ## Como validar
 ```bash
-export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" PATH="$JAVA_HOME/bin:$PATH"
+export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 ./mvnw -pl application -am verify # testes + gate G2 (>= 90% linhas / 80% ramos), só testes do módulo; sem -am falha (domain não resolvido)
 ./mvnw -pl app -am test           # ArchUnit (DesignConventionsRulesTest, FrameworkIsolationRulesTest) + ITs
 ./mvnw -B verify                  # TransactionBoundaryIT (comando comita, RuntimeException reverte,

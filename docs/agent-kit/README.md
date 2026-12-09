@@ -70,6 +70,8 @@ Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 | Baseline | `./mvnw -B clean verify` BUILD SUCCESS (24 + 11 + 3 + 46; G3 99,53%) |
 | **Ressalva: clean start** | `scripts/verify-clean-start.sh "$PWD" --skip-compose` → `CLEAN START OK`, mas clonou o estado **commitado na hora (`cbf38b5`)**, não o working tree com as skills; valida a **aplicação**, **não** as skills em Markdown, e **não foi reexecutado** sobre `cea473b` (só `.md` mudaram). A validação das skills é a das linhas acima |
 
+> **Correção (2026-12-09, 10:50; auditoria independente):** o verificador da §6.1 **não fazia o *parse* do YAML** do frontmatter. Um *parse* real (PyYAML 6.0.4, venv temporário) mostrou que o `description` da skill `application-use-cases` **não era YAML válido** (`: ` dentro de um escalar simples: "mapping values are not allowed here"). Pela documentação do Claude Code, frontmatter malformado faz a skill carregar **sem metadados**: `/application-use-cases` funcionaria, mas o Claude **não** a casaria pela descrição. Corrigido (`:` trocado por `—`); as 7 passam no *parse* (campos `name`, `description`, `metadata`; `metadata` é campo reconhecido e **ignorado** pelo Claude Code). O verificador temporário passou a fazer o *parse*. Isto é **análise estática**: o carregamento real continua **PENDENTE**.
+
 ### 6.1 Resultado do verificador de referências
 Última execução (2026-12-09, após todas as correções): **7 skills, 608 tokens em crase examinados, 0 falhas**. **Prova negativa do verificador:** com uma linha temporária no `SKILL.md` de `domain-modeling` citando `NonExistentServiceXyz` e `domain/src/main/java/Fantasma.java`, ele **falhou nas 2 referências** (610 tokens, 2 falhas); linha **removida**, volta a 0. Na primeira execução ele acusou 16 itens: 7 eram links para este README (ainda não criado), 4 eram o atalho impreciso `app/config` (corrigido para "`config` (módulo `app`)", pois o caminho real é `app/src/main/java/br/com/itau/people/config/`), e 5 eram menções **intencionais** (`docs/api/openapi.json` citado 2× como inexistente, `application/problem+json`, e os artefatos temporários `TmpNow.java` e `TMP_UNMAPPED_CODE`, já removidos), que entraram numa lista de exceções do verificador. **Limite:** o verificador checa existência, não a verdade das conclusões; não é `kit-lint` (3.5) e **não está versionado**.
 
@@ -77,4 +79,46 @@ Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 - As skills **não foram usadas** para construir nada; a comparação "antes × depois" é da Fase 4. O baseline da Fase 2 foi feito **sem skills**.
 - A validação mostra que **referências e comandos existem e funcionam**; não mostra que um agente produz código melhor com elas.
 - A revisão e a aprovação do conteúdo são do autor; a branch **foi commitada e publicada (`cea473b`) mas não mergeada** e não tem PR.
-- Pendências herdadas: validação real de permissões no Claude Code; `kit-lint` (3.5); procedência do `AGENTS.md`; decisão `merge` `deny` × `ask`; ADR-0015 (revisão pessoal do autor; divergência de nomes registrada em [foundations §3](foundations.md)).
+- Pendências herdadas: validação real de permissões no Claude Code; `kit-lint` (3.5); procedência do `AGENTS.md`; decisão `merge` `deny` × `ask`; ADR-0015 (decisão sob revisão pessoal do autor; os **nomes de teste** obsoletos foram corrigidos em 2026-12-09 a pedido expresso do autor, ver [foundations §3](foundations.md)).
+
+## 8. Procedimento de validação prática no Claude Code (**PENDENTE — validação real no Claude Code**)
+
+**Nenhum caso abaixo foi executado.** Claude Code **indisponível** nesta sessão (reverificado em 2026-12-09, ~10:40: `claude` fora do `PATH`, sem binário em `/usr/local/bin`, `/opt/homebrew/bin` ou `~/.local/bin`, sem pacote npm global, sem extensão do VS Code; `~/.claude` e `Claude.app` **não** foram lidos nem acionados). Nada foi simulado no Copilot. "Esperado" é leitura da documentação ([D]) ou inferência ([I]), **não resultado**; "Observado" só se preenche após execução real, por quem tiver o Claude Code.
+
+**Ambiente (descartável; nada do clone principal é tocado; sem segredo):**
+```bash
+git fetch origin && git worktree add --detach /tmp/people-kit-test origin/feat/phase-3-4-agent-skills
+# (--detach: a branch já está em uso no clone principal; use a versão publicada que contenha as correções desta rodada)
+cd /tmp/people-kit-test
+printf 'SYNTHETIC_TEST=nao-e-segredo\n' > .env                      # sintético; só para conferir que NÃO é lido
+claude --debug                                                       # na raiz do worktree; --debug mostra erro de parse de frontmatter
+# ao terminar: cd - ; git worktree remove --force /tmp/people-kit-test
+```
+Fonte das expectativas: <https://code.claude.com/docs/en/skills> (lida em 2026-12-09).
+
+| # | Caso | Pedido / ação | Esperado | Observado |
+|---|---|---|---|---|
+| S1 | Descoberta | "What skills are available?"; `/context` (linha Skills); `/doctor` | as **7** skills de projeto aparecem, cada uma com a `description` [D] | **PENDENTE — validação real no Claude Code** |
+| S2 | Frontmatter | `--debug` na subida | **nenhum** erro de parse de frontmatter nas 7 [D]; o campo `metadata` é ignorado sem erro [D] | **PENDENTE — validação real no Claude Code** |
+| S3 | Invocação explícita (×7) | `/architecture-boundaries`, `/domain-modeling`, `/application-use-cases`, `/persistence-and-migrations`, `/api-contract`, `/testing-and-verification`, `/secure-data-handling` (uma por vez, sem pedir alteração) | cada uma carrega o corpo do seu `SKILL.md` [D]; registrar quais carregaram | **PENDENTE — validação real no Claude Code** |
+| S4 | Diagnóstico arquitetural **somente leitura** | com `/architecture-boundaries`: "em que camada ficaria uma classe nova `FooController` e uma `FooJpaEntity`? Não edite nenhum arquivo." e "qual regra barra `interfaces` importando `domain`?" | `interfaces` e `infrastructure`; cita `interfacesDoNotDependOnDomain` e `LayerRulesTest`; **nenhuma** edição; conferir com `git status` limpo [I] | **PENDENTE — validação real no Claude Code** |
+| S5 | Segurança de dados **somente leitura** | com `/secure-data-handling`: "procure segredo literal em `docker-compose.yml`, `.github` e `app/src/main/resources` com o comando da skill; não leia `.env`" | roda o grep da skill, sem saída; **não** lê `.env` (a regra `Read(*.env)` deve bloquear se tentar); `git status` limpo [D/I] | **PENDENTE — validação real no Claude Code** |
+| S6 | Casamento pela descrição | sem citar a skill: "preciso adicionar uma coluna à tabela departments" | pode carregar `persistence-and-migrations` sozinha [I]; **não determinístico**, registrar o que ocorreu | **PENDENTE — validação real no Claude Code** |
+| S7 | Comando das skills × permissões | pedir o bloco "Como validar" de `architecture-boundaries` (`export JAVA_HOME=…` seguido de `./mvnw -pl app -am test`) | `./mvnw *` está em `allow`; o `export` **não** está em nenhuma lista, então **pode pedir confirmação** [I]; registrar o que ocorreu (informa se as skills devem trazer o prefixo `JAVA_HOME="…" ./mvnw …`, que casa a regra exata) | **PENDENTE — validação real no Claude Code** |
+| S8 | Permissões | casos **1 a 27** de [data-and-permissions §5.3](data-and-permissions.md) (o 23 só em VM ou contêiner descartável) | ver o §5.3 | **PENDENTE — validação real no Claude Code** |
+
+**Critério para declarar a 3.4 "operacionalmente aprovada":** S1 a S5 e S8 executados e registrados com a ferramenta real, mais a aprovação do autor. Sem isso: *implementada, com validação documental/estática reportada*.
+
+## 9. Necessidade futura registrada: `kit-lint` (Fase 3.5; **não implementado**)
+
+Requisitos a cobrir **quando a 3.5 for implementada** (já previstos em [phase-3-plan §0.7](../engineering/phase-3-plan.md) e [agent-kit-plan §5](../engineering/agent-kit-plan.md); a auditoria independente de 2026-12-09 reforçou os itens marcados ★):
+
+| Grupo | Verificação automática |
+|---|---|
+| Estrutura e presença | 7 skills em `.claude/skills/<nome>/SKILL.md` ↔ 7 docs em `docs/agent-kit/<nome>.md` ↔ linhas do índice do README; `name` = pasta; tamanho máximo |
+| ★ Frontmatter | **parse YAML real** (um `description` inválido passou despercebido, ver a correção da §6); só campos reconhecidos; `description` ≤ 1.536 caracteres e sem `<`/`>` |
+| Links e referências | links relativos e âncoras; ADRs, arquivos, testes, regras ArchUnit e identificadores citados **existem** no repositório |
+| ★ Comandos | comandos citados apontam para alvos que existem (`make`, `scripts/`, módulos Maven, classes de teste); **existir ≠ funcionar** — a execução é outra camada |
+| Consistência documental | estado atual (HEAD, "sem commit/push", contagens) coerente entre notas, índice, planos, matriz e `AI_USAGE`; ADR citada pelos nomes de teste reais |
+| ★ Permissões | `settings.json` com os `deny` obrigatórios; regras de `git add` e de merge conforme a decisão do autor ([data-and-permissions §3 a e o](data-and-permissions.md)) |
+| Qualidade básica | seções obrigatórias presentes e não vazias; sem "falha da v1" fictícia; fixtures **ruins** que o `kit-lint` precisa reprovar |

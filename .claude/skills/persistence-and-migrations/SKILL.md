@@ -29,7 +29,7 @@ Problema: migration editada depois de publicada; SQL que só roda no H2; entidad
 
 ## Como validar
 ```bash
-export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" PATH="$JAVA_HOME/bin:$PATH"
+export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 git fetch origin
 git add infrastructure/src/main/resources/db/migration   # o check lê o ÍNDICE, não o disco (não é commit)
 scripts/check-migrations-immutable.sh                # 0 = ok, 1 = migration publicada alterada, 2 = base não resolvida

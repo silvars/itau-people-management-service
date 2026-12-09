@@ -31,7 +31,7 @@ Problema: DTO igual à entidade, erro ad hoc, advice concorrente, eco de dado da
 
 ## Como validar
 ```bash
-export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" PATH="$JAVA_HOME/bin:$PATH"
+export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 ./mvnw -pl app -am test    # DepartmentApiIT, UnexpectedErrorIT (PostgreSQL real, Docker) + ProblemCodeTest
 ```
 Um erro novo deve ganhar asserção de `status`, `code`, `type` e `instance` no IT. Verde **não prova** compatibilidade futura: não há snapshot do contrato.

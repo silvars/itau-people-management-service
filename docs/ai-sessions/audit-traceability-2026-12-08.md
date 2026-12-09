@@ -108,6 +108,7 @@ Legenda das correções: **[C]** corrigido nesta PR · **[A]** pendente do autor
 | G-22 | `AI_USAGE` §6, §8, §10 e totais de §9 sem preenchimento do autor | **[A]** (por desenho: "a preencher pelo autor") |
 | G-23 | Refs `refs/agents/*` só neste clone, com a identidade Git do autor, e sua ligação com os ids de sessão **inferida** | **[A]**; descrita como evidência local não versionada |
 | G-24 | Observações achadas ao validar as skills v1, **sem decisão** ([nota §4](2026-12-09-phase-3-4-skills-v1.md)): aviso Flyway/H2 na subida, `app.env`/`prod.env` fora do `.gitignore`, `R__*.sql` fora do check de migrations, ausência de regra ArchUnit para `Instant.now()`/`UUID.randomUUID()` no domínio, mutante sobrevivente do PIT não analisado | **[A]** o autor decide registrar, corrigir ou ignorar |
+| G-26 | Decisões de segurança do autor pendentes após a auditoria da 3.4 ([nota §8](2026-12-09-phase-3-4-skills-v1.md#8-auditoria-técnica-independente-da-34-2026-12-09-1030-a-1055)): política de merge (`ask` × `deny`; ADR-0013 se contradiz), `Bash(git add *)` (`app.env`/`prod.env`, `git add -f`) e `/actuator/info` (`INFO_*`) | **[A]** o autor decide; nada foi aplicado em `settings.json`/ADR-0013/`application.yml` |
 | G-25 | Skills v1 **sem revisão final do autor e sem prova de uso** (commitadas e publicadas em `cea473b`, sem PR); carregamento no Claude Code não verificado; ADR-0015 ainda cita `ArchitectureTest.applicationHasNoSpring` (revisão pessoal do autor) | **[A]** revisão do diff; prova de uso na Fase 4 |
 
 Observações (não são lacunas de registro): a branch local `feat/phase-3-1-archunit` ainda existe (a remota foi removida); o `.claude/settings.local.json` e os arquivos de sessão não estão no repositório.
@@ -163,6 +164,12 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 - **Contagem reconciliada** ([nota §7.3](2026-12-09-phase-3-4-skills-v1.md#7-pós-commit-correção-de-registros-2026-12-09-1010)): GitHub, `numstat` e soma pré-commit dão 26/+932/−30; a contagem apontada na revisão (24/+917/−19) **não consta de registro nem de saída de comando da sessão** e equivale numericamente ao total sem `agent-kit-plan.md` e `phase-3-plan.md` — **origem não determinada**.
 - **Ressalva preservada:** o clean start rodou sobre o estado **commitado** (`cbf38b5`), não sobre o working tree com as skills; **não valida as skills em Markdown** e não foi reexecutado sobre `cea473b`.
 - Novos registros: decisão 61, Intervenção 11 (candidata; candidatas passam a 7), O-30. Status inalterado: *implementadas* e com *validação documental reportada*; **revisão final do autor pendente**; Claude Code real, prova de uso e `kit-lint` **pendentes**.
+
+## 7.5 Atualização de 2026-12-09, 10:55 (auditoria técnica independente da 3.4)
+
+- Tratada **no working tree, sem commit/push** (instrução do autor, 10:28). Corrigidos: nomes de teste da ADR-0015 (pedido expresso; decisão intacta), YAML inválido de `application-use-cases`, `PATH` em 6 skills, regra `restore` de `domain-modeling`. A nota de sessão **não** estava truncada (verificado no histórico e no remoto).
+- **Propostas pendentes (G-26):** merge, `git add`, Actuator. **Validação real no Claude Code: não executada** (procedimento S1–S8 e casos 25–27 prontos); a 3.4 **não** está operacionalmente aprovada. `kit-lint` (3.5) **não iniciado**; requisitos em [README do kit §9](../agent-kit/README.md).
+- Novos registros: decisão 62, Intervenção 12 (candidata; candidatas passam a 8), O-31, O-32.
 
 ## 8. O que esta auditoria **não** provou
 

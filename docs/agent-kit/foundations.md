@@ -35,7 +35,7 @@ Todas as linhas atendem ao aceite da 3.4 (≥ 1 evidência rastreável, ou "deri
 | Onde | Diz | Realidade verificada | Ação (decisão do autor) |
 |---|---|---|---|
 | [agent-kit-plan §2.1](../engineering/agent-kit-plan.md) | verificação por `./mvnw -pl app test -Dtest=ArchitectureTest` | a classe `ArchitectureTest` **não existe**; as regras estão em 4 classes (`LayerRulesTest`, `FrameworkIsolationRulesTest`, `DesignConventionsRulesTest`, `ModuleIsolationRulesTest`); o comando correto exige `-am` ([AGENTS.md](../../AGENTS.md)) | a skill 1 deve citar o comando real; corrigir o plano do kit |
-| [ADR-0015](../adr/0015-transaction-boundary-without-spring-in-application.md) (tabela de verificação) | `ArchitectureTest.applicationHasNoSpring`, "⏳ pendente" | regra implementada como `FrameworkIsolationRulesTest.applicationIsFrameworkFree` | **a ADR-0015 é revisada pelo autor e está `Proposta`: este rascunho não a altera** |
+| [ADR-0015](../adr/0015-transaction-boundary-without-spring-in-application.md) (tabela de verificação) | `ArchitectureTest.applicationHasNoSpring`, "⏳ pendente" | regra implementada como `FrameworkIsolationRulesTest.applicationIsFrameworkFree` | **a ADR-0015 é revisada pelo autor e está `Proposta`: este rascunho não a altera** *(atualização 2026-12-09, 10:50: por pedido expresso do autor numa rodada posterior, **só os nomes de teste** da ADR-0015 foram corrigidos; a decisão não mudou; ver [nota da sessão §8](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md))* |
 | agent-kit-plan §2.5 | diff de `docs/api/openapi.json` | o arquivo e o teste de contrato **não existem** | a skill 5 só cita o que existe |
 
 ## 4. Decisões que cabem ao autor (gate)

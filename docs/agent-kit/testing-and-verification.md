@@ -48,3 +48,4 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: tabela de teste por camada, 10 regras, comandos de pronto e de prova | P: F4, F5, F7, G1 (Fase 2b), Intervenção 3, O-21; R: ADR-0010/0016; N: EXE-09. Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |

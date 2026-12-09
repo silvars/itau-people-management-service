@@ -45,3 +45,4 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: 10 regras com exemplos reais, validação com violação controlada | R: ADR-0005; P: F9, F10, O-20; N: spike §3.1, ADR-0015 L6. Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |

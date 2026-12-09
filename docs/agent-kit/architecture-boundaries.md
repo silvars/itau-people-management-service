@@ -53,3 +53,4 @@ Registrada em [foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-08
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação (mapa "onde fica o quê" + catálogo de violações + regras + validação) | R: ADR-0002/0003; P: F11. Recorte ajustado pelo autor (receita de feature → H-1). **Não** deriva de falha observada de uma versão anterior (não há versão anterior) |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |

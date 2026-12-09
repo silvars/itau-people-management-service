@@ -47,3 +47,4 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação com **escopo reduzido** ao contrato existente (decisão do autor); OpenAPI/paginação/teste de contrato registrados como futuro | R: ADR-0009/0017; P: F6, O-4. Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |

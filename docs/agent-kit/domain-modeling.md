@@ -44,3 +44,5 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: padrões extraídos de `Department` e VOs, proibições, validação | R: ADR-0002/0017; P: Intervenção 4, F12/§B.4. Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |
+| 1 (rev.) | 2026-12-09 | Linha "Proibido": `Department.restore` reformulada para o que o código e o javadoc sustentam | `Department.restore` deixa de ser "Proibido" como regra própria: o javadoc o reserva a adaptadores de persistência, hoje só um teste o usa; a skill passou a dizer isso (evidência: `grep` de `.restore(`; baseline-findings D.R) |

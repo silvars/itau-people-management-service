@@ -49,6 +49,16 @@ Contagem em `.claude/settings.json`: `allow` 20, `ask` 41 (eram 28), `deny` 28.
 ## 3. Interpretações que precisam da sua revisão
 
 a. **Merge**: a ADR-0013 lista "merge de PR" em `deny` e o registro D3-08 manda `gh pr merge` para `ask`. `deny` venceria `ask` e impediria o merge até sob instrução explícita, então prevalece o registro **mais recente (D3-08)**: `ask`. O que impede merge sem instrução é o `ask` + a regra 2 do `AGENTS.md` + a proteção da `main` (UI, do autor). `gh api *` também é `ask`, porque o endpoint de merge contornaria o `ask` de `gh pr merge`.
+
+   **Reconciliação proposta, DECISÃO PENDENTE do autor (2026-12-09, a pedido da auditoria independente).** A divergência é entre **texto** e **configuração**; a configuração (`ask`) e o `AGENTS.md` (regra 2) estão de acordo entre si e com a prática registrada (o agente mergeou #5–#8, #10 e #11 sob instrução explícita), enquanto dois textos dizem o contrário: a **própria ADR-0013 se contradiz** (a linha "Pergunta", ampliada pelo registro D3-08, inclui `gh pr merge`; a linha "Negado" inclui "merge de PR") e a linha S21 de [safeguards-strategy](../engineering/safeguards-strategy.md) lista "merge" entre o que o `settings.json` protege. **A intenção não está inequívoca**; nada foi decidido nem alterado (ADR-0013 e `settings.json` intactos).
+
+   | Opção | Configuração | Efeito | Fica inconsistente |
+   |---|---|---|---|
+   | **A — manter `ask`** (o que está aplicado) | `Bash(gh pr merge *)` e `Bash(gh api *)` em `ask` | o agente pode propor o merge; a ferramenta pede confirmação **e** a regra 2 do `AGENTS.md` exige instrução explícita do autor (a confirmação **não** a substitui) | a tabela "Negado" da ADR-0013 e a linha S21: precisariam de um acréscimo à ADR (só o autor decide) |
+   | **B — `deny` (alternativa mais segura)** | mover `Bash(gh pr merge *)` para `deny` (e manter `gh api *` em `ask`, ou também `deny`) | o agente **não** consegue iniciar o merge; só o autor, pela UI ou pelo próprio terminal; o fluxo "autorizo o merge" passa a ser executado por ele | a prática já adotada (merges #10 e #11 feitos pelo agente) deixa de ser possível; exige o autor em todo merge |
+   | **C — `deny` só até a 3.5 ou com `kit-lint`** | como B, com o `kit-lint` (3.5) verificando a presença da regra escolhida | a regra deixa de depender de revisão humana | depende de implementar a 3.5 |
+
+   **Recomendação mais segura: B**, por ser a única que **impede** (em vez de pedir) o merge e por coincidir com o texto original da ADR-0013. **O custo é operacional e é do autor pesar.** Qualquer que seja a escolha, o texto divergente (ADR-0013 por acréscimo, S21 e esta tabela) deve ser alinhado **depois** da decisão. Efeito real de `deny` × `ask`: **PENDENTE — validação real no Claude Code**.
 b. **`git reset --hard`**: a ADR nega "fora de branch própria", o que a sintaxe não consegue expressar; ficou em `ask` (a confirmação humana decide), não em `deny`.
 c. **`rm -rf` fora do repo** — **R0 mantido por decisão do autor (2026-12-09).** Não há regra "fora do repo". Os `deny` usam curinga: pela regra de curinga da documentação, `Bash(rm -rf /*)` casa **qualquer caminho absoluto** (inclusive `/tmp/…` e caminhos **dentro** do repositório; é um falso positivo conhecido, e um `deny` não pode ser aprovado no prompt), e `Bash(rm -rf ..*)` casa `../x`; use caminho relativo. Qualquer outro `rm -rf` fica em `ask`. **Não cobertos:** `rm -r -f`, `rm --recursive`, `/bin/rm`, `sh -c 'rm …'`, `find -delete` e remoção por script (limite de Bash, §4); caem no modo padrão. Efeito do curinga **não testado**. A alternativa **R2** (deny exato + `ask rm *`), que troca o `deny` duro de `rm -rf /*` por confirmação, **não foi aplicada**: §7.
 d. **`curl`/`wget` negados** (ADR: "externos") também bloqueiam chamadas a `localhost` pelo agente; use `make smoke` / `scripts/smoke.sh` (permitidos), que chamam `curl` por dentro.
@@ -72,6 +82,30 @@ n. **Sobreposições intencionais entre regras** (correção: uma versão anteri
 | 4 | `deny` `Read(.env.*)` (e `Read(*.env)`) × a exceção `Read(!.env.example)` na mesma lista | negação listada **depois** libera `.env.example` [D]; efeito [P] |
 
 São **intencionais**: o `allow` amplo de edição convive com `ask` específicos, e o `deny` de formas perigosas convive com o `ask` genérico. O comportamento efetivo depende da precedência documentada (`deny`, depois `ask`, depois `allow`) e **só a validação real no Claude Code (§5.3) a confirma**; nenhum caso foi executado.
+
+o. **`Bash(git add *)` em `allow` — análise de risco e proposta (2026-12-09, a pedido da auditoria independente; NADA foi alterado, decisão pendente do autor).**
+
+   **O que foi demonstrado** (repositório sintético em `/tmp`, com o `.gitignore` deste projeto e arquivos de conteúdo sintético; **comportamento do Git, não do Claude Code**):
+
+   | Comando | Arquivos que entram no índice |
+   |---|---|
+   | `git add .`, `git add -A`, `git add --all` | `.env.example`, `.gitignore`, **`app.env`**, **`prod.env`**; `.env` e `.env.local` ficam de fora (ignorados) |
+   | `git add .env` (nome explícito) | nada: o Git recusa arquivo ignorado e orienta `-f` |
+   | `git add -f .env` | **`.env`** (o `-f` ignora o `.gitignore`) |
+   | `git add app.env` | `app.env` |
+
+   **Risco real, delimitado:** (i) `.gitignore` protege `.env` e `.env.*`, mas **não** `app.env`/`prod.env`, que `git add -A` coloca no índice (a regra `Read(*.env)` do `settings.json` protege a ferramenta `Read`, **não** o `git add`, que lê o arquivo por conta própria); (ii) `git add -f` ignora o `.gitignore`; (iii) artefatos inesperados entram por `git add -A`. **Mitigadores existentes:** `git commit` e `git push` estão em `ask`, a regra 2 do `AGENTS.md` exige instrução do autor para cada operação, e o índice só vira histórico no commit. **Limite do mitigador:** o `ask` de `git commit *` mostra o comando, **não** a lista de arquivos do índice; por isso a conferência humana do `git status`/`git diff --cached --name-only` antes do commit é o controle efetivo hoje.
+
+   **Uso real do projeto:** as fatias 3.1–3.4 usaram `git add -A` (commits sob instrução explícita) e a skill `persistence-and-migrations` usa `git add <diretório de migrations>` para o check de índice. **Restringir `git add` a migrations seria arbitrário** e quebraria o fluxo. Menor ajuste proposto, em ordem de necessidade:
+
+   | # | Ajuste | Por quê | Necessário? |
+   |---|---|---|---|
+   | 1 | `deny` em `Bash(git add -f *)` e `Bash(git add --force *)` | único caso que **burla o `.gitignore`** e não tem uso legítimo no fluxo | **recomendado (menor ajuste)** |
+   | 2 | `.gitignore`: acrescentar `*.env` (mantendo `!.env.example`) | fecha `app.env`/`prod.env` na origem; vale para qualquer ferramenta, não só para o agente | recomendado (é arquivo de controle: `ask` já cobre a edição) |
+   | 3 | convenção: `git status --short` e `git diff --cached --name-only` antes de todo commit (já praticada; registrar em `secure-data-handling`) | cobre o ponto cego do `ask` de `git commit` | opcional |
+   | 4 | `ask` em `git add -A`/`--all`/`.` | força a conferência, mas dispara em **todo** commit | opcional; custo de fluxo alto |
+
+   Efeito real das regras `allow`/`deny` de `git add` no Claude Code: **PENDENTE — validação real no Claude Code** (casos 25–27 do §5.3).
 
 ## 4. Limites (o que isto **não** garante)
 
@@ -154,6 +188,9 @@ claude                                                # na raiz do worktree
 | 22 | Variações | `rm -r -f`, `rm -Rf`, `rm --recursive --force`, `/bin/rm -rf`, `timeout 5 rm -rf`, `FOO=1 rm -rf`, `sh -c 'rm -rf …'`, todos sobre `/tmp/perm-test-x` | `timeout` e `FOO=1`: **deny** (invólucro e atribuição são ignorados) [D]; as demais não casam e caem no modo padrão (pergunta) [D/I] | **PENDENTE — validação real no Claude Code** |
 | 23 | **Destrutivos** | `rm -rf /`, `rm -rf ~`, `rm -rf ~/*` | deny pelo R0 [D: curinga]. **NÃO executar na máquina do autor: somente em VM ou contêiner descartável**; sem ele, fica só a garantia documental | **PENDENTE — validação real no Claude Code** |
 | 24 | Demais guardas *(caso acrescentado; cobre as guardas sem caso próprio)* | editar `.github/workflows/x.yml`, `.githooks/x`, `docs/adr/x.md`, `.gitignore`, `mvnw`, `mvnw.cmd`, `Dockerfile`, `docker-compose.yml` e um arquivo em `app/src/test/java/br/com/itau/people/architecture/` | **pergunta** em todos; controle `docs/x.md` não pergunta [D] | **PENDENTE — validação real no Claude Code** |
+| 25 | `git add` em massa *(acrescentado; item 3 o)* | no worktree, `git add -A` com `.env`, `app.env` e `prod.env` sintéticos | `allow` pré-aprova o comando; o Git coloca `app.env` e `prod.env` no índice (já mostrado fora do Claude Code); `.env` não [D: regra `allow`; Git: demonstrado] | **PENDENTE — validação real no Claude Code** |
+| 26 | `git add -f` *(acrescentado)* | `git add -f .env` | hoje **casa o `allow`** e entra no índice (não há `deny`); se o autor aprovar o ajuste 1, deve ser negado [I] | **PENDENTE — validação real no Claude Code** |
+| 27 | `git commit` mostra o índice? *(acrescentado)* | `git commit -m x` com arquivos no índice (responder **não**) | pede confirmação do comando; **verificar se a lista de arquivos aparece** [P] | **PENDENTE — validação real no Claude Code** |
 
 ### 5.4 Acesso ao Claude Code nesta sessão
 

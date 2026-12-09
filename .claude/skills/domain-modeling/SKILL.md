@@ -26,11 +26,11 @@ Problema: regra de negócio espalhada em controller/caso de uso, modelo anêmico
 7. **Testes:** JUnit 5 + AssertJ, sem Spring, **fake em memória** da porta (`InMemoryDepartmentRepository` nos testes), nome de teste descreve comportamento (`rejectsDuplicateNameIgnoringCaseAndAccents`). Não force teste só para matar mutante que o contrato não exige (F12: `Department.hashCode` → `0` foi aceito, ver baseline-findings §B.4).
 
 ## Proibido
-Import de Spring/Jakarta/JPA/Hibernate; setter público; `static` com relógio ou UUID; exceção verificada; anotação de persistência; mensagem de erro com PII. Reutilizar `restore` fora de adaptador de persistência (item em aberto para a Fase 4).
+Import de Spring/Jakarta/JPA/Hibernate; setter público; `static` com relógio ou UUID; exceção verificada; anotação de persistência; mensagem de erro com PII. Usar `Department.restore` fora de adaptador de persistência: o javadoc o reserva a eles; hoje só um teste o usa e a manutenção dele está em aberto para a Fase 4 (baseline-findings D.R).
 
 ## Como validar
 ```bash
-export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" PATH="$JAVA_HOME/bin:$PATH"
+export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 ./mvnw -pl domain verify                       # testes + gate G1 (>= 90% linhas / 80% ramos)
 ./mvnw -pl app -am test                        # ArchUnit: domainIsFrameworkFree, domainThrowablesAreUnchecked
 grep -rnE "Instant\.now|UUID\.randomUUID|LocalDate(Time)?\.now" domain/src/main   # sem saída = ok (não há regra ArchUnit para isto)

@@ -52,7 +52,7 @@ Código em `app/src/test/java/br/com/itau/people/architecture/`; a mensagem do t
 
 ## Como validar
 ```bash
-export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" PATH="$JAVA_HOME/bin:$PATH"
+export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 ./mvnw -pl app -am test    # -am é obrigatório
 ./mvnw -pl app -am test -Dtest=LayerRulesTest -Dsurefire.failIfNoSpecifiedTests=false   # uma classe
 ```

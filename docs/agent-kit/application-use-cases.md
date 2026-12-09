@@ -9,7 +9,7 @@
 | **P** | F5 ([baseline-findings](../ai-sessions/baseline-findings.md)): avisos de subida por injeção antecipada, resolvidos com `@Lazy`, vistos no **log**, não nos testes | Teste verde não basta (ver `testing-and-verification`) | — |
 | **P** | O-3 ([AI_USAGE §4](../../AI_USAGE.md)): justificativa incorreta na ADR-0015 corrigida **por experimento** | Limitações de transação precisam de verificação executável (L2–L6) | — |
 
-**Divergência conhecida (não corrigida; a ADR-0015 é do autor):** a tabela de verificação da ADR-0015 cita `ArchitectureTest.applicationHasNoSpring`; a regra real é `FrameworkIsolationRulesTest.applicationIsFrameworkFree`. A skill cita os nomes reais. **Se o autor revisar a ADR-0015, revisar esta skill.**
+**Divergência (corrigida em 2026-12-09, por pedido expresso do autor, só nos nomes de teste):** a tabela de verificação e o §7 da ADR-0015 citavam `ArchitectureTest.applicationHasNoSpring` e `ArchitectureTest` (classe que nunca existiu); agora citam as regras reais (`FrameworkIsolationRulesTest.applicationIsFrameworkFree` e demais, em 4 classes). O texto da **decisão** da ADR-0015 **não** mudou e segue `Proposta`, sob revisão do autor. **Se o autor revisar a decisão, revisar esta skill.**
 
 ## Os 14 itens (AGENT_EXECUTION §6)
 1. **Nome e responsabilidade.** `application-use-cases`: casos de uso Java puros, marcador de transação, comandos/views, portas de aplicação, tradução de erros e testes com fakes.
@@ -44,3 +44,5 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: padrões de `CreateDepartment`/`OrganizationErrors`/`UseCaseConfiguration`, proibições, validação; comando de validação corrigido para `-am` antes da entrega | R: ADR-0015/0017; P: F5, O-3. Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Frontmatter: `description` corrigido para YAML válido | Auditoria independente (2026-12-09): o `description` **não era YAML válido** (`: ` em escalar simples; PyYAML 6.0.4: "mapping values are not allowed here"); pela documentação do Claude Code a skill carregaria sem metadados. `:` trocado por `—`; `description` passa a ter 517 caracteres |
+| 1 (rev.) | 2026-12-09 | Bloco "Como validar": removida a expansão incorreta de `PATH` (fica só `export JAVA_HOME=…`) | Auditoria independente (2026-12-09): `export JAVA_HOME=… PATH="$JAVA_HOME/bin:$PATH"` na mesma instrução expande `$JAVA_HOME` **antes** de atribuí-lo (verificado: `PATH` ficou começando por `/bin`); o Maven só precisa de `JAVA_HOME` |
