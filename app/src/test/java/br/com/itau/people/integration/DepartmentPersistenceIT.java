@@ -3,12 +3,12 @@ package br.com.itau.people.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import br.com.itau.people.application.organization.CostCenterAlreadyRegisteredException;
-import br.com.itau.people.application.organization.DepartmentNameAlreadyRegisteredException;
+import br.com.itau.people.domain.organization.CostCenterAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.CostCenterCode;
 import br.com.itau.people.domain.organization.Department;
 import br.com.itau.people.domain.organization.DepartmentId;
 import br.com.itau.people.domain.organization.DepartmentName;
+import br.com.itau.people.domain.organization.DepartmentNameAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.DepartmentRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;

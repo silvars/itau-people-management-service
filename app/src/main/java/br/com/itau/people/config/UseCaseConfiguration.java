@@ -2,6 +2,7 @@ package br.com.itau.people.config;
 
 import br.com.itau.people.application.organization.usecase.CreateDepartment;
 import br.com.itau.people.application.shared.IdGenerator;
+import br.com.itau.people.domain.organization.DepartmentRegistrationService;
 import br.com.itau.people.domain.organization.DepartmentRepository;
 import java.time.Clock;
 import java.util.UUID;
@@ -23,8 +24,16 @@ class UseCaseConfiguration {
   }
 
   @Bean
+  DepartmentRegistrationService departmentRegistrationService(DepartmentRepository departments) {
+    return new DepartmentRegistrationService(departments);
+  }
+
+  @Bean
   CreateDepartment createDepartment(
-      DepartmentRepository departments, IdGenerator ids, Clock clock) {
-    return new CreateDepartment(departments, ids, clock);
+      DepartmentRepository departments,
+      DepartmentRegistrationService registration,
+      IdGenerator ids,
+      Clock clock) {
+    return new CreateDepartment(departments, registration, ids, clock);
   }
 }

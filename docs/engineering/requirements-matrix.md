@@ -1,7 +1,7 @@
 # Matriz de rastreabilidade de requisitos
 
 > **Consolidada v0.2 (Fase 1).** Liga cada requisito a PRD → SPEC → ADR → artefato → verificação → fase → status. Ao final do projeto vira a matriz `Requisito | Artefato | Evidência | Status` (AGENT_EXECUTION §13).
-> **Vocabulário de status** (honesto): `Especificado` = PRD/SPEC/ADR definem o requisito e a verificação · `Validado (spike)` = parte tecnicamente comprovada no [spike](spikes/boot-4.2-spike.md) · `Implementado (baseline F2)` = existe código **e** testes executados, com evidência linkada, **mas a revisão humana do baseline está pendente** · `Concluído` = **ainda não usado** (só com evidência verificável e revisão).
+> **Vocabulário de status** (honesto): `Especificado` = PRD/SPEC/ADR definem o requisito e a verificação · `Validado (spike)` = parte tecnicamente comprovada no [spike](spikes/boot-4.2-spike.md) · `Implementado (baseline F2)` = existe código **e** testes executados, com evidência linkada (a revisão do baseline ocorreu em 2026-12-08: ver §N) · `Concluído` = **ainda não usado** (só com evidência verificável e revisão).
 > Fonte: **D** desafio · **A** AGENT_EXECUTION · **P** proposta aprovada (D-xx). Verificação "real" = PostgreSQL e Kafka reais (Testcontainers), nunca H2/in-process.
 
 ## A. Entidades e API
@@ -9,13 +9,13 @@
 | ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
 |---|---|---|---|---|---|---|---|---|---|
 | ENT-01 | D | `Employee` (id, name, email, departmentId, positionId, createdAt, status) | RF-01, RN-01…04 | §4.2 | 0002 | `domain.employee.Employee` + VOs | Unitários + G1 + PIT (relatório) | 4 | Especificado |
-| ENT-02 | D | `Department` (id, name, costCenterCode) | RF-05, RN-06 | §4.2 | 0002 | `domain.organization.Department` | Unitários + G1 | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentTest`, `DepartmentNameTest`, `CostCenterCodeTest` (20 testes), domínio 100% linhas / 95% ramos; PIT 21/22 ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+| ENT-02 | D | `Department` (id, name, costCenterCode) | RF-05, RN-06 | §4.2 | 0002 | `domain.organization.Department` | Unitários + G1 | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentTest`, `DepartmentNameTest`, `CostCenterCodeTest` (20 testes), domínio 100% linhas / 95% ramos; PIT 21/22 ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) · **Revisão posterior (§N)**: unicidade movida para serviço de domínio (ADR-0017) |
 | ENT-03 | D | `Position` (id, title, level) | RF-06, RN-07 | §4.2 | 0002 | `domain.organization.Position` | Unitários + G1 | 4 | Especificado |
 | API-01 | D | `GET /employees` | RF-02 | §8.1 | 0009 | `EmployeeController` | Contrato HTTP + IT PG | 4 | Especificado |
 | API-02 | D | `POST /employees` | RF-01, RN-01…04 | §5.1, §8.1 | 0009, 0015 | + `CreateEmployee` | Contrato HTTP + IT PG + evento real | 4 | Especificado |
 | API-03 | D | `DELETE /employees/{id}` (inativação lógica; 404 se inexistente) | RF-03, RN-05 | §4.2, §8.1, §8.3 | 0009 | + `DeactivateEmployee` | Contrato HTTP + IT PG + evento real | 4 | Especificado (404 validado no spike) |
 | API-04 | D | `GET /employees/search?department=RH` | RF-04, RN-10 | §8.1 | 0009 | `SearchEmployeesByDepartment` | Contrato HTTP + IT PG | 4 | Especificado |
-| API-05 | D | `POST /departments` | RF-05, RN-06 | §8.1 | 0009 | `DepartmentController` | Contrato HTTP + IT PG | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentApiIT` (11 testes, PostgreSQL real) + smoke com `curl` ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+| API-05 | D | `POST /departments` | RF-05, RN-06 | §8.1 | 0009 | `DepartmentController` | Contrato HTTP + IT PG | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentApiIT` (11 testes, PostgreSQL real) + smoke com `curl` ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) · **Revisão posterior (§N)**: 409 via Domain → Application → Interfaces (ADR-0017); 28 ITs em `app` |
 | API-06 | D | `POST /positions` | RF-06, RN-07 | §8.1 | 0009 | `PositionController` | Contrato HTTP + IT PG | 4 | Especificado |
 | API-07 | P (D-07) | `GET /departments`, `GET /positions` (*Could*) | RF-11 | §8.1 | 0009 | Controllers | Contrato HTTP | 4 | Especificado |
 | API-08 | D | Swagger / OpenAPI | RNF-10 | §8.4 | 0009 | springdoc + `docs/api/openapi.json` | Teste de contrato OpenAPI | 2b/4 | **Swagger acessível (2b)**, verificado; teste de contrato do `openapi.json` na Fase 4 |
@@ -151,11 +151,26 @@
 | EXE-06 | Swagger acessível nos dois modos | springdoc 3.2.1, `/swagger-ui.html` | Smoke (UI 200 e OpenAPI 200) em compose e local; `LocalModeSmokeTest` | **Verificado** |
 | EXE-07 | Comandos simples de teste | `make test-fast`, `make test` | `make test-fast` e `mvnw verify` (27 ITs) executados | **Verificado** |
 | EXE-08 | README (setup, execução, troubleshooting, limpeza) | [README.md](../../README.md) | Comandos do README executados no clean start; troubleshooting derivado de falhas reais é parcial | **Implementado; revisão humana pendente** |
-| EXE-09 | Clean start a partir de clone novo | `scripts/verify-clean-start.sh` | Clone temporário + `--fresh-m2 --with-tests`: **tudo OK em 6 min 29 s**; negativo: falha como esperado | **Verificado em clone temporário; pendente no repo real/CI** |
+| EXE-09 | Clean start a partir de clone novo | `scripts/verify-clean-start.sh` | Clone temporário + `--fresh-m2 --with-tests`: **tudo OK em 6 min 29 s**; negativo: falha como esperado. **Atualização:** repositório real verificado depois (ver §N) | **Verificado em clone temporário (original); repo real verificado — §N; CI pendente** |
 | EXE-10 | H2/in-process nunca como prova | aviso `WARN`, `/actuator/info`, README, ADR-0016 | `LocalModeSmokeTest` asserta o texto; log verificado no clean start | **Verificado** |
 | EXE-11 | Kafka no Compose, healthcheck, tópico, fluxo de evento no smoke | compose + adaptador | — | **Pendente (fatia 4.5/Fase 6)** |
 | EXE-12 | ≤ 10 min do clone até a API responder | script | Compose a frio 3 min 9 s; script completo (2 modos + testes) 6 min 29 s; modo A não cronometrado isolado | **Parcial (medido em parte)** |
 
-## L. Resumo (2026-12-08, pós-Fase 2b)
+## N. Revisão posterior do baseline `Department` (2026-12-08)
+
+> **Preserva** as linhas e os números originais acima (baseline: 47 testes, 99,5%, PIT 21/22; tag `baseline/phase-2-department` → `77edd11`). Evidência: [sessão da revisão](../ai-sessions/2026-12-08-baseline-review.md), [baseline-findings §B](../ai-sessions/baseline-findings.md).
+
+| ID | Item | Artefato | Verificação executada | Status |
+|---|---|---|---|---|
+| REV-01 | Seção B preenchida, Seção A e resultados originais preservados | `baseline-findings.md` §B, §D.R, errata em §D.4 | Revisão de diff: Seção A e tabela original intactas | **Concluído (documentação)** |
+| REV-02 | Revisão das afirmações "não usado" por busca de referências | `baseline-findings.md` §B.2 | `DepartmentView.from` usado em `CreateDepartment.java:60` (errata); `Department.restore` sem uso em produção (mantido; reavaliar na Fase 4) | **Concluído**; decisão sobre `restore` **pendente (Fase 4)** |
+| ERR-03 | Responsabilidade por camada na tradução de erros (Domain lança / Application traduz / Interfaces converte / Interfaces sem `domain` / inesperado → 500) | [ADR-0017](../adr/0017-error-translation-by-layer.md), [SPEC §5.3](../spec.md), `DepartmentRegistrationService`, `OrganizationErrors`, `ConflictException`, `ProblemCode` | `DepartmentRegistrationServiceTest`, `OrganizationErrorsTest`, `CreateDepartmentTest`, `DepartmentApiIT` (409), `DepartmentPersistenceIT`, `ProblemCodeTest`, `UnexpectedErrorIT`; busca: nenhum import de `domain` em `interfaces` | **Implementado e verificado**; regra ArchUnit **pendente (Fase 3)** |
+| REV-03 | Mutante `Department.hashCode` → `0` | `baseline-findings.md` §B.4 | Contrato de `hashCode` respeitado; teste existente passa com a mutação; PIT pós-revisão: mesmo único sobrevivente (23/24 mortos) | **Aceito como justificativa válida** |
+| REV-04 | Números pós-revisão | sessão da revisão | `./mvnw clean verify`: 66 testes, 0 falhas; cobertura 99,5% | **Medido** |
+| EXE-09 | Clean start no **repositório real** | `scripts/verify-clean-start.sh` | `main@b33eb28` (Maven vazio, `--with-tests`): **OK 10/10**; commit da revisão `08bad75`: **OK 10/10** | **Verificado** (repetir no CI na Fase 3; tempo não cronometrado) |
+
+## L. Resumo (2026-12-08, pós-Fase 2b e revisão do baseline)
+
+**Atualização (revisão do baseline, §N):** a revisão do autor foi aplicada — tradução de erros por camada implementada (ADR-0017), errata de `DepartmentView.from`, `hashCode` aceito; 66 testes verdes; clean start OK no repositório real. Fase 3 e skills **não** iniciadas.
 
 Todos os requisitos **M** do desafio têm linha na matriz com PRD/SPEC/ADR e verificação planejada. **Nada está `Concluído`.** Implementados no baseline da Fase 2 (revisão humana pendente): `Department` (ENT-02), `POST /departments` (API-05), esqueleto e verificações de arquitetura básicas, ambiente Java 21. **Fase 2b**: critérios de execução local EXE-01…EXE-10 verificados (EXE-11 pendente, EXE-09 a repetir no repositório real, EXE-12 parcial). Itens `Validado (spike)` provam a *viabilidade técnica* da decisão, não a entrega do requisito. O que **não** foi feito: nenhuma skill, Position/Employee, outbox, Kafka (no app e no Compose), CI, ArchUnit, commits.

@@ -136,6 +136,8 @@ Erros de domínio: `DomainException` (sem dependência de framework) com subclas
 `EmployeeHiringService` — regra que **cruza agregados** e não pertence a nenhum deles: garantir que (a) `Department` existe, (b) `Position` existe, (c) e-mail não está em uso, e então chamar `Employee.hire`. Usa as portas `DepartmentRepository`, `PositionRepository`, `EmployeeRepository` (definidas em `domain`). A unicidade também é garantida por **constraint única no banco** (defesa em profundidade; violação concorrente é traduzida para o mesmo erro de domínio).
 
 > Justificativa de existir (e de não criar outros): AGENT_EXECUTION §5 — serviço de domínio só quando a regra não pertence naturalmente a uma entidade.
+>
+> **Também é serviço de domínio** (revisão do baseline, ADR-0017): `DepartmentRegistrationService`, que verifica a unicidade de nome e de centro de custo — regra sobre a *coleção* de departamentos, não sobre um departamento. Segue o mesmo padrão do `EmployeeHiringService`.
 
 ### 4.4 Eventos de domínio
 
@@ -175,9 +177,20 @@ Cada caso de uso é uma classe **Java pura** com um método público (`execute`)
 
 Portas **internas da infraestrutura** (não são vistas por `application`): `MessagePublisher` (relay → broker) com adaptadores `KafkaMessagePublisher` e `InProcessMessagePublisher`; consumidores chamam o caso de uso `RecordEmployeeHistory`.
 
-### 5.3 Modelo de erro
+### 5.3 Modelo de erro e responsabilidade por camada
 
-`DomainException`/`ApplicationException` → mapeados em `interfaces` para RFC 9457 (`application/problem+json`). Catálogo de códigos em §8.3.
+Decisão e alternativas: [ADR-0017](adr/0017-error-translation-by-layer.md).
+
+| Camada | Responsabilidade |
+|---|---|
+| **Domain** | **Identifica e lança** exceções de negócio (`DomainException` e subtipos; unicidade via serviço de domínio). Sem HTTP/Spring |
+| **Application** | **Traduz** exceções de domínio para **erros estáveis** (`InvalidRequestException`, `ConflictException` + `ErrorCode`) em um tradutor por módulo (`OrganizationErrors`). Exceção de domínio sem mapeamento é devolvida como está |
+| **Interfaces** | **Converte** erros da aplicação em respostas HTTP / Problem Details RFC 9457 (`ProblemCode`). **Não depende de `domain`** |
+| *Inesperado* | HTTP **500** `INTERNAL_ERROR` genérico, sem detalhes internos (o detalhe só vai ao log) |
+
+**Exemplo: departamento com nome duplicado → HTTP 409.** `POST /departments` com nome já existente (ignorando caixa/acentos): o `DepartmentRegistrationService` (domínio) lança `DepartmentNameAlreadyRegisteredException`; `CreateDepartment` (aplicação) a traduz para `ConflictException(DEPARTMENT_NAME_ALREADY_REGISTERED)` e a transação faz rollback; `ApiExceptionHandler` (interfaces) responde `409 application/problem+json` com `code=DEPARTMENT_NAME_ALREADY_REGISTERED`, `type=…/department-name-already-registered` e `instance=/departments`. Se a duplicidade só for detectada pelo banco (corrida), o adaptador JPA lança a mesma exceção de domínio e o fluxo é idêntico. Passo a passo e testes: ADR-0017.
+
+Catálogo de códigos/status: §8.3.
 
 ### 5.4 Fronteira transacional
 

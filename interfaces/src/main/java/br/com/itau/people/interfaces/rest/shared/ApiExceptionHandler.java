@@ -1,7 +1,6 @@
 package br.com.itau.people.interfaces.rest.shared;
 
-import br.com.itau.people.application.organization.CostCenterAlreadyRegisteredException;
-import br.com.itau.people.application.organization.DepartmentNameAlreadyRegisteredException;
+import br.com.itau.people.application.shared.ConflictException;
 import br.com.itau.people.application.shared.InvalidRequestException;
 import java.net.URI;
 import java.util.List;
@@ -46,8 +45,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(InvalidRequestException.class)
   ProblemDetail invalidRequest(InvalidRequestException e) {
-    ProblemDetail problem =
-        problem(ProblemCode.VALIDATION_ERROR, "Um ou mais campos são inválidos.");
+    ProblemDetail problem = problem(ProblemCode.VALIDATION_ERROR);
     problem.setProperty(
         "errors",
         e.errors().stream().map(f -> new FieldProblem(f.field(), f.message())).toList());
@@ -56,26 +54,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   record FieldProblem(String field, String message) {}
 
-  @ExceptionHandler(DepartmentNameAlreadyRegisteredException.class)
-  ProblemDetail departmentNameConflict() {
-    return problem(
-        ProblemCode.DEPARTMENT_NAME_ALREADY_REGISTERED, "Já existe departamento com este nome.");
-  }
-
-  @ExceptionHandler(CostCenterAlreadyRegisteredException.class)
-  ProblemDetail costCenterConflict() {
-    return problem(
-        ProblemCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED,
-        "Já existe departamento com este centro de custo.");
+  /** O código estável da aplicação escolhe o problema; esta classe não conhece tipos de domínio. */
+  @ExceptionHandler(ConflictException.class)
+  ProblemDetail conflict(ConflictException e) {
+    return problem(ProblemCode.valueOf(e.code().name()));
   }
 
   /** Cobre também NotAcceptableApiVersionException (subclasse). O valor enviado não é ecoado. */
   @ExceptionHandler({InvalidApiVersionException.class, MissingApiVersionException.class})
   ProblemDetail unsupportedVersion() {
-    ProblemDetail problem =
-        problem(
-            ProblemCode.UNSUPPORTED_API_VERSION,
-            "A versão solicitada em API-Version não é suportada.");
+    ProblemDetail problem = problem(ProblemCode.UNSUPPORTED_API_VERSION);
     problem.setProperty("supportedVersions", supportedVersions);
     return problem;
   }
@@ -83,7 +71,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
     log.error("Erro inesperado", e);
-    return problem(ProblemCode.INTERNAL_ERROR, "Ocorreu um erro inesperado.");
+    return problem(ProblemCode.INTERNAL_ERROR);
   }
 
   @Override
@@ -92,8 +80,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
-    return respond(
-        ProblemCode.MALFORMED_REQUEST, "O corpo da requisição não pôde ser lido.", headers, request);
+    return respond(ProblemCode.MALFORMED_REQUEST, headers, request);
   }
 
   @Override
@@ -102,8 +89,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
-    return respond(
-        ProblemCode.UNSUPPORTED_MEDIA_TYPE, "Use Content-Type: application/json.", headers, request);
+    return respond(ProblemCode.UNSUPPORTED_MEDIA_TYPE, headers, request);
   }
 
   @Override
@@ -112,20 +98,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
-    return respond(
-        ProblemCode.METHOD_NOT_ALLOWED, "Método não permitido para este recurso.", headers, request);
+    return respond(ProblemCode.METHOD_NOT_ALLOWED, headers, request);
   }
 
   @Override
   protected ResponseEntity<Object> handleNoResourceFoundException(
       NoResourceFoundException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-    return respond(ProblemCode.RESOURCE_NOT_FOUND, "O recurso solicitado não existe.", headers, request);
+    return respond(ProblemCode.RESOURCE_NOT_FOUND, headers, request);
   }
 
-  private ResponseEntity<Object> respond(
-      ProblemCode code, String detail, HttpHeaders headers, WebRequest request) {
+  private ResponseEntity<Object> respond(ProblemCode code, HttpHeaders headers, WebRequest request) {
     return handleExceptionInternal(
-        new IllegalStateException(code.name()), problem(code, detail), headers, code.status(), request);
+        new IllegalStateException(code.name()), problem(code), headers, code.status(), request);
   }
 
   /** Caminho sem query string, para não carregar dados da requisição no erro. */
@@ -135,8 +119,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return attributes.getRequest().getRequestURI();
   }
 
-  private ProblemDetail problem(ProblemCode code, String detail) {
-    ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
+  private ProblemDetail problem(ProblemCode code) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), code.detail());
     problem.setType(URI.create(typeBaseUri + code.slug()));
     problem.setTitle(code.title());
     problem.setProperty("code", code.name());

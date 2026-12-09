@@ -1,7 +1,7 @@
 # Diário de engenharia com agentes
 
 > Regra deste documento: **somente fatos reais**, registrados ao fim de cada fase. Onde não há fato, está escrito "Sem registros ainda". Estimativas são marcadas como tal; o que não se sabe fica "desconhecido".
-> Última atualização: Fase 2b (execução local) executada, junto do baseline `Department` da Fase 2 — ambos **aguardando revisão humana** (2026-12-08, ~21:05 UTC−3).
+> Última atualização: revisão posterior do baseline `Department` aplicada (2026-12-08, ~21:50 UTC−3). Fase 3 e skills **não** iniciadas; aguardando revisão do autor sobre o resultado.
 
 ## 1. Setup
 
@@ -48,6 +48,10 @@ Início do projeto: o repositório estava vazio; as Fases 0–2 ocorreram sem sk
 | 15 | Execução local como critério de aceite | Documentar o modo local e o Compose | Autor: dois caminhos **documentados e testados** (local H2 sem Docker; completo com Compose), healthchecks, migrations automáticas, seed, Swagger, README com troubleshooting/limpeza, **clean start a partir de clone novo**; **H2 não é prova** de concorrência nem de Kafka/Outbox | Experiência de execução é aceite, não detalhe | [PRD §7A](docs/prd.md), [ADR-0016](docs/adr/0016-execution-modes-local-and-compose.md) |
 | 16 | Kafka no Compose | **Agente decidiu**: adiar o contêiner Kafka até a fatia 4.5 (o app ainda não o usa; seria decorativo) e registrar EXE-11 como pendente | *(autor ainda não decidiu; pediu API + PostgreSQL + Kafka)* | *(a preencher)* | [sessão 2b](docs/ai-sessions/2026-12-08-phase-2b-local-run.md) |
 | 17 | Validação de clone novo (feita antes de existir commit) | **Agente decidiu**: clonar um repositório Git temporário com a árvore a commitar; repetir no real após o commit | *(a confirmar)* | Repositório real não tem commits e commit exige autorização | idem |
+| 18 | Tradução de erros de domínio até a API | O agente listou 3 opções (manter no caso de uso / tradutor compartilhado / permitir `DomainException` em `interfaces`) e deixou **em aberto** | Autor: **Domain lança, Application traduz, Interfaces converte, Interfaces não depende de Domain, erro inesperado → 500 sem detalhes**; registrar na SPEC/ADR com exemplo (nome duplicado → 409) | Responsabilidade única por camada; domínio sem HTTP | [ADR-0017](docs/adr/0017-error-translation-by-layer.md), [SPEC §5.3](docs/spec.md) |
+| 19 | Mutante `Department.hashCode` (PIT) | O agente registrou como lacuna medida, sem corrigir | Autor: manter como justificativa válida se não violar o contrato; **não** criar testes artificiais | Constante cumpre o contrato de `hashCode`; teste artificial testaria o que o contrato não exige | [baseline-findings §B.4](docs/ai-sessions/baseline-findings.md) |
+| 20 | Avaliações da Seção B do baseline | O agente propôs avaliações de F1–F12 com justificativas verificáveis | Autor **aprovou** ("Aprovado. Pode seguir com todos os pontos da revisão do baseline") e pediu para preservar a Seção A e os resultados originais | Preservar a evidência original do experimento | [baseline-findings §B](docs/ai-sessions/baseline-findings.md) |
+| 21 | Fase 3 e skills | — | Autor: **não iniciar** a Fase 3, **não** criar nem aplicar skills até revisar este resultado | Controle humano do avanço | — |
 
 Decisões D-01…D-13 foram aprovadas em 2026-12-08 com os ajustes acima ([phase-0-report §5](docs/engineering/phase-0-report.md)). As ADRs seguem `Proposta` até a revisão final do autor.
 
@@ -58,7 +62,7 @@ Decisões D-01…D-13 foram aprovadas em 2026-12-08 com os ajustes acima ([phase
 | Tipo | Quantidade | Observação |
 |---|---|---|
 | Intervenções **documentais** (planejamento) | **2** | Abaixo; **não** cumprem o mínimo de 5 do desafio |
-| Intervenções **de implementação** (revisão do código/PRs) | **0** | A revisão humana do baseline `Department` está **pendente**; só serão registradas as que ocorrerem de fato durante a implementação |
+| Intervenções **de implementação** (revisão do código/PRs) | **2** | Intervenções 3 e 4 (revisão do baseline, 2026-12-08). O mínimo de 5 **ainda não** foi atingido (2 documentais + 2 de implementação); só serão registradas as que ocorrerem de fato |
 
 O mínimo de 5 só será considerado atingido com intervenções de implementação reais; se não ocorrerem, o número real será mantido e explicado.
 
@@ -73,6 +77,18 @@ O mínimo de 5 só será considerado atingido com intervenções de implementaç
 - **Como foi detectado**: revisão do autor ("não quero que a mensageria em processo substitua os testes reais de Kafka, Outbox, falhas e idempotência").
 - **Como corrigi**: ADR-0005/0006/0007, SPEC §7.4/§7.5/§9/§11 e matriz (MSG-09): H2 e in-process só no `local` (instância única); a suíte de correção roda **somente** em PostgreSQL + Kafka reais.
 - **O que mudei para que não acontecesse de novo**: regra explícita na ADR-0007/0010 e na skill planejada `testing-and-verification`. *Ainda não implementado.*
+
+### Intervenção 3 — afirmação incorreta sobre `DepartmentView.from` (revisão do baseline)
+- **O que o agente fez:** no baseline (`baseline-findings` §D.4) afirmou que `Department.restore` **e** `DepartmentView.from(Department)` existiam "sem uso em produção". A afirmação cobria dois membros e foi feita **sem busca de referências**; só um era verdadeiro.
+- **Como foi detectado:** revisão do autor — *"corrija o apontamento do baseline, confirmando seu uso real em `CreateDepartment`. Revise também outras afirmações de métodos ou componentes não utilizados, usando busca de referências no código"*.
+- **Como corrigi:** busca sistemática de referências; `DepartmentView.from` é usado em `CreateDepartment.java:60`; `Department.restore` realmente sem uso em produção (1 uso em teste). Errata **sem apagar** o texto original (§D.4) e §B.2 com o método e os resultados. A afirmação de F7 (getters removidos) é registrada como **não reverificável**.
+- **O que mudei para que não acontecesse de novo:** afirmações do tipo "sem uso" passam a exigir busca de referências com o comando/método registrado. *Hipótese para a Fase 3, ainda não é skill nem regra automática.*
+
+### Intervenção 4 — divisão de responsabilidades na tradução de erros (revisão do baseline)
+- **O que o agente fez:** no baseline, a unicidade era verificada no caso de uso, que lançava exceções de conflito **da aplicação** sem exceção de domínio, e capturava `DomainValidationException` para relançar; deixou a questão como "em aberto" (§D.1/D.2).
+- **Como foi detectado:** revisão do autor, que definiu a responsabilidade por camada (Domain lança; Application traduz; Interfaces converte; Interfaces não depende de Domain; inesperado → 500 sem detalhes).
+- **Como corrigi:** [ADR-0017](docs/adr/0017-error-translation-by-layer.md) e refatoração (commit `08bad75`): serviço de domínio `DepartmentRegistrationService` e exceções de domínio; `OrganizationErrors`/`ConflictException`/`ErrorCode` na aplicação; `ProblemCode` na interface; 66 testes verdes e clean start OK.
+- **O que mudei para que não acontecesse de novo:** `ProblemCodeTest` (todo `ErrorCode` tem `ProblemCode`), teste de 500 para exceção de domínio sem mapeamento e a regra ArchUnit "interfaces não importam domain" **planejada para a Fase 3** (hoje verificada por busca).
 
 ### Ocorrências do agente detectadas pela própria verificação (não contam como intervenção humana)
 
@@ -112,6 +128,7 @@ Verificações **realmente executadas** até agora (2026-12-08):
 - **Spike** (Java 21.0.13.1 + Boot 4.2.0): 1ª versão 18 testes (1ª execução com 2 falhas, 2ª passou); depois estendido para **25 testes, 0 falhas** (limitações da ADR-0015, retenção, `UNSUPPORTED_API_VERSION`). PostgreSQL 17 e Kafka reais via Testcontainers 2.0.5. Evidência: [spike](docs/engineering/spikes/boot-4.2-spike.md), [código](docs/engineering/spikes/boot-4.2-src/README.md).
 - **Fase 2 (projeto real)**: `./mvnw clean verify` → **47 testes, 0 falhas** (`domain` 20, `application` 5, integração 22 em PostgreSQL 17 real). Além dos testes escritos pelo mesmo agente (risco de confirmarem o código), verificações **independentes do teste**: (i) build com **Java 17 falha** no enforcer; (ii) `spring-core` no `domain` e `jakarta.persistence` no `application` (violações injetadas e revertidas) **falham** no `bannedDependencies`; (iii) **mutação manual** do advisor transacional derruba 2 de 5 testes da `TransactionBoundaryIT`; (iv) **smoke** com PostgreSQL do compose + `java -jar` + `curl` + `psql`, que achou o `instance` ausente e os avisos de subida; (v) JaCoCo (`domain` 100%/95%, agregado 99,5%) e PIT (21/22).
 - **Fase 2b**: `LocalModeSmokeTest` (H2, sem Docker); `make test-fast`/`up`/`smoke`/`down`/`local` executados; compose a frio em 3 min 9 s e com cache em 37 s; perfil padrão sem seed confirmado; **`scripts/verify-clean-start.sh` em clone temporário com Maven local vazio: OK em 6 min 29 s (52 testes, 27 ITs)** e **teste negativo** (clone sem seed) que **falha como deve**. Limites: clone simulado, EXE-11 pendente, README sem revisão humana.
+- **Revisão do baseline (2026-12-08)**: busca de referências (0 usos em produção só para `Department.restore`; `DepartmentView.from` usado); `./mvnw clean verify` → **66 testes, 0 falhas**, cobertura 99,5%; PIT 23/24 (mesmo sobrevivente `hashCode`); **clean start no repositório real** (`main@b33eb28`, Maven vazio, `--with-tests`) **OK 10/10** e sobre o commit da revisão (`08bad75`) **OK 10/10**. Limites: tempo do clean start não cronometrado; clean start da branch feito em clone local (não GitHub). Registro: [sessão da revisão](docs/ai-sessions/2026-12-08-baseline-review.md).
 - Verificação dos links relativos dos documentos (script ad hoc).
 
 **Não verificado ainda**: ArchUnit, CI, Spotless, gitleaks, Kafka no projeto real, outbox, skills (não existem). **Revisão humana do código do baseline: pendente.** Estratégia completa: [ADR-0010](docs/adr/0010-testing-strategy-and-coverage.md), [safeguards-strategy](docs/engineering/safeguards-strategy.md).

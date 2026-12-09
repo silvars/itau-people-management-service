@@ -1,0 +1,7 @@
+package br.com.itau.people.application.shared;
+
+/** Códigos estáveis dos erros da aplicação. A camada de interface os converte em respostas (spec §8.3). */
+public enum ErrorCode {
+  DEPARTMENT_NAME_ALREADY_REGISTERED,
+  DEPARTMENT_COST_CENTER_ALREADY_REGISTERED
+}
