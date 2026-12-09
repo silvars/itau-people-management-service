@@ -97,3 +97,12 @@ BUILD SUCCESS — 57 testes no módulo app (0 falhas), G3 agregado 99,39% (328/3
 **Revisão técnica focada** (encapsulamento do domínio, normalização/unicidade, migration V2 e imutabilidade de V1, adapter e tradução de constraint, contrato HTTP, tradução de erro, cobertura de teste, ausência de alteração não relacionada): **nenhum problema concreto encontrado**; nenhuma alteração de código foi necessária nesta rodada. `git diff --name-only origin/main...HEAD` confirma que os 34 arquivos são todos de `Position` ou dos registros desta mesma fatia (`AI_USAGE.md`, `docs/ai-sessions/`) — nenhum arquivo de outra fase ou funcionalidade futura foi tocado.
 
 **Não executado nesta rodada, registrado sem fingir que ocorreu**: CI do GitHub Actions para o commit das correções (só passa a existir depois do push + abertura da PR, ver a entrega da sessão); revisão humana da implementação (segue pendente, não concluída por esta rodada).
+
+## 7. PR aberta e CI real (2026-12-09, após o push do commit `688882c`)
+
+Branch publicada; **PR [#14](https://github.com/silvars/itau-people-management-service/pull/14) aberta** contra `main` (`feat(4.1): implement Position aggregate`), **sem merge**.
+
+CI real, run [48373845908](https://github.com/silvars/itau-people-management-service/actions/runs/48373845908):
+- **1ª execução**: `quality` e `SonarCloud Code Analysis` passaram; **`build-test` falhou** — `[ERROR] Plugin org.jacoco:jacoco-maven-plugin:0.8.16 ... Could not transfer artifact ... status code: 429, reason phrase: Too Many Requests`. **Achado real, não do código**: rate limiting do Maven Central ao baixar um plugin já usado em toda a Fase 2–3.5 sem alteração nesta fatia; nenhum teste chegou a rodar (falhou na resolução do plugin, antes da fase de testes).
+- **Reexecução** (`gh run rerun 48373845908 --failed`, mesmo commit, sem qualquer alteração de código): `build-test` passou em 1m8s. Confirma que era transitório (infraestrutura externa), não um defeito desta fatia.
+- **Estado final**: `build-test` ✅, `quality` ✅, `SonarCloud Code Analysis` ✅ (`gh run view 48373845908` → `status: completed`, `conclusion: success`). PR `MERGEABLE`, `OPEN`.
