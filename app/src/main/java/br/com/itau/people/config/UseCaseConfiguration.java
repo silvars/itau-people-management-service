@@ -1,0 +1,30 @@
+package br.com.itau.people.config;
+
+import br.com.itau.people.application.organization.usecase.CreateDepartment;
+import br.com.itau.people.application.shared.IdGenerator;
+import br.com.itau.people.domain.organization.DepartmentRepository;
+import java.time.Clock;
+import java.util.UUID;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Raiz de composição: casos de uso são Java puro e só viram beans aqui. */
+@Configuration(proxyBeanMethods = false)
+class UseCaseConfiguration {
+
+  @Bean
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Bean
+  IdGenerator idGenerator() {
+    return UUID::randomUUID;
+  }
+
+  @Bean
+  CreateDepartment createDepartment(
+      DepartmentRepository departments, IdGenerator ids, Clock clock) {
+    return new CreateDepartment(departments, ids, clock);
+  }
+}

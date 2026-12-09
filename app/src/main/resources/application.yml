@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: people-management-service
+  datasource:
+    # Valores de exemplo para desenvolvimento local (docker-compose.yml); sobrescreva por variável de ambiente.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/people}
+    username: ${DB_USER:people}
+    password: ${DB_PASSWORD:people}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    apiversion:
+      use:
+        header: API-Version
+      default: "1"
+      supported: "1"
+
+people:
+  api:
+    problem-type-base-uri: https://people-management.example/problems/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
