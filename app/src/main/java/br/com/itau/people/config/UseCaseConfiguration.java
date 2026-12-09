@@ -1,9 +1,12 @@
 package br.com.itau.people.config;
 
 import br.com.itau.people.application.organization.usecase.CreateDepartment;
+import br.com.itau.people.application.organization.usecase.CreatePosition;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.domain.organization.DepartmentRegistrationService;
 import br.com.itau.people.domain.organization.DepartmentRepository;
+import br.com.itau.people.domain.organization.PositionRegistrationService;
+import br.com.itau.people.domain.organization.PositionRepository;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
@@ -35,5 +38,19 @@ class UseCaseConfiguration {
       IdGenerator ids,
       Clock clock) {
     return new CreateDepartment(departments, registration, ids, clock);
+  }
+
+  @Bean
+  PositionRegistrationService positionRegistrationService(PositionRepository positions) {
+    return new PositionRegistrationService(positions);
+  }
+
+  @Bean
+  CreatePosition createPosition(
+      PositionRepository positions,
+      PositionRegistrationService registration,
+      IdGenerator ids,
+      Clock clock) {
+    return new CreatePosition(positions, registration, ids, clock);
   }
 }

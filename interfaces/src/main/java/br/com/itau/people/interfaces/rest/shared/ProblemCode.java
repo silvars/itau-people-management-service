@@ -31,6 +31,10 @@ enum ProblemCode {
       HttpStatus.CONFLICT,
       "Centro de custo já cadastrado",
       "Já existe departamento com este centro de custo."),
+  POSITION_ALREADY_REGISTERED(
+      HttpStatus.CONFLICT,
+      "Cargo já cadastrado",
+      "Já existe cargo com este título e nível de senioridade."),
   UNSUPPORTED_MEDIA_TYPE(
       HttpStatus.UNSUPPORTED_MEDIA_TYPE,
       "Tipo de mídia não suportado",

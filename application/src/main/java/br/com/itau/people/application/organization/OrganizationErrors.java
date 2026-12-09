@@ -6,6 +6,7 @@ import br.com.itau.people.application.shared.InvalidRequestException;
 import br.com.itau.people.application.shared.InvalidRequestException.FieldError;
 import br.com.itau.people.domain.organization.CostCenterAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.DepartmentNameAlreadyRegisteredException;
+import br.com.itau.people.domain.organization.PositionAlreadyRegisteredException;
 import br.com.itau.people.domain.shared.DomainException;
 import br.com.itau.people.domain.shared.DomainValidationException;
 import java.util.List;
@@ -25,6 +26,9 @@ public final class OrganizationErrors {
     }
     if (error instanceof CostCenterAlreadyRegisteredException) {
       return new ConflictException(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED);
+    }
+    if (error instanceof PositionAlreadyRegisteredException) {
+      return new ConflictException(ErrorCode.POSITION_ALREADY_REGISTERED);
     }
     if (error instanceof DomainValidationException validation) {
       return new InvalidRequestException(
