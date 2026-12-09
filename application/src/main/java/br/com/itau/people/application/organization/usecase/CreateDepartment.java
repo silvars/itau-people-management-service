@@ -1,9 +1,8 @@
 package br.com.itau.people.application.organization.usecase;
 
-import br.com.itau.people.application.organization.CostCenterAlreadyRegisteredException;
 import br.com.itau.people.application.organization.CreateDepartmentCommand;
-import br.com.itau.people.application.organization.DepartmentNameAlreadyRegisteredException;
 import br.com.itau.people.application.organization.DepartmentView;
+import br.com.itau.people.application.organization.OrganizationErrors;
 import br.com.itau.people.application.shared.CommandUseCase;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.application.shared.InvalidRequestException;
@@ -12,7 +11,9 @@ import br.com.itau.people.domain.organization.CostCenterCode;
 import br.com.itau.people.domain.organization.Department;
 import br.com.itau.people.domain.organization.DepartmentId;
 import br.com.itau.people.domain.organization.DepartmentName;
+import br.com.itau.people.domain.organization.DepartmentRegistrationService;
 import br.com.itau.people.domain.organization.DepartmentRepository;
+import br.com.itau.people.domain.shared.DomainException;
 import br.com.itau.people.domain.shared.DomainValidationException;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -24,11 +25,17 @@ import java.util.function.Supplier;
 public class CreateDepartment implements CommandUseCase {
 
   private final DepartmentRepository departments;
+  private final DepartmentRegistrationService registration;
   private final IdGenerator ids;
   private final Clock clock;
 
-  public CreateDepartment(DepartmentRepository departments, IdGenerator ids, Clock clock) {
+  public CreateDepartment(
+      DepartmentRepository departments,
+      DepartmentRegistrationService registration,
+      IdGenerator ids,
+      Clock clock) {
     this.departments = departments;
+    this.registration = registration;
     this.ids = ids;
     this.clock = clock;
   }
@@ -42,13 +49,6 @@ public class CreateDepartment implements CommandUseCase {
       throw new InvalidRequestException(errors);
     }
 
-    if (departments.existsByName(name)) {
-      throw new DepartmentNameAlreadyRegisteredException();
-    }
-    if (departments.existsByCostCenterCode(costCenterCode)) {
-      throw new CostCenterAlreadyRegisteredException();
-    }
-
     // O banco armazena microssegundos; truncar aqui mantém resposta e registro idênticos.
     Department department =
         Department.create(
@@ -56,7 +56,12 @@ public class CreateDepartment implements CommandUseCase {
             name,
             costCenterCode,
             clock.instant().truncatedTo(ChronoUnit.MICROS));
-    departments.save(department);
+    try {
+      registration.ensureCanRegister(department);
+      departments.save(department);
+    } catch (DomainException e) {
+      throw OrganizationErrors.translate(e);
+    }
     return DepartmentView.from(department);
   }
 
