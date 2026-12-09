@@ -17,4 +17,9 @@ class InMemoryPositionRepository implements PositionRepository {
   public boolean existsByTitleAndLevel(PositionTitle title, SeniorityLevel level) {
     return saved.stream().anyMatch(p -> p.title().key().equals(title.key()) && p.level() == level);
   }
+
+  @Override
+  public boolean existsById(PositionId id) {
+    return saved.stream().anyMatch(p -> p.id().equals(id));
+  }
 }

@@ -22,4 +22,9 @@ class InMemoryDepartmentRepository implements DepartmentRepository {
   public boolean existsByCostCenterCode(CostCenterCode costCenterCode) {
     return saved.stream().anyMatch(d -> d.costCenterCode().equals(costCenterCode));
   }
+
+  @Override
+  public boolean existsById(DepartmentId id) {
+    return saved.stream().anyMatch(d -> d.id().equals(id));
+  }
 }

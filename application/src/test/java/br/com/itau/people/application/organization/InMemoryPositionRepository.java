@@ -1,6 +1,7 @@
 package br.com.itau.people.application.organization;
 
 import br.com.itau.people.domain.organization.Position;
+import br.com.itau.people.domain.organization.PositionId;
 import br.com.itau.people.domain.organization.PositionRepository;
 import br.com.itau.people.domain.organization.PositionTitle;
 import br.com.itau.people.domain.organization.SeniorityLevel;
@@ -20,5 +21,10 @@ class InMemoryPositionRepository implements PositionRepository {
   @Override
   public boolean existsByTitleAndLevel(PositionTitle title, SeniorityLevel level) {
     return saved.stream().anyMatch(p -> p.title().key().equals(title.key()) && p.level() == level);
+  }
+
+  @Override
+  public boolean existsById(PositionId id) {
+    return saved.stream().anyMatch(p -> p.id().equals(id));
   }
 }

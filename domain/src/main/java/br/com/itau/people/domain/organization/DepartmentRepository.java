@@ -8,4 +8,6 @@ public interface DepartmentRepository {
   boolean existsByName(DepartmentName name);
 
   boolean existsByCostCenterCode(CostCenterCode costCenterCode);
+
+  boolean existsById(DepartmentId id);
 }
