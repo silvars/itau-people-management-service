@@ -1,5 +1,7 @@
 # Dados que nunca chegam ao modelo e permissões do agente
 
+> **Estado desta fatia (PR [#11](https://github.com/silvars/itau-people-management-service/pull/11)):** implementada na branch; validada no que o §5 lista; **não revisada nem aprovada pelo autor; não mergeada**. Antes do merge, este documento descreve uma proposta em revisão.
+>
 > Documento do kit (requisito KIT-05, fatia 3.3). **Fonte única das decisões: [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md)** (status `Proposta`; não foi marcada como aceita). Este documento só mapeia a decisão para os arquivos [AGENTS.md](../../AGENTS.md) e [.claude/settings.json](../../.claude/settings.json) e registra limites e verificações. Em conflito, vale a ADR.
 
 ## 1. Dados que nunca chegam ao modelo
@@ -55,6 +57,9 @@ i. **Fora do escopo**: sandbox, hooks do Claude Code e `permissions.disable*` (e
 | Sintaxe das regras e `CLAUDE.md` com `@AGENTS.md` conforme a documentação oficial | conferido na documentação |
 | **Efeito real das regras no Claude Code** (que `git push` pergunte, que `curl` seja negado, etc.) | **não verificado**: a sessão que produziu isto usa o GitHub Copilot CLI, que não carrega `.claude/settings.json`. Verificação pelo autor no Claude Code fica **pendente** |
 | Presença dos `deny`/`ask` exigidos validada automaticamente | **pendente**: `kit-lint` é da fatia 3.5 |
+| **Procedência do texto de `AGENTS.md`** | O texto foi **reproduzido do bloco de instruções que a sessão de implementação já carregava** (origem declarada: `AGENTS.md` na raiz), e não redigido do zero; a comparação foi visual. O arquivo **não existia** no repositório antes desta fatia (`git log --all -- AGENTS.md` só o encontra no checkpoint local do turno 7 e em `2637ad5`). O agente só confirmou que os alvos `make` e os links citados existem. Quem escreveu o texto original e quando: **não comprovado**; confirmação do autor pendente. Registro: [nota de sessão](../ai-sessions/2026-12-08-phase-3-slices-3-1-to-3-3.md) |
+| Revisão do autor / aprovação / merge | **não ocorreram** até este registro |
+| CI do PR #11 | `build-test`, `quality` e SonarCloud *success* no commit `2637ad5` (run `48214556039`); não cobre o efeito das permissões |
 | gitleaks / teste de ausência de PII | **pendente** (outras fatias) |
 
 ## 6. Como alterar

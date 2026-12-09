@@ -86,7 +86,16 @@ Registro **separado** da validação local acima: é a primeira execução dos w
 | `quality` | ✅ passou: Spotless, migrations imutáveis (base = base do PR) e ShellCheck |
 | SonarCloud Code Analysis (informativo) | ✅ passou |
 
-Isto vale **apenas** para o commit `2172814`. Os commits posteriores do PR (incluindo a correção do check de migrations e o passo de testes do script no `quality`) têm execuções próprias, não registradas aqui.
+O resultado acima vale **apenas** para o commit `2172814`. Execuções posteriores (registradas em 2026-12-08, ~23:50; todas **CI real**, não teste local):
+
+| Run | Evento | Commit | Resultado |
+|---|---|---|---|
+| [48212263171](https://github.com/silvars/itau-people-management-service/actions/runs/48212263171) | `pull_request` (#10) | `2172814` | `build-test` e `quality` *success* (detalhe acima) |
+| [48213446917](https://github.com/silvars/itau-people-management-service/actions/runs/48213446917) | `pull_request` (#10) | `42aec52` | *success*; o log do `quality` mostra "15 passaram, 0 falharam" (testes do script de migrations) e a checagem de migrations OK |
+| [48213961178](https://github.com/silvars/itau-people-management-service/actions/runs/48213961178) | `push` na `main` | `5246c19` (merge do #10) | workflow *success* (os jobs não foram reinspecionados um a um) |
+| [48214556039](https://github.com/silvars/itau-people-management-service/actions/runs/48214556039) | `pull_request` (#11) | `2637ad5` | workflow *success*; `build-test`, `quality` e SonarCloud *success* (fatia 3.3; esta execução **não** valida permissões de agente) |
+
+O PR #10 foi mergeado em 2026-12-08 às 23:32:46 (merge commit `5246c19`).
 
 ## 7. Fora desta fatia (pendente)
 

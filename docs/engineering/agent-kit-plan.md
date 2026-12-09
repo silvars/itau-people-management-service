@@ -2,6 +2,8 @@
 
 > Status: **Consolidada v0.2 (Fase 1)**; D-11 aprovada (9 skills; fusão de `domain-modeling` + `application-use-cases` a reavaliar após a Fase 4). Nenhuma skill existe ainda. Este documento define o que será criado, *quando* e *por quê*; ao ser implementado, evolui para `docs/agent-kit/README.md`. Decisão de formato/local: [ADR-0011](../adr/0011-agent-engineering-kit.md). Dados/permissões: [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md).
 
+> **Atualização (2026-12-08, 23:50):** a fatia 3.3 criou, **na branch do PR #11 (aberto, não revisado, não mergeado)**, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json` e [docs/agent-kit/data-and-permissions.md](../agent-kit/data-and-permissions.md) (ver §7). **Nenhuma skill existe**: `docs/agent-kit/foundations.md` (gate de fundamentação), `docs/agent-kit/README.md`, as sete skills (3.4), `agent-kit-maintenance` e `kit-lint` (3.5) e as *golden tasks* continuam **futuros**. O efeito das permissões no Claude Code **não foi verificado**.
+
 ## 1. Princípios
 
 1. **Skill por preocupação com gatilho claro**, não por camada: uma feature atravessa todas as camadas; preocupações como outbox ou PII cruzam camadas.
@@ -160,4 +162,4 @@ Checklist de criação/evolução (mantido por `agent-kit-maintenance`): evidên
 
 ## 7. Dados que nunca chegam ao modelo e permissões do agente
 
-Resumo; fonte única em [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md): dados reais/PII/segredos/dumps **nunca**; somente sintéticos; permissões de menor privilégio em `.claude/settings.json` (leitura/edição no repo, build/testes locais; `push`/PR sob confirmação; sem `.env`, sem rede externa por shell, sem merge/deploy).
+Resumo; fonte única em [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md): dados reais/PII/segredos/dumps **nunca**; somente sintéticos; permissões de menor privilégio em `.claude/settings.json` (leitura/edição no repo, build/testes locais; `push`/PR sob confirmação; sem `.env`, sem rede externa por shell, sem merge/deploy). Mapeamento, interpretações e limites: [data-and-permissions](../agent-kit/data-and-permissions.md) (3.3, em revisão).
