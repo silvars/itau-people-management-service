@@ -20,7 +20,7 @@ for arg in "$@"; do
     *) echo "argumento desconhecido: $arg"; exit 2 ;;
   esac
 done
-[ -n "$SRC" ] || { echo "uso: $0 <url-ou-caminho-git> [opções]"; exit 2; }
+[[ -n "$SRC" ]] || { echo "uso: $0 <url-ou-caminho-git> [opções]"; exit 2; }
 
 LOCAL_PORT=18090
 export APP_PORT=18091 POSTGRES_PORT=15433 COMPOSE_PROJECT_NAME=people-verify
@@ -31,19 +31,23 @@ results=""
 failed=0
 
 cleanup() {
-  if [ -n "$APP_PID" ]; then kill "$APP_PID" 2>/dev/null || true; fi
-  if [ -d "$CLONE" ]; then (cd "$CLONE" && docker compose down -v >/dev/null 2>&1) || true; fi
+  if [[ -n "$APP_PID" ]]; then kill "$APP_PID" 2>/dev/null || true; fi
+  if [[ -d "$CLONE" ]]; then (cd "$CLONE" && docker compose down -v >/dev/null 2>&1) || true; fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 record() { # nome, status(0=ok)
-  if [ "$2" -eq 0 ]; then results="$results\n  OK    $1"; else results="$results\n  FALHA $1"; failed=1; fi
+  local name="$1"
+  local status="$2"
+  if [[ "$status" -eq 0 ]]; then results="$results\n  OK    $name"; else results="$results\n  FALHA $name"; failed=1; fi
 }
 wait_health() { # url, segundos
+  local url="$1"
+  local seconds="$2"
   local i=0
-  while [ "$i" -lt "$2" ]; do
-    if curl -fs "$1/actuator/health" >/dev/null 2>&1; then return 0; fi
+  while [[ "$i" -lt "$seconds" ]]; do
+    if curl -fs "$url/actuator/health" >/dev/null 2>&1; then return 0; fi
     sleep 1; i=$((i + 1))
   done
   return 1
@@ -52,7 +56,7 @@ wait_health() { # url, segundos
 echo "== Clonando $SRC"
 git clone --quiet "$SRC" "$CLONE" || { echo "clone falhou"; exit 1; }
 cd "$CLONE" || exit 1
-if [ "$FRESH_M2" -eq 1 ]; then
+if [[ "$FRESH_M2" -eq 1 ]]; then
   export MAVEN_ARGS="-Dmaven.repo.local=$WORK/m2"
   echo "== Maven local vazio: $WORK/m2"
 fi
@@ -63,7 +67,7 @@ echo "== Java / Maven (precisa ser 21)"
 echo "== Testes rápidos (sem Docker): domain + application"
 ./mvnw -B -q -pl domain,application test; record "testes unitários (make test-fast)" $?
 
-if [ "$DO_LOCAL" -eq 1 ]; then
+if [[ "$DO_LOCAL" -eq 1 ]]; then
   echo "== MODO LOCAL (H2, sem Docker; DOCKER_HOST inválido de propósito)"
   ( export DOCKER_HOST=unix:///nonexistent/docker.sock
     ./mvnw -B -q -DskipTests package ) ; record "local: build" $?
@@ -79,19 +83,19 @@ if [ "$DO_LOCAL" -eq 1 ]; then
   kill "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true; APP_PID=""
 fi
 
-if [ "$DO_COMPOSE" -eq 1 ]; then
+if [[ "$DO_COMPOSE" -eq 1 ]]; then
   echo "== MODO COMPLETO (docker compose: API + PostgreSQL)"
   docker compose up -d --build --wait; record "compose: up --wait (healthchecks)" $?
   scripts/smoke.sh "http://localhost:$APP_PORT"; record "compose: smoke" $?
   docker compose down -v >/dev/null 2>&1; record "compose: down -v (limpeza)" $?
   left="$(docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" -q | wc -l | tr -d ' ')"
-  [ "$left" = "0" ]; record "compose: nenhum contêiner remanescente" $?
+  [[ "$left" == "0" ]]; record "compose: nenhum contêiner remanescente" $?
 fi
 
-if [ "$WITH_TESTS" -eq 1 ]; then
+if [[ "$WITH_TESTS" -eq 1 ]]; then
   echo "== Build completo com testes (Testcontainers)"
   ./mvnw -B verify; record "mvnw verify (make test)" $?
 fi
 
 echo; echo "== RESUMO (clone: $SRC)"; printf "%b\n" "$results"
-if [ "$failed" -eq 0 ]; then echo "CLEAN START OK"; else echo "CLEAN START FALHOU"; exit 1; fi
+if [[ "$failed" -eq 0 ]]; then echo "CLEAN START OK"; else echo "CLEAN START FALHOU"; exit 1; fi
