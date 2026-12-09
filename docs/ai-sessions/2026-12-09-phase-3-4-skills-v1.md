@@ -134,10 +134,37 @@ Verificador temporário (`/tmp`, **não versionado**; reconstruído nesta rodada
 ### 8.4 Comandos desta rodada e resultados
 `git fetch` + `git rev-parse` (HEAD = remota = `b6c3a6b`); `gh api` (nota no remoto); `git log --follow`; app local com sonda `INFO_*` (e encerrado; porta livre); repositório sintético de `git add` em `/tmp` (removido); `bash -c` do `export`; PyYAML 6.0.4 em venv temporário (removido) — **1 de 7 inválido → 7 de 7 válidos**; verificador de referências (608 tokens, 0 falhas); `grep` dos 9 nomes ArchUnit no código. **Não executei** `./mvnw verify` nesta rodada: só `.md` e `SKILL.md` foram alterados (nenhum Java, POM, teste ou CI).
 
-### 8.5 Riscos residuais e decisões que dependem do autor
+### 8.5 Riscos residuais e decisões que dependem do autor *(itens 1 a 3 **resolvidos** pelo autor em 10:41, ver §9; o texto abaixo é o registro original)*
 1. **Merge** (`ask` × `deny`): escolher A, B ou C ([§3 a](../agent-kit/data-and-permissions.md)) e alinhar ADR-0013 (acréscimo) e S21.
 2. **`git add`**: aprovar (ou não) o `deny` de `git add -f`, o `*.env` no `.gitignore` e as convenções opcionais ([§3 o](../agent-kit/data-and-permissions.md)).
 3. **Actuator**: aceitar o risco condicional de `INFO_*`, ou aprovar `info.env.enabled=false` com o ajuste correspondente de `LocalModeSmokeTest`.
 4. **Validação real no Claude Code** (S1–S8): quem tiver a ferramenta; o caso 23 só em VM ou contêiner descartável.
 5. Pendências herdadas: prova de uso (Fase 4), `kit-lint` (3.5, **não iniciado**; requisitos em [README do kit §9](../agent-kit/README.md)), procedência do `AGENTS.md`, G-24.
 6. **Commit/push** destas correções: dependem de instrução explícita do autor.
+
+## 9. Decisões do autor sobre merge, `git add` e Actuator (2026-12-09, 10:41 em diante)
+
+Registro posterior. **Estado de partida:** `HEAD` = `origin` = `b0c1449` (commit e push da rodada de auditoria, autorizados às 10:39). **Esta rodada, até o momento do registro, não commitou nem publicou nada** (alterações no working tree). As decisões abaixo **resolvem** as pendências 1 a 3 do §8.5.
+
+### 9.1 Instruções literais do autor
+1. "ADR-0013: o agente Não pode executar merge de PR ou essa operação deve ficar sempre sob minha aprovação" — a frase admitia duas leituras; o agente **perguntou** e o autor respondeu: **"B: deny — o agente NÃO executa merge; só você"**.
+2. "Sobre git add: aprovar a proteção contra `git add -f` e incluir `*.env` no `.gitignore`, depois de confirmar que isso não prejudica arquivos legítimos do projeto".
+3. "Sobre ACTUATOR: desabilitar a exposição de variáveis de ambiente no endpoint, caso você não tenha uma necessidade explícita de publicar esses dados".
+
+### 9.2 O que foi aplicado
+
+| Decisão | Alteração | Evidência |
+|---|---|---|
+| Merge: `deny` | `.claude/settings.json`: `gh pr merge` saiu de `ask`; entraram em `deny` `Bash(gh pr merge)`, `Bash(gh pr merge *)` e `Bash(gh api *merge*)` (o `gh api *` genérico segue `ask`). ADR-0013: **acréscimo** datado (texto original intacto). `AGENTS.md` regra 2 e skill `secure-data-handling` (regra 6, gatilhos): o agente não executa merge. `data-and-permissions` §3 a, tabela §2 e casos 28–29 | JSON válido; schema SchemaStore **0 erros**; allow 20 / ask 40 / deny 36; **0 duplicatas**, 0 regras repetidas entre listas; exceção `Read(!.env.example)` continua depois das negações `Read` |
+| `git add -f`: `deny` | `deny` em `git add -f`, `-f *`, `* -f`, `* -f *` e `*--force*` | idem; casos 25–26 atualizados |
+| `*.env` no `.gitignore` | linha `*.env` antes de `!.env.example` | **Conferência de arquivos legítimos:** 0 arquivos rastreados passam a ser ignorados (`git ls-files -c -i --exclude-standard`); 0 não rastreados mudam de estado; no repositório sintético, `.env`, `.env.local`, `app.env`, `prod.env` e `docs/dev.env` ficam ignorados e `.env.example`, `.envrc`, `env.sh`, `environment.md`, `application-env.yml`, `src/env.yml` e `config/env/readme.md` **não** |
+| Actuator | `management.info.env.enabled: false` em `application.yml`; novo `app/.../config/ExecutionModeInfo.java` (um `InfoContributor` que publica **só** `people.mode`); teste novo `LocalModeSmokeTest.infoEndpointPublishesOnlyTheExecutionMode` (propriedade sintética `info.probe.synthetic` não pode aparecer) | **Vermelho antes da correção** (`Expected no value at JSON path "$.probe" but found: {synthetic=valor-sintetico-de-teste}`), **verde depois** (5 testes); `./mvnw -B clean verify` **BUILD SUCCESS**: 24 + 11 + 3 + 47, G1/G2 atendidos, G3 = 99,53% (211/212), Spotless limpo |
+
+**Sobre a condição "caso você não tenha necessidade explícita":** **há** uma necessidade explícita, mas só de **um** dado: o `info.people.mode`, que anuncia o modo de execução (salvaguarda EXE-10/ADR-0016, asserido por `LocalModeSmokeTest`). Por isso o contribuinte de ambiente (que publicava **toda** propriedade `info.*` e toda variável `INFO_*`) foi desligado e o modo passou a sair por um contribuinte próprio. O conteúdo de `/actuator/info` **não mudou** para o que já era publicado (`{"people":{"mode":"…"}}`).
+
+### 9.3 Limites e pendências
+- **Efeito real de `deny` de merge, de `git add -f` e de `gh api *merge*` no Claude Code: PENDENTE — validação real no Claude Code** (casos 25–29); `deny` de Bash **não é fronteira de segurança**: `git merge` local e comandos `gh` sem a palavra `merge` não são cobertos; `git add -Af` (flag combinada) não é coberto pelo padrão.
+- Um `*.env` legítimo futuro exigirá `!` explícito no `.gitignore`.
+- O `/actuator/info` segue **sem autenticação** (fora do escopo, ADR-0009); só `health` e `info` estão expostos.
+- A rodada alterou **código** (`ExecutionModeInfo`, teste) e `application.yml`, por decisão expressa do autor sobre o Actuator; as 7 skills só mudaram na regra de merge/`git add -f` de `secure-data-handling`.
+- Mantidos: Claude Code real **não executado**; a 3.4 **não** está operacionalmente aprovada; `kit-lint` (3.5) não iniciado; **commit/push** desta rodada dependem de instrução explícita.

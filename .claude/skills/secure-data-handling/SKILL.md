@@ -1,6 +1,6 @@
 ---
 name: secure-data-handling
-description: Protege dados e a conduta do agente no People Management Service — só dados sintéticos, nada de segredo literal em compose/config/CI, nada de PII em log/erro/seed, e permissões do agente (`.claude/settings.json`, `AGENTS.md`) de menor privilégio com Git/GitHub só sob autorização explícita. Use ao criar seed, fixture, config, compose, workflow, mensagem de erro ou log; ao editar `.claude/settings.json`; ou antes de qualquer commit, push, tag, PR ou merge. Não use para modelagem, SQL ou contrato HTTP.
+description: Protege dados e a conduta do agente no People Management Service — só dados sintéticos, nada de segredo literal em compose/config/CI, nada de PII em log/erro/seed, e permissões do agente (`.claude/settings.json`, `AGENTS.md`) de menor privilégio com Git/GitHub só sob autorização explícita. Use ao criar seed, fixture, config, compose, workflow, mensagem de erro ou log; ao editar `.claude/settings.json`; ou antes de qualquer commit, push, tag ou PR (o merge é só do autor). Não use para modelagem, SQL ou contrato HTTP.
 metadata:
   version: "1"
   owner: engineering
@@ -13,7 +13,7 @@ Dois recortes que protegem a mesma fronteira (o que sai do repositório ou entra
 ## Quando aplicar
 - Novo seed, fixture, exemplo, `application*.yml`, `docker-compose.yml`, workflow, log ou mensagem de erro.
 - Edição de `.claude/settings.json` ou `AGENTS.md`.
-- Antes de commit, push, tag, PR ou merge.
+- Antes de commit, push, tag ou PR (o merge não é do agente).
 
 ## Dados
 1. **Só sintéticos** (AGENTS.md, regra 1): domínio `example.test`; seeds marcados como sintéticos (`db/seed/R__seed_departments.sql`). Nunca dado real, PII, segredo, `.env` real ou dump — em código, teste, seed, prompt ou nota de sessão.
@@ -23,7 +23,7 @@ Dois recortes que protegem a mesma fronteira (o que sai do repositório ou entra
 5. Dado novo que seja pessoal ⇒ revise esta skill e a ADR-0013 **antes** de persistir ou logar.
 
 ## Conduta do agente (permissões)
-6. **Git/GitHub**: `commit`, `push`, `tag`, criação de PR e `merge` **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza; nunca force push (AGENTS.md, regra 2). `ask` em `.claude/settings.json` pede confirmação na ferramenta, **mas não substitui** essa autorização.
+6. **Git/GitHub**: `commit`, `push`, `tag` e criação de PR **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza; **o agente não executa `merge`** (`deny`; só o autor); nunca force push nem `git add -f` (AGENTS.md, regra 2). `ask` em `.claude/settings.json` pede confirmação na ferramenta, **mas não substitui** essa autorização.
 7. **Menor privilégio**: `.claude/settings.json` com `deny` > `ask` > `allow` (documentação do Claude Code). Prefira regra **exata** a curinga antes do comando (O-26: `Bash(JAVA_HOME=* ./mvnw *)` aceitaria variáveis extras; hoje é regra exata, **não validada em execução real**).
 8. **Limites honestos**: regras `deny` de Bash cobrem a forma usual do comando e **não são fronteira de segurança**; `./mvnw *` em `allow` executa código escrito pelo agente. A proteção real é: nenhum dado sensível na máquina de desenvolvimento, revisão humana e (futuro) `gitleaks`.
 9. **Alterar permissões** exige decisão do autor; depois valide o JSON e o schema, procure duplicatas literais, atualize `data-and-permissions.md` (§3 e §5.3) e **não** declare a regra funcional sem teste real no Claude Code.

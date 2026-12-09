@@ -120,5 +120,5 @@ Requisitos a cobrir **quando a 3.5 for implementada** (já previstos em [phase-3
 | Links e referências | links relativos e âncoras; ADRs, arquivos, testes, regras ArchUnit e identificadores citados **existem** no repositório |
 | ★ Comandos | comandos citados apontam para alvos que existem (`make`, `scripts/`, módulos Maven, classes de teste); **existir ≠ funcionar** — a execução é outra camada |
 | Consistência documental | estado atual (HEAD, "sem commit/push", contagens) coerente entre notas, índice, planos, matriz e `AI_USAGE`; ADR citada pelos nomes de teste reais |
-| ★ Permissões | `settings.json` com os `deny` obrigatórios; regras de `git add` e de merge conforme a decisão do autor ([data-and-permissions §3 a e o](data-and-permissions.md)) |
+| ★ Permissões | `settings.json` com os `deny` obrigatórios; `deny` de `gh pr merge`, `gh api *merge*` e `git add -f`, e `*.env` no `.gitignore` (decisões do autor de 2026-12-09; [data-and-permissions §3 a e o](data-and-permissions.md)) |
 | Qualidade básica | seções obrigatórias presentes e não vazias; sem "falha da v1" fictícia; fixtures **ruins** que o `kit-lint` precisa reprovar |

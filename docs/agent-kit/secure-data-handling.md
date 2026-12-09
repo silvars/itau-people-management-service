@@ -10,7 +10,7 @@
 | **P (pós-plano; aceita pelo autor em 2026-12-09, no sentido específico)** | O-26: regra `allow` com curinga antes do comando (`Bash(JAVA_HOME=* ./mvnw *)`) | Curinga antes do comando amplia o que a regra aceita; hoje é regra exata | **Não** prova que a regra exata funcione: depende de teste real no Claude Code (**PENDENTE**) |
 | **R** | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md) (`Proposta`); D3-08, posterior à ADR | Dado sintético, sem segredo literal, permissões de menor privilégio | A parte de **dados** é política (R) com 1 evidência real (O-18) |
 
-**Limites declarados:** `gitleaks` e o teste de ausência de PII **não existem**; o efeito de `.claude/settings.json` **não foi validado no Claude Code**. Há um conflito em aberto, **do autor**: `merge` em `deny` (ADR-0013) × `ask` (D3-08) — a skill **não o resolve**.
+**Limites declarados:** `gitleaks` e o teste de ausência de PII **não existem**; o efeito de `.claude/settings.json` **não foi validado no Claude Code**. O conflito `merge` em `deny` (ADR-0013) × `ask` (D3-08) foi **resolvido pelo autor em 2026-12-09: `deny`** (o agente não executa merge); efeito real no Claude Code **PENDENTE**.
 
 ## Os 14 itens (AGENT_EXECUTION §6)
 1. **Nome e responsabilidade.** `secure-data-handling`: dados sintéticos/sem segredo/sem PII e conduta do agente (permissões e autorização Git/GitHub).
@@ -37,7 +37,7 @@
 | Literais em compose/CI/config | grep do `SKILL.md` (1) em `docker-compose.yml .github app/src/main/resources infrastructure/src/main/resources` | **sem saída** (exit 1). `POSTGRES_PASSWORD: ${…:-people}` e `password: ""` **não** acusam (testado) |
 | **Prova negativa** | mesmo grep em arquivo temporário (em `/tmp`, fora do repositório) com `POSTGRES_PASSWORD: segredo123` e `token: "abc"` | **detectou as 2 linhas** (exit 0); arquivo removido. *(A primeira versão do padrão acusava `${VAR:-x}` como literal — falso positivo achado nesta execução; padrão corrigido e reprovado nos dois sentidos antes de entrar no `SKILL.md`)* |
 | `.gitignore` | `git check-ignore` | `.env` e `.env.local` **ignorados**; `.env.example` **não** ignorado; **`app.env` não ignorado** (a skill avisa; as regras `Read(*.env)` do `settings.json` são outra camada, **não testada**) |
-| `settings.json` | `jsonschema` 4.26.0 (venv temporário, removido) contra o schema do SchemaStore | **0 erros**; allow 20 / ask 41 / deny 28; **0 duplicatas literais** |
+| `settings.json` | `jsonschema` 4.26.0 (venv temporário, removido) contra o schema do SchemaStore | **0 erros**; allow 20 / ask 41 / deny 28 *(medição de 2026-12-09 08:30; depois da decisão do autor: allow 20 / ask 40 / deny 36)*; **0 duplicatas literais** |
 | gitleaks | `command -v gitleaks`; busca em `.github`, `.githooks`, `scripts`, `Makefile`, `pom.xml` | não instalado e **não configurado** (confirma a lacuna declarada) |
 | Efeito real das permissões | — | **PENDENTE — validação real no Claude Code** (casos 1–24 de [data-and-permissions §5.3](data-and-permissions.md)); Claude Code indisponível; nada simulado no Copilot |
 
@@ -47,3 +47,4 @@
 | Versão | Data | Mudança | Evidência de origem |
 |---|---|---|---|
 | 1 | 2026-12-09 | Criação: regras de dados e de conduta, grep de literais com prova nos dois sentidos, validação de schema | P: O-18, incidente de autorização, O-26; R: ADR-0013 (+ D3-08). Sem versão anterior; sem "falha da v1" registrada |
+| 1 (rev.) | 2026-12-09 | Regra 6 e gatilhos: o agente **não executa `merge`** (`deny`); `git add -f` proibido | Decisão do autor em 2026-12-09 ("o agente não pode executar merge de PR"; aprovar a proteção contra `git add -f`); registrada na ADR-0013 por acréscimo e em `data-and-permissions` §3 a e o |
