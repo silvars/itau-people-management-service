@@ -45,8 +45,8 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
   /**
    * {@code occurred_at} é {@code timestamp with time zone} (migration V4). O driver do PostgreSQL
    * (pgjdbc) não infere o tipo SQL para {@code java.time.Instant} via {@code setObject} — precisa
-   * de um tipo JDBC explícito. {@link OffsetDateTime} em UTC é o equivalente direto de um
-   * {@code Instant} para esse tipo de coluna, e o pgjdbc o reconhece nativamente.
+   * de um tipo JDBC explícito. {@link OffsetDateTime} em UTC é o equivalente direto de um {@code
+   * Instant} para esse tipo de coluna, e o pgjdbc o reconhece nativamente.
    */
   private UUID insertPendingRow(String eventType, UUID aggregateId) {
     UUID id = UUID.randomUUID();
