@@ -65,3 +65,7 @@ jobs:
           scripts/check-migrations-immutable.sh "$BASE"
       - name: ShellCheck (warning ou pior)
         run: shellcheck --severity=warning scripts/*.sh .githooks/pre-commit
+      - name: kit-lint (frontmatter, referências e consistência do kit)
+        run: python3 scripts/kit-lint.py
+      - name: Testes do kit-lint (fixtures positivas e negativas)
+        run: scripts/test-kit-lint.sh

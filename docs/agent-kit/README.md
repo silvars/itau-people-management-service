@@ -1,8 +1,12 @@
 # Agent Engineering Kit — índice e como usar
 
-> **Estado (2026-12-09):** as **7 skills v1** da fatia 3.4 estão **implementadas e publicadas na branch `feat/phase-3-4-agent-skills`** (commit `cea473b`, 2026-12-09) — **não mergeadas, não revisadas pelo autor (revisão final pendente), sem PR**. O gate de fundamentação foi **aprovado pelo autor com ajustes** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)). **Nenhuma skill foi usada para construir o repositório** e **não há prova de uso** (Fase 4). `kit-lint`, `agent-kit-maintenance`, *golden tasks* e `event-driven-outbox` **não existem** (3.5 e Fase 4). Se o Claude Code de fato **carrega** estas skills **não foi verificado** (Claude Code indisponível nesta sessão) — **PENDENTE — validação real no Claude Code**.
+> **Atualização (2026-12-09, ~14:33, fatia 3.5 — revisada pelo autor):** commit `e5dc7e3` publicado na branch `feat/phase-3-5-kit-lint`; **PR [#13](https://github.com/silvars/itau-people-management-service/pull/13) aberto** contra `main` (sem merge). A implementação do `kit-lint`, as fixtures e a integração de CI foram **consideradas tecnicamente aprovadas na revisão do autor**. **CI real do GitHub Actions, run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685): `build-test` ✅, `quality` ✅ (inclui os 2 passos novos de `kit-lint`), `SonarCloud Code Analysis` ✅.** Carregamento real das 8 skills no Claude Code ou Copilot CLI **continua PENDENTE** — item não declarado concluído.
 
-Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase-3-plan §0.5–0.6, §3.4](../engineering/phase-3-plan.md) · [ADR-0011](../adr/0011-agent-engineering-kit.md) (`Proposta`) · dados e permissões: [data-and-permissions](data-and-permissions.md).
+> **Atualização (2026-12-09, fatia 3.5; histórico — superada pela atualização acima quanto a commit/push/PR/CI):** `scripts/kit-lint.py` (stdlib, parser YAML real do frontmatter) e `scripts/test-kit-lint.sh` (14 fixtures: 1 positiva + 13 que precisam falhar) foram **criados e executados localmente** — ver [sessão da 3.5](../ai-sessions/2026-12-09-phase-3-5-kit-lint.md) para comando e saída completos. A 8ª skill, **`agent-kit-maintenance`**, foi criada e **aplicada uma vez** à revisão das 7 skills v1 (achado real: relação assimétrica entre `secure-data-handling` e `architecture-boundaries`, corrigida). `kit-lint` integrado ao job `quality` do CI e ao `.githooks/pre-commit` (degrada com aviso se `python3` ausente, mesmo padrão de Spotless/gitleaks); **execução real no GitHub Actions ainda não observada nesta sessão** (sem push/PR) — *isto mudou, ver atualização acima*. Carregamento das 8 skills no Claude Code ou Copilot CLI **continua não verificado** — nenhuma ferramenta nativa de skills disponível nesta sessão.
+
+> **Estado anterior (2026-12-09, histórico — fatia 3.4):** as **7 skills v1** da fatia 3.4 estão **implementadas e publicadas na branch `feat/phase-3-4-agent-skills`** (commit `cea473b`, 2026-12-09) — **não mergeadas, não revisadas pelo autor (revisão final pendente), sem PR**. O gate de fundamentação foi **aprovado pelo autor com ajustes** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)). **Nenhuma skill foi usada para construir o repositório** e **não há prova de uso** (Fase 4). *Golden tasks* e `event-driven-outbox` **não existem** (Fase 4/5, fora do escopo da 3.5). Se o Claude Code de fato **carrega** estas skills **não foi verificado** (Claude Code indisponível nesta sessão) — **PENDENTE — validação real no Claude Code**.
+
+Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase-3-plan §0.5–0.8, §3.4, §3.5](../engineering/phase-3-plan.md) · [ADR-0011](../adr/0011-agent-engineering-kit.md) (`Proposta`) · dados e permissões: [data-and-permissions](data-and-permissions.md).
 
 ## 1. Skills v1
 
@@ -15,8 +19,9 @@ Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase
 | [`api-contract`](../../.claude/skills/api-contract/SKILL.md) *(escopo reduzido)* | controller, DTO, erro HTTP | [doc](api-contract.md) | R ADR-0009/0017 · P F6, O-4 |
 | [`testing-and-verification`](../../.claude/skills/testing-and-verification/SKILL.md) | antes de dizer "pronto"; escrever teste; provar gate | [doc](testing-and-verification.md) | P F4, F5, F7, Int. 3, O-21 · R ADR-0010/0016 · N EXE-09 |
 | [`secure-data-handling`](../../.claude/skills/secure-data-handling/SKILL.md) | seed, config, log, erro, permissões, Git/GitHub | [doc](secure-data-handling.md) | P O-18, O-26, incidente de autorização · R ADR-0013 |
+| [`agent-kit-maintenance`](../../.claude/skills/agent-kit-maintenance/SKILL.md) *(nova, 3.5)* | criar/alterar/revisar/aposentar skill; `kit-lint` falhou | [doc](agent-kit-maintenance.md) | N agent-kit-plan §2.9, phase-3-plan §0.8 (sem falha real; derivada de política) |
 
-**Roteamento:** `architecture-boundaries` é o ponto de entrada (diz onde o código fica) e aponta para as skills de camada; `testing-and-verification` fecha qualquer tarefa; `secure-data-handling` é transversal. `domain-modeling` e `application-use-cases` são **separadas por decisão do autor** (D-11); reavaliar a fusão **somente após a Fase 4**, com evidência de uso conjunto.
+**Roteamento:** `architecture-boundaries` é o ponto de entrada (diz onde o código fica) e aponta para as skills de camada; `testing-and-verification` fecha qualquer tarefa; `secure-data-handling` é transversal; `agent-kit-maintenance` é transversal **ao próprio kit** (não ao sistema). `domain-modeling` e `application-use-cases` são **separadas por decisão do autor** (D-11); reavaliar a fusão **somente após a Fase 4**, com evidência de uso conjunto.
 
 ## 2. Como o time usa o kit (hoje)
 1. Ler [AGENTS.md](../../AGENTS.md) (carrega sempre). As skills **não** o duplicam.
@@ -31,7 +36,6 @@ Ainda **não existem**: PR template, `scripts/check-all.sh`, `kit-lint`, golden 
 | Candidata | Decisão | Motivo |
 |---|---|---|
 | `event-driven-outbox` | **Fase 4** | Nasce de baseline controlado (fatia 4.3); não há evento nem outbox hoje |
-| `agent-kit-maintenance` | **3.5** | Meta-skill; depende do `kit-lint`; sem falha real observada (só "necessidade") |
 | `java-spring-best-practices` (genérica) | Não criar | Conhecimento genérico já está no modelo; o kit exige skills específicas do projeto |
 | `git-workflow-and-commits` | Não criar | Cabe em `AGENTS.md` (regra 2) + hook; skill seria custo de contexto sem ganho |
 | `docker-and-compose` | Não criar (por ora) | Mudança rara; coberto por README e smoke. *Gatilho:* 2º erro real de agente em Docker/compose |
@@ -41,6 +45,8 @@ Ainda **não existem**: PR template, `scripts/check-all.sh`, `kit-lint`, golden 
 | uma skill por camada (4) | Rejeitada | Feature atravessa todas as camadas |
 | `code-review` (agente revisor) | Adiada | Possível subagent na Fase 5, se houver ganho sobre ArchUnit + revisão humana |
 | skills por módulo de negócio | Rejeitada | Conhecimento de domínio vive em PRD/spec/código e envelhece rápido |
+
+`agent-kit-maintenance` **foi criada nesta fatia (3.5)** — ver linha no §1 e [doc](agent-kit-maintenance.md); não aparece mais aqui.
 
 Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 
@@ -109,16 +115,29 @@ Fonte das expectativas: <https://code.claude.com/docs/en/skills> (lida em 2026-1
 
 **Critério para declarar a 3.4 "operacionalmente aprovada":** S1 a S5 e S8 executados e registrados com a ferramenta real, mais a aprovação do autor. Sem isso: *implementada, com validação documental/estática reportada*.
 
-## 9. Necessidade futura registrada: `kit-lint` (Fase 3.5; **não implementado**)
+> **Nota (3.5):** a tabela acima descreve a tentativa de validação das **7 skills da 3.4**; ela não foi reexecutada nesta fatia. A 8ª skill (`agent-kit-maintenance`) herda a mesma pendência: carregamento real em Claude Code/Copilot CLI **não verificado**.
 
-Requisitos a cobrir **quando a 3.5 for implementada** (já previstos em [phase-3-plan §0.7](../engineering/phase-3-plan.md) e [agent-kit-plan §5](../engineering/agent-kit-plan.md); a auditoria independente de 2026-12-09 reforçou os itens marcados ★):
+## 9. `kit-lint` (Fase 3.5 — implementado e executado localmente nesta sessão)
 
-| Grupo | Verificação automática |
-|---|---|
-| Estrutura e presença | 7 skills em `.claude/skills/<nome>/SKILL.md` ↔ 7 docs em `docs/agent-kit/<nome>.md` ↔ linhas do índice do README; `name` = pasta; tamanho máximo |
-| ★ Frontmatter | **parse YAML real** (um `description` inválido passou despercebido, ver a correção da §6); só campos reconhecidos; `description` ≤ 1.536 caracteres e sem `<`/`>` |
-| Links e referências | links relativos e âncoras; ADRs, arquivos, testes, regras ArchUnit e identificadores citados **existem** no repositório |
-| ★ Comandos | comandos citados apontam para alvos que existem (`make`, `scripts/`, módulos Maven, classes de teste); **existir ≠ funcionar** — a execução é outra camada |
-| Consistência documental | estado atual (HEAD, "sem commit/push", contagens) coerente entre notas, índice, planos, matriz e `AI_USAGE`; ADR citada pelos nomes de teste reais |
-| ★ Permissões | `settings.json` com os `deny` obrigatórios; `deny` de `gh pr merge`, `gh api *merge*` e `git add -f`, e `*.env` no `.gitignore` (decisões do autor de 2026-12-09; [data-and-permissions §3 a e o](data-and-permissions.md)) |
-| Qualidade básica | seções obrigatórias presentes e não vazias; sem "falha da v1" fictícia; fixtures **ruins** que o `kit-lint` precisa reprovar |
+> Estado anterior deste documento, preservado como histórico: "Necessidade futura registrada: `kit-lint` (Fase 3.5; **não implementado**)". Isso mudou nesta fatia — ver [sessão da 3.5](../ai-sessions/2026-12-09-phase-3-5-kit-lint.md) para comando e saída completos.
+
+`scripts/kit-lint.py` (só biblioteca padrão do Python; parser YAML mínimo e real do frontmatter, não regex) implementa os grupos abaixo (já previstos em [phase-3-plan §0.7](../engineering/phase-3-plan.md) e [agent-kit-plan §5](../engineering/agent-kit-plan.md); itens ★ reforçados pela auditoria independente de 2026-12-09):
+
+| Grupo | Verificação automática | Estado |
+|---|---|---|
+| Estrutura e presença | 8 skills em `.claude/skills/<nome>/SKILL.md` ↔ 8 docs em `docs/agent-kit/<nome>.md` ↔ linhas do índice do README; `name` = pasta; tamanho máximo (150 linhas) | **Implementado e testado** |
+| ★ Frontmatter | **parse YAML real** (parser próprio, regra do YAML 1.2 §7.3.3 sobre `": "` em escalar simples — a mesma classe do bug O-31); só `name`/`description`/`metadata`; `description` ≤ 1.536 caracteres e sem `<`/`>` | **Implementado e testado** |
+| Links e referências | links relativos; ADRs citadas; identificadores entre crases que não aparecem em nenhum lugar do repositório (fora do próprio kit) | **Implementado e testado**; ver limite abaixo |
+| ★ Comandos | `./mvnw -pl <módulo>` (módulo com `pom.xml`), `make <alvo>` (alvo existe no `Makefile`), `scripts/*.sh` (arquivo existe) citados em blocos "Como validar"; **existir ≠ funcionar** — a execução é outra camada | **Implementado e testado** |
+| Achados e intervenções | `F#` resolve em `baseline-findings.md`; `O-#` e `Intervenção N` em `AI_USAGE.md`; `L#` em `clean-code-lessons.md`; `G#` em `quality-gates.md` | **Implementado e testado** |
+| Consistência do índice | todo diretório de skill aparece na tabela do README e vice-versa | **Implementado e testado** |
+| Simetria de relações | se A cita B em "Relação com outras skills", B cita A de volta, a menos que B se declare "Transversal" | **Implementado e testado**; achou 1 violação real (ver §6 abaixo) |
+| ★ Permissões | `.claude/settings.json` com os `deny` obrigatórios (`Read(*.env)`, `git add -f`, `gh pr merge`, `gh api *merge*`, `git merge`) | **Implementado e testado** |
+| CHANGELOG sem fabricação | toda linha de CHANGELOG em `docs/agent-kit/<skill>.md` tem a coluna "Evidência de origem" preenchida | **Implementado e testado** |
+
+**Limite documentado (não escondido):** o lint prova que uma referência **existe** em algum lugar do repositório; não prova que a conclusão da skill está certa, nem que o comando citado **funciona** (só que o alvo existe). Caminhos abreviados/ilustrativos (ex.: `organization/usecase/CreateDepartment`, convenção já usada nas 7 skills da 3.4) **não** são checados como caminho de arquivo literal — só o nome base com extensão reconhecida, ou um identificador isolado sem espaço, são verificados; isto foi calibrado rodando o lint contra o kit real e corrigindo os falsos positivos encontrados (ver sessão da 3.5).
+
+**Testes do lint:** `scripts/test-kit-lint.sh` cria um kit de exemplo isolado (não toca `.claude/skills` nem `docs/agent-kit` reais) e prova 13 violações que **precisam** reprovar (YAML inválido, `name` divergente, `description` ausente, ADR inexistente, identificador inexistente, comando para alvo inexistente, skill fora do índice, `deny` obrigatório ausente, arquivo acima do limite, seção vazia, CHANGELOG sem evidência, relação assimétrica, achado sem evidência rastreável) e 1 cenário que precisa passar. Resultado real: ver sessão da 3.5.
+
+**Integração:** `kit-lint.py` roda no job `quality` do `.github/workflows/ci.yml` (gate bloqueante, sem Docker) e em `.githooks/pre-commit` quando há `.claude/skills/**`, `docs/agent-kit/**` ou `.claude/settings.json` no commit, degradando com aviso se `python3` estiver ausente (mesmo padrão de Spotless/migrations). **Execução real no GitHub Actions confirmada** (histórico: "ainda não observada", superado): PR [#13](https://github.com/silvars/itau-people-management-service/pull/13), run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685) — `build-test` ✅, `quality` ✅, `SonarCloud Code Analysis` ✅.
+

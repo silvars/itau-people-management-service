@@ -2,6 +2,7 @@
 # Pre-commit local (feedback rápido). NÃO substitui o CI: --no-verify pula este hook, o CI não.
 #   - formatação (Spotless) quando há .java no commit
 #   - imutabilidade de migrations quando há V*.sql no commit
+#   - kit-lint quando há arquivo do Agent Engineering Kit no commit
 # Se a ferramenta local não estiver disponível, avisa e segue (o CI é obrigatório).
 set -uo pipefail
 
@@ -29,6 +30,18 @@ if echo "$STAGED" | grep -qE 'db/migration/V[0-9]+__.*\.sql$'; then
     status=1
   elif [[ "$rc" -ne 0 ]]; then
     echo "[pre-commit] AVISO: não foi possível comparar migrations (o CI compara)." >&2
+  fi
+fi
+
+if echo "$STAGED" | grep -qE '^(\.claude/skills/|docs/agent-kit/)|^\.claude/settings\.json$'; then
+  if command -v python3 >/dev/null 2>&1; then
+    echo "[pre-commit] kit-lint (Agent Engineering Kit)..."
+    if ! python3 scripts/kit-lint.py; then
+      echo "[pre-commit] kit-lint reprovou. Corrija a skill/doc acima e tente de novo." >&2
+      status=1
+    fi
+  else
+    echo "[pre-commit] AVISO: python3 não encontrado; kit-lint não executado (o CI executa)." >&2
   fi
 fi
 
