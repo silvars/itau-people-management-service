@@ -59,7 +59,7 @@ export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 Verde = as setas e convenções codificadas valem. **Não prova** que o desenho está bom.
 
 ## Relação com outras skills
-Ponto de entrada para `domain-modeling`, `application-use-cases`, `persistence-and-migrations` e `api-contract`; `testing-and-verification` diz o que rodar antes de declarar "pronto".
+Ponto de entrada para `domain-modeling`, `application-use-cases`, `persistence-and-migrations` e `api-contract`; `testing-and-verification` diz o que rodar antes de declarar "pronto"; `secure-data-handling` também se aplica aqui (não contornar os controles de permissão ao mover/criar código).
 
 ## Evoluir e manter
 Nova regra ArchUnit ⇒ nova linha no catálogo (com prova de violação). Mudança de módulos ⇒ ADR e revisão desta skill. Fundamentação, 14 itens e CHANGELOG: `docs/agent-kit/architecture-boundaries.md`.
