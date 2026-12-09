@@ -39,6 +39,11 @@
     <coverage.module.line.min>0.90</coverage.module.line.min>
     <coverage.module.branch.min>0.80</coverage.module.branch.min>
     <coverage.aggregate.line.min>0.80</coverage.aggregate.line.min>
+
+    <!-- Ignora falso positivo de PL/SQL (Oracle VARCHAR2) nas migrations SQL -->
+    <sonar.issue.ignore.multicriteria>e1</sonar.issue.ignore.multicriteria>
+    <sonar.issue.ignore.multicriteria.e1.ruleKey>plsql:VarcharUsageCheck</sonar.issue.ignore.multicriteria.e1.ruleKey>
+    <sonar.issue.ignore.multicriteria.e1.resourceKey>**/db/migration/*.sql</sonar.issue.ignore.multicriteria.e1.resourceKey>    
   </properties>
 
   <dependencyManagement>
