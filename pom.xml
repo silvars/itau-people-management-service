@@ -30,6 +30,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jacoco.version>0.8.16</jacoco.version>
     <enforcer.version>3.7.0</enforcer.version>
+    <springdoc.version>3.2.1</springdoc.version>
   </properties>
 
   <dependencyManagement>
@@ -53,6 +54,11 @@
         <groupId>br.com.itau.people</groupId>
         <artifactId>people-interfaces</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
