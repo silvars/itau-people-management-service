@@ -107,6 +107,8 @@ Legenda das correções: **[C]** corrigido nesta PR · **[A]** pendente do autor
 | G-21 | Logs de baseline/clean start/testes fora do repositório; clean start do autor sem log | **[A]** decidir arquivar (sanitizados) |
 | G-22 | `AI_USAGE` §6, §8, §10 e totais de §9 sem preenchimento do autor | **[A]** (por desenho: "a preencher pelo autor") |
 | G-23 | Refs `refs/agents/*` só neste clone, com a identidade Git do autor, e sua ligação com os ids de sessão **inferida** | **[A]**; descrita como evidência local não versionada |
+| G-24 | Observações achadas ao validar as skills v1, **sem decisão** ([nota §4](2026-12-09-phase-3-4-skills-v1.md)): aviso Flyway/H2 na subida, `app.env`/`prod.env` fora do `.gitignore`, `R__*.sql` fora do check de migrations, ausência de regra ArchUnit para `Instant.now()`/`UUID.randomUUID()` no domínio, mutante sobrevivente do PIT não analisado | **[A]** o autor decide registrar, corrigir ou ignorar |
+| G-25 | Skills v1 **sem revisão do autor, sem commit/PR e sem prova de uso**; carregamento no Claude Code não verificado; ADR-0015 ainda cita `ArchitectureTest.applicationHasNoSpring` (revisão pessoal do autor) | **[A]** revisão do diff; prova de uso na Fase 4 |
 
 Observações (não são lacunas de registro): a branch local `feat/phase-3-1-archunit` ainda existe (a remota foi removida); o `.claude/settings.local.json` e os arquivos de sessão não estão no repositório.
 
@@ -146,6 +148,13 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 - PR #11 **mergeada com ressalva** (`9da76e6`); a ressalva (validação real no Claude Code) **continua pendente**; branch da 3.3 apagada após confirmar o merge; `feat/phase-3-1-archunit` (local) preservada.
 - **3.4 iniciada** (rascunho de fundamentação, sem PR); bloqueada pela revisão do autor. Nota: [encerramento e início](2026-12-09-phase-3-3-closure-and-3-4-start.md).
 - Novos registros: decisões 52–53, Intervenção 9 (candidata), O-27, L17. Candidatas a intervenção: 5 (classificação do autor).
+- Pendentes [A] inalterados: G-01 a G-04, G-09, G-14 a G-23, procedência do `AGENTS.md` e decisão `merge`: `deny` × `ask`.
+
+## 7.3 Atualização de 2026-12-09, 08:45 (gate da 3.4 e skills v1)
+
+- O autor **aprovou o gate de fundamentação da 3.4 com ajustes** (08:24; decisões 54–60). As **7 skills v1** foram implementadas no working tree da branch `feat/phase-3-4-agent-skills` (HEAD `cbf38b5`), **sem commit, push ou PR** (o autor pediu o diff antes de qualquer Git de escrita). Nota: [gate e skills v1](2026-12-09-phase-3-4-skills-v1.md).
+- Novos registros: decisões 54–60, Intervenção 10 (candidata; candidatas passam a 6, classificação do autor), O-28, O-29. Lacunas novas: **G-24** (observações sem decisão) e **G-25** (skills sem revisão/prova de uso; ADR-0015).
+- **Skills usadas: nenhuma** (as 7 foram criadas; sem prova de uso). Nenhuma "falha da v1" foi registrada porque não existe.
 - Pendentes [A] inalterados: G-01 a G-04, G-09, G-14 a G-23, procedência do `AGENTS.md` e decisão `merge`: `deny` × `ask`.
 
 ## 8. O que esta auditoria **não** provou
