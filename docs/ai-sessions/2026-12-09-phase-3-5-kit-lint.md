@@ -7,7 +7,7 @@
 | Item | Valor |
 |---|---|
 | Ferramenta / modelo | Agente assistente usando Copilot SDK no VS Code (identidade declarada na própria sessão) |
-| Branch / base | `main` (local), sem commit/push/PR nesta sessão — todas as mudanças ficaram no working tree |
+| Branch / base | `main` (local), sem commit/push/PR nesta sessão — todas as mudanças ficaram no working tree *(histórico; superado — ver §10: commit `e5dc7e3`, branch `feat/phase-3-5-kit-lint`, PR [#13](https://github.com/silvars/itau-people-management-service/pull/13) aberto, sem merge)* |
 | Skills usadas para construir | **Nenhuma.** `kit-lint` e `agent-kit-maintenance` foram **criados** nesta sessão; `agent-kit-maintenance` foi **aplicada uma vez**, depois de criada, à revisão das 7 skills já existentes (não à sua própria construção) |
 | Docker | Disponível nesta sessão (`docker info` OK) — permitiu rodar `./mvnw -B clean verify` completo ao final |
 | Export | Não houve |
@@ -92,7 +92,7 @@ $ /bin/bash scripts/test-kit-lint.sh
 14 passaram, 0 falharam
 ```
 
-`shellcheck` **não está instalado localmente** nesta máquina (`command -v shellcheck` falhou); não foi instalado sem autorização (regra de menor privilégio). O job `quality` do CI já roda `shellcheck --severity=warning scripts/*.sh .githooks/pre-commit`, glob que cobre `scripts/test-kit-lint.sh` automaticamente — **execução real no GitHub Actions ainda não observada** (sem push nesta sessão).
+`shellcheck` **não está instalado localmente** nesta máquina (`command -v shellcheck` falhou); não foi instalado sem autorização (regra de menor privilégio). O job `quality` do CI já roda `shellcheck --severity=warning scripts/*.sh .githooks/pre-commit`, glob que cobre `scripts/test-kit-lint.sh` automaticamente — **execução real no GitHub Actions ainda não observada** (sem push nesta sessão) *(histórico; superado — ver §10: `shellcheck` rodou e passou no job `quality` do run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685))*.
 
 ## 5. `agent-kit-maintenance` — criação
 
@@ -122,7 +122,7 @@ Seguindo o próprio checklist da skill recém-criada, ela foi aplicada (não par
   exit:1
   ```
   (Os 4 erros eram o link para esta própria nota de sessão, que ainda não existia no momento do teste — confirma que o hook roda e bloqueia de verdade, não um "deveria".) Arquivo destagado depois; `core.hooksPath` removido ao final, restaurando o estado anterior do clone local.
-- **Execução real no GitHub Actions**: não observada nesta sessão (sem push/PR autorizado).
+- **Execução real no GitHub Actions**: não observada nesta sessão (sem push/PR autorizado) *(histórico; superado — ver §10)*.
 
 ## 8. Validação final (após todos os arquivos criados, incluindo esta nota)
 
@@ -142,14 +142,44 @@ $ ./.githooks/pre-commit   # (com o SKILL.md de agent-kit-maintenance staged de 
 OK: kit-lint sem violações bloqueantes em ...
 ```
 
-`./mvnw -B clean verify` (confirma que nada em `domain`/`application`/`infrastructure`/`interfaces`/`app` foi afetado — esta fatia não tocou código Java, POM nem ADR): resultado colado na íntegra no final desta sessão (ver "Entrega ao autor" da resposta).
+`./mvnw -B clean verify` (confirma que nada em `domain`/`application`/`infrastructure`/`interfaces`/`app` foi afetado — esta fatia não tocou código Java, POM nem ADR):
+```
+[INFO] Reactor Summary for people-management-service 0.1.0-SNAPSHOT:
+[INFO] people-management-service .......................... SUCCESS
+[INFO] people-domain ...................................... SUCCESS
+[INFO] people-application .................................. SUCCESS
+[INFO] people-infrastructure ............................... SUCCESS
+[INFO] people-interfaces .................................... SUCCESS
+[INFO] people-app ........................................... SUCCESS
+[INFO] BUILD SUCCESS
+```
+`app`: 47 testes (18 regras ArchUnit inclusas), G3 = 99,53% (211/212) — idêntico ao baseline anterior à fatia.
 
 ## 9. O que ficou pendente (sem fabricar conclusão)
+
+> *Tabela escrita antes do commit/push/PR desta fatia. Ver §10 para o estado após a revisão do autor — a linha de CI foi resolvida; as demais permanecem.*
 
 | Pendência | Estado |
 |---|---|
 | Carregamento real das 8 skills em Claude Code ou Copilot CLI | **PENDENTE** — nenhuma ferramenta nativa de skills disponível nesta sessão |
-| `kit-lint`/`test-kit-lint.sh` verdes no GitHub Actions | **Não observado** — nenhum push/PR nesta sessão; só execução local |
+| `kit-lint`/`test-kit-lint.sh` verdes no GitHub Actions | **Não observado** — nenhum push/PR nesta sessão; só execução local *(histórico; superado — ver §10: run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685), `quality` pass)* |
 | *Golden tasks*, *violation injection* em CI, `event-driven-outbox` | **Fora de escopo** (Fase 4/5), não iniciados, por decisão explícita do plano e da instrução desta tarefa |
 | Aposentadoria de skill | Procedimento documentado, **nunca exercido** (nenhuma skill foi aposentada) |
-| `shellcheck` local | **Não executado** (ferramenta ausente; instalar exigiria autorização não pedida nesta tarefa) |
+| `shellcheck` local | **Não executado** (ferramenta ausente; instalar exigiria autorização não pedida nesta tarefa) *(execução real confirmada no CI — ver §10 e §4)* |
+
+## 10. Atualização pós-revisão (2026-12-09, ~14:33) — commit, push, PR e CI real
+
+O autor revisou a PR e considerou a implementação do `kit-lint`, das fixtures e da integração de CI **tecnicamente aprovada**, pedindo nesta rodada só correções documentais (as marcações "histórico; superado" acima e esta seção). **Sem merge** — decisão do autor, explicitamente reservada para depois.
+
+- **Commit**: `e5dc7e3`, branch `feat/phase-3-5-kit-lint` (criada a partir de `main` em `d846a53`).
+- **Push**: `git push -u origin feat/phase-3-5-kit-lint`.
+- **PR**: [#13](https://github.com/silvars/itau-people-management-service/pull/13), aberto via `gh pr create --base main --head feat/phase-3-5-kit-lint`, estado `OPEN`, **sem merge**.
+- **CI real** (run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685), `gh run view 48362360685 --json status,conclusion` → `{"conclusion":"success","status":"completed"}`):
+  ```
+  SonarCloud Code Analysis   pass   19s
+  build-test                 pass   1m24s
+  quality                    pass   12s
+  ```
+  Log do job `quality` conferido linha a linha (`gh run view 48362360685 --job 148512098573 --log`): `ShellCheck (warning ou pior)` rodou sem nenhum código `SC####` reportado; `kit-lint (frontmatter, referências e consistência do kit)` → `OK: kit-lint sem violações bloqueantes`; `Testes do kit-lint (fixtures positivas e negativas)` → `14 passaram, 0 falharam`, mesma saída da execução local (§4). Isto é a 1ª vez que o `kit-lint` roda de fato no GitHub Actions, não só localmente.
+- **Não alterado nesta rodada**: nenhuma linha de código do lint, nenhuma fixture nova, nenhum teste adicional — escopo restrito a correção documental e rastreabilidade, por instrução explícita do autor.
+- **Continua pendente, não fabricado como concluído**: carregamento real das 8 skills em Claude Code ou Copilot CLI (nenhuma ferramenta nativa disponível nesta sessão); aprovação final e merge da PR #13 (decisão exclusiva do autor).
