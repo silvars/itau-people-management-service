@@ -1,6 +1,6 @@
 # Agent Engineering Kit — índice e como usar
 
-> **Estado (2026-12-09):** as **7 skills v1** da fatia 3.4 estão **implementadas na branch `feat/phase-3-4-agent-skills`** — **não mergeadas, não revisadas pelo autor, sem PR**. O gate de fundamentação foi **aprovado pelo autor com ajustes** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)). **Nenhuma skill foi usada para construir o repositório** e **não há prova de uso** (Fase 4). `kit-lint`, `agent-kit-maintenance`, *golden tasks* e `event-driven-outbox` **não existem** (3.5 e Fase 4). Se o Claude Code de fato **carrega** estas skills **não foi verificado** (Claude Code indisponível nesta sessão) — **PENDENTE — validação real no Claude Code**.
+> **Estado (2026-12-09):** as **7 skills v1** da fatia 3.4 estão **implementadas e publicadas na branch `feat/phase-3-4-agent-skills`** (commit `cea473b`, 2026-12-09) — **não mergeadas, não revisadas pelo autor (revisão final pendente), sem PR**. O gate de fundamentação foi **aprovado pelo autor com ajustes** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)). **Nenhuma skill foi usada para construir o repositório** e **não há prova de uso** (Fase 4). `kit-lint`, `agent-kit-maintenance`, *golden tasks* e `event-driven-outbox` **não existem** (3.5 e Fase 4). Se o Claude Code de fato **carrega** estas skills **não foi verificado** (Claude Code indisponível nesta sessão) — **PENDENTE — validação real no Claude Code**.
 
 Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase-3-plan §0.5–0.6, §3.4](../engineering/phase-3-plan.md) · [ADR-0011](../adr/0011-agent-engineering-kit.md) (`Proposta`) · dados e permissões: [data-and-permissions](data-and-permissions.md).
 
@@ -68,6 +68,7 @@ Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 | Comandos citados | executados um a um; ver "Validação da v1" de cada doc (inclui **1 comando errado do agente pego pela execução**: `-pl application` sem `-am`) |
 | Violações controladas (temporárias, removidas, retorno ao verde) | `architecture-boundaries` (2 regras), `domain-modeling` (grep de pureza), `persistence-and-migrations` (check de migrations), `api-contract` (`ProblemCodeTest`), `secure-data-handling` (grep de literais) |
 | Baseline | `./mvnw -B clean verify` BUILD SUCCESS (24 + 11 + 3 + 46; G3 99,53%) |
+| **Ressalva: clean start** | `scripts/verify-clean-start.sh "$PWD" --skip-compose` → `CLEAN START OK`, mas clonou o estado **commitado na hora (`cbf38b5`)**, não o working tree com as skills; valida a **aplicação**, **não** as skills em Markdown, e **não foi reexecutado** sobre `cea473b` (só `.md` mudaram). A validação das skills é a das linhas acima |
 
 ### 6.1 Resultado do verificador de referências
 Última execução (2026-12-09, após todas as correções): **7 skills, 608 tokens em crase examinados, 0 falhas**. **Prova negativa do verificador:** com uma linha temporária no `SKILL.md` de `domain-modeling` citando `NonExistentServiceXyz` e `domain/src/main/java/Fantasma.java`, ele **falhou nas 2 referências** (610 tokens, 2 falhas); linha **removida**, volta a 0. Na primeira execução ele acusou 16 itens: 7 eram links para este README (ainda não criado), 4 eram o atalho impreciso `app/config` (corrigido para "`config` (módulo `app`)", pois o caminho real é `app/src/main/java/br/com/itau/people/config/`), e 5 eram menções **intencionais** (`docs/api/openapi.json` citado 2× como inexistente, `application/problem+json`, e os artefatos temporários `TmpNow.java` e `TMP_UNMAPPED_CODE`, já removidos), que entraram numa lista de exceções do verificador. **Limite:** o verificador checa existência, não a verdade das conclusões; não é `kit-lint` (3.5) e **não está versionado**.
@@ -75,5 +76,5 @@ Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 ## 7. Limites
 - As skills **não foram usadas** para construir nada; a comparação "antes × depois" é da Fase 4. O baseline da Fase 2 foi feito **sem skills**.
 - A validação mostra que **referências e comandos existem e funcionam**; não mostra que um agente produz código melhor com elas.
-- A revisão e a aprovação do conteúdo são do autor; a branch **não foi mergeada**.
+- A revisão e a aprovação do conteúdo são do autor; a branch **foi commitada e publicada (`cea473b`) mas não mergeada** e não tem PR.
 - Pendências herdadas: validação real de permissões no Claude Code; `kit-lint` (3.5); procedência do `AGENTS.md`; decisão `merge` `deny` × `ask`; ADR-0015 (revisão pessoal do autor; divergência de nomes registrada em [foundations §3](foundations.md)).

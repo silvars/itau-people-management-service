@@ -9,7 +9,7 @@
 | Ferramenta / modelo | Rótulo herdado dos *trailers* ("GitHub Copilot CLI"); a sessão se descreve como assistente usando Copilot SDK no VS Code (**divergência a confirmar pelo autor**). **Modelo não identificado** |
 | Sessão | `~/.copilot/session-state/4d485aa3-4714-4bfa-98ab-b777461190a7/` (logs em `files/`, prefixo `3-4-`, fora do repositório) |
 | Skills usadas | **Nenhuma.** As skills foram **criadas** nesta sessão e **não** foram usadas para construí-las nem para nada mais |
-| Branch / base | `feat/phase-3-4-agent-skills`, HEAD `cbf38b5` (= remota); `main` = `9da76e6`. **Sem commit, sem push, sem PR nesta etapa** (o autor pediu o diff completo antes de qualquer operação Git/GitHub) |
+| Branch / base | `feat/phase-3-4-agent-skills`; `main` = `9da76e6`. **Estado atual (10:10): HEAD = remota = `cea473b`** (`docs(3.4): aprova o gate de fundamentação e cria as 7 skills v1 com o kit`), commit e push feitos às ~09:55 sob instrução explícita do autor (ver [§7](#7-pós-commit-correção-de-registros-2026-12-09-1010)); **sem PR**. *(Estado no momento da escrita desta nota, ~08:40, **histórico**: HEAD `cbf38b5` = remota, trabalho no working tree, sem commit nem push, porque o autor pediu o diff antes de qualquer operação Git/GitHub.)* |
 | Instrução do autor (08:24) | Ver §1, citações literais |
 | Export | **Não houve** |
 
@@ -70,3 +70,37 @@ Também: [docs/agent-kit/README.md](../agent-kit/README.md) (índice, como usar,
 - A validação prova que **referências e comandos existem e funcionam**, não que um agente produz código melhor com as skills. **Não há prova de uso** (Fase 4).
 - Os registros foram escritos pelo próprio agente; a **aprovação do conteúdo é do autor**, que ainda não revisou o diff.
 - Sem transcrição exportada; esta nota é reconstrução factual a partir dos comandos e logs.
+
+## 7. Pós-commit: correção de registros (2026-12-09, 10:10)
+
+Registro posterior, escrito depois do commit/push e da revisão do autor. As seções 1–6 acima **permanecem como escritas às ~08:40** (estado antes do commit).
+
+### 7.1 Instruções do autor e operações Git realizadas
+
+| Quando | Instrução do autor (literal) | O que o agente fez |
+|---|---|---|
+| 09:53 | "faça o commit e mande para o remote" | Conferiu `git fetch`, só `.md` no working tree e `git diff --check`; `git add -A`; **commit `cea473b`** (`docs(3.4): aprova o gate de fundamentação e cria as 7 skills v1 com o kit`) e `git push origin feat/phase-3-4-agent-skills` (`cbf38b5..cea473b`). Nenhum PR, merge, tag ou outra branch |
+| 10:04 | "Faça uma correção final documental na branch […] sem alterar as 7 skills v1 nem refazer a implementação." · "faça novo commit e push" | Esta correção: só registros; as 7 `SKILL.md` e os 7 docs de projeto **não** foram alterados. Commit e push dela: ver `git log` (o hash não pode constar do próprio commit). Nenhum PR, merge, tag ou outra branch |
+
+O pedido de 10:04 também listava "confirmação de que não houve novas operações Git remotas"; como o próprio pedido autorizou "novo commit e push", a confirmação precisa é: **as únicas operações remotas desta etapa são o push de `cea473b` (09:53) e o push do commit desta correção (10:04)**; nada além disso.
+
+### 7.2 Estado remoto atual
+`origin/feat/phase-3-4-agent-skills` = `cea473b` (antes deste commit de correção); `origin/main` = `9da76e6`; 0 PRs abertos. Os registros que diziam "HEAD `cbf38b5`" ou "sem commit/push" descreviam o estado **de ~08:45**, anterior ao commit de 09:53, e foram marcados como **histórico**.
+
+### 7.3 Reconciliação da contagem
+| Fonte | Arquivos | Inserções | Remoções |
+|---|---|---|---|
+| GitHub (`compare cbf38b5...cea473b`, via `gh api`) | **26** | **+932** | **−30** |
+| `git diff --numstat cbf38b5 cea473b` (local) | 26 | 932 | 30 |
+| Soma pré-commit (diffstat dos 10 arquivos modificados + `wc -l` dos 16 novos) | 10 + 16 = **26** | 91 + 841 = **932** | **30** |
+| Contagem apontada na revisão do autor | 24 | +917 | −19 |
+
+- **A contagem correta é 26 arquivos, +932/−30**: 10 modificados (+91/−30) e 16 novos (841 linhas: 7 `SKILL.md`, 7 docs de projeto, `docs/agent-kit/README.md` e esta nota). Os três métodos concordam (o GitHub e o `numstat` leem o mesmo commit; a soma pré-commit foi feita antes dele).
+- **Origem de 24/+917/−19: não determinada.** Esses números **não constam de nenhum registro do repositório** (busca sem ocorrência) **nem de uma saída de comando desta sessão** que eu possa apontar; o relatório de entrega do agente informou 26 arquivos, +932/−30 depois do commit e `10 files changed, 91 insertions, 30 deletions` (só os arquivos já rastreados) antes dele.
+- **Coincidência aritmética verificada, não causa:** 24/+917/−19 equivale **exatamente** ao total do commit **sem** `docs/engineering/agent-kit-plan.md` (+10/−8) e `docs/engineering/phase-3-plan.md` (+5/−3); entre todos os pares de arquivos do commit, é a **única** combinação que fecha a diferença (−2 arquivos, −15, −11). **Por que esses dois arquivos teriam ficado de fora da contagem apontada não foi determinado**; não se afirma que foi esse o motivo.
+
+### 7.4 Ressalva preservada: clean start
+O `scripts/verify-clean-start.sh "$PWD" --skip-compose` **clonou o estado commitado na hora (`cbf38b5`), não o working tree** com as skills; portanto o resultado `CLEAN START OK` valida a **aplicação** (build, testes unitários, subida local e smoke) **no commit anterior**, e **não valida as skills nem os documentos Markdown**. Isso **não foi reexecutado** sobre `cea473b` nesta correção (ela só altera `.md`). A validação das skills é a descrita em cada doc (referências e comandos executados, violações controladas, verificador de referências), **não** o clean start.
+
+### 7.5 Status honesto, sem mudança
+**Implementadas** na branch e **commitadas/publicadas** (`cea473b`); **validação documental reportada** (referências e comandos executados; ver §5); **revisão final do autor: pendente**; **não** mergeadas, **sem PR**; **PENDENTES:** execução real no Claude Code (inclui carregamento das skills e os casos 1–24 de permissões), **prova de uso** (Fase 4) e `kit-lint` (3.5, não iniciada).
