@@ -65,7 +65,7 @@ Fatias (um PR cada), sempre começando por `architecture-boundaries`:
 |---|---|---|
 | 4.1 | `Position` (comparação direta com o baseline `Department`) | 1–6 |
 | 4.2 | `Employee` (agregado, VOs, `EmployeeHiringService`), `POST/GET/DELETE`, search, migrations V2 | 1–7 |
-| 4.3 | **Baseline controlado do outbox** (branch descartável arquivada) → skill 8 v1 | — → 8 |
+| 4.3 | **Baseline controlado do outbox** (branch descartável arquivada) → skill 8 v1 — ✅ concluída: baseline em `experiment/phase-4-3-outbox-baseline` (descartável, não mergeada), skill `event-driven-outbox` criada em `feat/phase-4-3-event-driven-outbox-skill`; detalhe na [nota da sessão](../ai-sessions/2026-12-09-phase-4-3-outbox-baseline.md) | — → 8 |
 | 4.4 | Outbox + relay + `EmployeeCreatedEvent`/`EmployeeStatusChangedEvent` + `MessagePublisher` (Kafka e in-process para `local`) + consumidores (log + `employee_events`); **ITs de atomicidade, falha, idempotência e concorrência contra PostgreSQL + Kafka reais** | 1,3,4,8,7 |
 | 4.5 | Adaptador Kafka (Testcontainers), DLT, idempotência; **Kafka no `docker-compose.yml` (healthcheck, tópico com retenção de 7 dias, `depends_on`) e fluxo de evento no `smoke.sh` (EXE-11)** | 8,7 |
 | 4.6 | Versionamento, OpenAPI + teste de contrato, Actuator, logs estruturados, correlação | 5,8,7 |
