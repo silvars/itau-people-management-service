@@ -4,8 +4,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** PostgreSQL real compartilhado por todos os ITs (contêiner único por execução). */
-abstract class AbstractPostgresIT {
+/**
+ * PostgreSQL real compartilhado por todos os ITs (contêiner único por execução). Público (fatia
+ * 4.4): o IT do relay do outbox fica em {@code infrastructure.outbox} (precisa acessar tipos
+ * pacote-privados dessa package) e precisa estender esta classe de outro pacote.
+ */
+public abstract class AbstractPostgresIT {
 
   private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 

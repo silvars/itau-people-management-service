@@ -37,5 +37,30 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- Serialização do envelope externo do evento (ADR-0007, item 4): contrato desacoplado da
+         classe de domínio. Jackson 3 (`tools.jackson`), não Jackson 2 (`com.fasterxml.jackson`):
+         a partir do Spring Boot 4, `JacksonAutoConfiguration` só autoconfigura
+         `tools.jackson.databind.json.JsonMapper` (um `ObjectMapper` Jackson 3) — usar a
+         dependência Jackson 2 aqui não criava o bean que o publisher precisava (`infrastructure`
+         não depende de `interfaces`/`spring-boot-starter-webmvc`, então nem a herdava do
+         classpath). Versão gerenciada pelo BOM do Spring Boot; o bean vem da autoconfiguração
+         oficial, injetado por tipo — nenhuma configuração própria é necessária. -->
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <!-- Dependências de teste próprias: até a fatia 4.4, infrastructure não tinha JUnit/AssertJ
+         (achado P3 do baseline experimental 4.3); um teste de unidade do mapeador de envelope,
+         sem Spring nem banco, precisa delas aqui, no mesmo padrão de domain/application. -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

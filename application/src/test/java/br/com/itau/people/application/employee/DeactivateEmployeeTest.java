@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.itau.people.application.employee.usecase.DeactivateEmployee;
+import br.com.itau.people.application.shared.DomainEventPublisher;
 import br.com.itau.people.application.shared.ErrorCode;
 import br.com.itau.people.application.shared.IdGenerator;
 import br.com.itau.people.application.shared.NotFoundException;
@@ -30,9 +31,11 @@ class DeactivateEmployeeTest {
   private static final Instant NOW = Instant.parse("2026-12-10T09:30:00.123456789Z");
 
   private final InMemoryEmployeeRepository employees = new InMemoryEmployeeRepository();
+  private final RecordingDomainEventPublisher eventPublisher = new RecordingDomainEventPublisher();
   private final IdGenerator ids = () -> EVENT_ID;
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-  private final DeactivateEmployee useCase = new DeactivateEmployee(employees, ids, clock);
+  private final DeactivateEmployee useCase =
+      new DeactivateEmployee(employees, eventPublisher, ids, clock);
 
   private Employee employee(EmployeeStatus status) {
     return Employee.restore(
@@ -56,12 +59,15 @@ class DeactivateEmployeeTest {
   }
 
   @Test
-  void aTransitionRegistersTheStatusChangedEventOnTheAggregate() {
+  void aTransitionPublishesTheStatusChangedEventAfterSaving() {
     employees.save(employee(EmployeeStatus.ACTIVE));
 
     useCase.execute(EMPLOYEE_ID);
 
-    assertThat(employees.saved.get(0).pullDomainEvents())
+    // pullDomainEvents() já foi drenado pelo próprio execute() (publicado), por isso a asserção é
+    // sobre o publisher, não sobre o agregado salvo de novo (ver achado do baseline experimental
+    // 4.3: pullDomainEvents() é dreno de uso único).
+    assertThat(eventPublisher.published)
         .singleElement()
         .isInstanceOfSatisfying(
             EmployeeStatusChangedEvent.class,
@@ -86,13 +92,14 @@ class DeactivateEmployeeTest {
           }
         };
     counting.saved.add(employee(EmployeeStatus.INACTIVE));
-    DeactivateEmployee idempotent = new DeactivateEmployee(counting, ids, clock);
+    DeactivateEmployee idempotent = new DeactivateEmployee(counting, eventPublisher, ids, clock);
 
     idempotent.execute(EMPLOYEE_ID);
 
     assertThat(saves[0]).isZero();
     assertThat(counting.saved.get(0).status()).isEqualTo(EmployeeStatus.INACTIVE);
     assertThat(counting.saved.get(0).pullDomainEvents()).isEmpty();
+    assertThat(eventPublisher.published).isEmpty(); // idempotente: nenhum evento novo
   }
 
   @Test
@@ -115,7 +122,23 @@ class DeactivateEmployeeTest {
         };
     failing.saved.add(employee(EmployeeStatus.ACTIVE));
 
-    assertThatThrownBy(() -> new DeactivateEmployee(failing, ids, clock).execute(EMPLOYEE_ID))
+    assertThatThrownBy(
+            () -> new DeactivateEmployee(failing, eventPublisher, ids, clock).execute(EMPLOYEE_ID))
         .isSameAs(unmapped);
+  }
+
+  @Test
+  void aFailureWhilePublishingIsNotSwallowed() {
+    employees.save(employee(EmployeeStatus.ACTIVE));
+    RuntimeException publishFailure = new RuntimeException("falha simulada de publicação");
+    DomainEventPublisher failingPublisher =
+        event -> {
+          throw publishFailure;
+        };
+    DeactivateEmployee useCaseWithFailingPublisher =
+        new DeactivateEmployee(employees, failingPublisher, ids, clock);
+
+    assertThatThrownBy(() -> useCaseWithFailingPublisher.execute(EMPLOYEE_ID))
+        .isSameAs(publishFailure);
   }
 }
