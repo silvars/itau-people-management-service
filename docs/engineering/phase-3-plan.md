@@ -1,7 +1,8 @@
 # Plano da Fase 3 — Kit de engenharia com agentes + salvaguardas essenciais
 
 > **Status (2026-12-08, ~22:13): APROVADO COM AJUSTES pelo autor; execução por fatia, com autorização explícita para **cada** operação Git/GitHub.** Nenhuma fatia foi implementada; a **Etapa A (correções documentais)** está em revisão. *(Texto de ~22:13, histórico.)*
-> **Atualização (22:38, estado atual):** Etapa A **mergeada** (PR #7: `14196c1` + `13a5942`; merge `a4d1ddc`); branch apagada; **3.1 não iniciada** (proposta de implementação em revisão, sem código).
+> **Atualização (22:53, estado atual):** `main` em `28b8aa3` (merge do PR #8, com os registros pós-merge e o baseline pré-3.1); só existe a branch `main`; **3.1 não iniciada**.
+> **Atualização (22:38, histórico):** Etapa A **mergeada** (PR #7: `14196c1` + `13a5942`; merge `a4d1ddc`); branch apagada; **3.1 não iniciada** (proposta de implementação em revisão, sem código).
 > **Atualização (22:25, histórico):** Etapa A commitada como `14196c1` e publicada em `docs/phase-3-plan-approval` (autorização de 22:18 para commit e push); **PR não criado**; revisão documental **aprovada em conteúdo, com ajustes** (§0.10–0.11, aplicados no working tree **sem commit**); **fatia 3.1 não iniciada**.
 > *Texto original do status, preservado:* "PROPOSTA. Nada deste plano foi iniciado. A Fase 2 está encerrada e aprovada pelo autor (2026-12-08). A implementação só começa após liberação explícita do autor."
 > **Precedência:** a seção **0** (ajustes do autor) e a **§8.1** (resolução das decisões) prevalecem sobre o texto original das demais seções, que foi **mantido** para preservar o histórico da proposta. Base: [execution-plan](execution-plan.md), [agent-kit-plan](agent-kit-plan.md), [safeguards-strategy](safeguards-strategy.md), [ADR-0011](../adr/0011-agent-engineering-kit.md), [ADR-0012](../adr/0012-automated-safeguards.md), [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md).
