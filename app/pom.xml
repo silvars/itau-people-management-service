@@ -91,6 +91,29 @@
           </execution>
         </executions>
       </plugin>
+      <!-- G3 (ADR-0010): o JaCoCo não tem `check` para o relatório agregado; scripts/CheckAggregateCoverage.java o faz -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>${exec.version}</version>
+        <executions>
+          <execution>
+            <id>check-aggregate-coverage</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <arguments>
+                <argument>${maven.multiModuleProjectDirectory}/scripts/CheckAggregateCoverage.java</argument>
+                <argument>${project.build.directory}/site/jacoco-aggregate/jacoco.xml</argument>
+                <argument>${coverage.aggregate.line.min}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
