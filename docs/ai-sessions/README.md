@@ -22,7 +22,9 @@ Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-
 
 > **Status (2026-12-08, ~22:05):** Fases 2 e 2b **tecnicamente encerradas e aprovadas pelo autor**; autorizações de commit/push/PR/merge: ver [AI_USAGE §3.1](../../AI_USAGE.md).
 
-> **Status (2026-12-09, ~00:25; estado atual):** como o de 23:58, e as regras de `.claude/settings.json` foram **ajustadas por decisão do autor** (00:15; ver a nota da 3.3). A 3.3 segue **submetida à revisão, não aprovada, não mergeada**; **validação real no Claude Code PENDENTE** (casos 1–24 não executados). Nenhuma sessão exportada ou sanitizada.
+> **Status (2026-12-09, ~00:40; estado atual):** o autor autorizou (00:27) o merge da PR #11 com os critérios de conclusão avaliados **com ressalva** (validação real no Claude Code **PENDENTE**); a confirmação do merge é o commit de merge na `main`; o registro de encerramento e da fase seguinte está na branch da próxima fase. Nenhuma sessão exportada ou sanitizada.
+
+> **Status (2026-12-09, ~00:25; histórico):** como o de 23:58, e as regras de `.claude/settings.json` foram **ajustadas por decisão do autor** (00:15; ver a nota da 3.3). A 3.3 segue **submetida à revisão, não aprovada, não mergeada**; **validação real no Claude Code PENDENTE** (casos 1–24 não executados). Nenhuma sessão exportada ou sanitizada.
 
 > **Status (2026-12-08, ~23:58; histórico):** como o de 23:50, exceto na 3.3, que está **implementada e submetida à revisão do autor** (PR #11 aberto; revisão em andamento, com pendências; **não aprovada, não mergeada**), **validada por schema e por CI de build, mas não em execução real no Claude Code** (sem acesso nesta sessão; pendente). Nenhuma sessão foi exportada ou sanitizada.
 
