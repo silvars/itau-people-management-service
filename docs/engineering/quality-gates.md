@@ -11,7 +11,7 @@
 | **JaCoCo G1** (`domain`) | linhas ≥ 90% **e** ramos ≥ 80%, só testes unitários do módulo | `./mvnw verify` | `build-test` |
 | **JaCoCo G2** (`application`) | idem G1 | `./mvnw verify` | `build-test` |
 | **JaCoCo G3** (agregado, unit + IT) | linhas ≥ 80% | `./mvnw verify` (módulo `app`) | `build-test` |
-| **Migrations imutáveis** | `V*.sql` já existente na base alterada, removida ou renomeada | `scripts/check-migrations-immutable.sh [base]` (`make check-migrations`) | `quality`; pre-commit (quando há `V*.sql` no commit) |
+| **Migrations imutáveis** | `V*.sql` já existente na base alterada, removida ou renomeada, em commit **ou** staged (compara o índice) | `scripts/check-migrations-immutable.sh [base]` (`make check-migrations`); testes: `scripts/test-check-migrations-immutable.sh` | `quality`; pre-commit (quando há `V*.sql` no commit) |
 | **ShellCheck** | achado de nível *warning* ou pior em `scripts/*.sh` e `.githooks/pre-commit` | `shellcheck --severity=warning scripts/*.sh .githooks/pre-commit` | `quality` |
 
 Valores e exclusões de cobertura vêm da [ADR-0010](../adr/0010-testing-strategy-and-coverage.md): **nenhuma exclusão**; `infrastructure` e `interfaces` não têm gate próprio e contam em G3. Os limites ficam em propriedades do `pom.xml` (`coverage.module.line.min`, `coverage.module.branch.min`, `coverage.aggregate.line.min`). Se a cobertura cair, corrigem-se os **testes**, não os limites.
@@ -27,7 +27,7 @@ Dispara em `pull_request` para `main` e em `push` na `main`. Temurin 21, `./mvnw
 | Job (nome do check) | Conteúdo | Bloqueia |
 |---|---|---|
 | `build-test` | `./mvnw -B verify`: unitários, ArchUnit, ITs (Testcontainers), Spotless, G1/G2/G3; publica os relatórios JaCoCo como artefato | Sim |
-| `quality` | `spotless:check` (feedback sem Docker), migrations imutáveis (base = base do PR, ou `before` do push), ShellCheck | Sim |
+| `quality` | `spotless:check` (feedback sem Docker), testes do script de migrations, migrations imutáveis (base = base do PR, ou `before` do push), ShellCheck | Sim |
 
 Os nomes `build-test` e `quality` são os que devem ser marcados como obrigatórios na proteção da `main` (feita pelo autor na UI; o agente não altera a proteção). Sem isso, um check vermelho não impede o merge.
 
@@ -54,7 +54,7 @@ make test          # = ./mvnw verify: tudo, inclusive gates (exige Docker)
 - Cobertura mede execução, não qualidade dos asserts (PIT, informativo até a Fase 5, cobre isso no `domain`).
 - Spotless cobre **apenas Java**; SQL, YAML e Markdown não são formatados.
 - O estilo adotado reformatou 25 arquivos num commit `style:` isolado. Se o PR for integrado por *squash*, esse commit deixa de existir no histórico da `main` (o isolamento só se preserva com *merge commit* ou *rebase*). Não foi criado `.git-blame-ignore-revs` (o hash não é estável sob squash).
-- O check de migrations compara com a base informada; migrations já em `main` são imutáveis, mas uma migration nova ruim só é pega na revisão.
+- O check de migrations compara o **índice** (commitado + staged) com o ancestral comum da base. Alterações só no disco, sem `git add`, não são avaliadas (não entram no commit). Migrations já em `main` são imutáveis, mas uma migration nova ruim só é pega na revisão.
 - As actions usam tags de versão principal (`@v7`, `@v6`), não SHA fixado.
 
 ## 6. Validação executada (local, violações **não commitadas** e revertidas)
@@ -69,12 +69,24 @@ Java 21.0.13.1, Maven 3.9.9. Baseline antes: `./mvnw -pl app -am test` verde (24
 | G3 | `-Dcoverage.aggregate.line.min=0.999` | `[G3] FALHOU: 99.53% (211/212), mínimo 99.90%`; `people-app` FAILURE |
 | G3 (relatório ausente) | `java scripts/CheckAggregateCoverage.java /tmp/nao-existe.xml 0.8` | exit 1 (falha fechada) |
 | Spotless | classe mal formatada acrescentada ao `domain` | `format violations`, `BUILD FAILURE` |
-| Migrations | `V1` editada / `V1` removida | exit 1 nos dois casos; base inexistente: exit 2; base zero: exit 0 |
-| Pre-commit | commit com Java mal formatado; commit com `V1` editada | ambos bloqueados (exit 1); `HEAD` inalterado |
+| Migrations (script) | `scripts/test-check-migrations-immutable.sh`: 15 casos em repositório Git temporário (edição, remoção e renomeação staged; staged com o arquivo restaurado no disco; remoção só do índice; migration nova staged e em commit; edição e remoção em commit; edição só no disco; base inexistente; base zero) | 15 passaram, 0 falharam |
+| Pre-commit | commit com Java mal formatado; commit com `V1` editada; `V1` editada e staged com o arquivo restaurado no disco; `V1` renomeada para um nome que não é migration | os quatro bloqueados (exit 1); `HEAD` inalterado |
 
 Uma primeira tentativa de G1/G2 (remover **um** teste) **passou**: não derrubou os limites (e, sem `clean`, os dados antigos do `jacoco.exec` mascaravam a queda); por isso não foi tomada como prova. A prova válida é a das linhas acima.
 
-O primeiro CI desta fatia é o do PR; seu resultado **não** está registrado aqui.
+Os testes do script reproduziram duas falhas da primeira versão, que comparava a **árvore de trabalho** com a base: (a) uma edição staged passava se o arquivo fosse restaurado no disco; (b) uma edição só no disco, sem `git add`, bloqueava. A versão atual compara o **índice** (commitado + staged), que é o conteúdo do commit.
+
+### 6.1 Execução real do CI (PR #10)
+
+Registro **separado** da validação local acima: é a primeira execução dos workflows no GitHub Actions, evento `pull_request`, commit `2172814` (cabeça do PR naquele momento), [run 48212263171](https://github.com/silvars/itau-people-management-service/actions/runs/48212263171).
+
+| Check | Resultado |
+|---|---|
+| `build-test` | ✅ passou: `./mvnw -B verify` com 24 + 11 + 3 + 46 testes, G1/G2 atendidos, G3 = 99,53% (211/212), relatórios JaCoCo publicados como artefato |
+| `quality` | ✅ passou: Spotless, migrations imutáveis (base = base do PR) e ShellCheck |
+| SonarCloud Code Analysis (informativo) | ✅ passou |
+
+Isto vale **apenas** para o commit `2172814`. Os commits posteriores do PR (incluindo a correção do check de migrations e o passo de testes do script no `quality`) têm execuções próprias, não registradas aqui.
 
 ## 7. Fora desta fatia (pendente)
 
