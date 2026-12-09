@@ -98,7 +98,7 @@
 | KIT-02 | D/A | Por skill: problema, recorte, conexões, evolução (14 itens) | KIT-02 | 0011 | `docs/agent-kit/<skill>.md` | Revisão + `kit-lint` | 3–5 | Especificado |
 | KIT-03 | D/A | Skills consideradas e **não** criadas | KIT-03 | agent-kit-plan §3 | `docs/agent-kit/README.md` | Revisão | 3 | Especificado |
 | KIT-04 | D/A | Como o time usa o kit | KIT-08 | agent-kit-plan §4 | `docs/agent-kit/README.md` | Revisão | 3/6 | Especificado |
-| KIT-05 | D/A | Dados que nunca chegam ao modelo + permissões | KIT-04 | 0013 | `AGENTS.md` + `.claude/settings.json` | Revisão + `deny` verificado por `kit-lint` | 3 | Especificado |
+| KIT-05 | D/A | Dados que nunca chegam ao modelo + permissões | KIT-04 | 0013 | `AGENTS.md` + `.claude/settings.json` | Revisão + `deny` verificado por `kit-lint` | 3 | Implementado na 3.3 ([documento](../agent-kit/data-and-permissions.md)); settings validado contra o schema oficial; efeito no Claude Code e `kit-lint` **pendentes** |
 | KIT-06 | D/A | Prova de uso (PRs, commits, sessões em `docs/ai-sessions/`) | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md) | Índice verificável | Links existem; revisão humana | 2–6 | Especificado; índice com 1 sessão real |
 | KIT-07 | D | Registrar o que deu errado na v1 das skills | KIT-09 | ai-proof-of-use §2 | CHANGELOG por skill + `AI_USAGE.md` §5 | Commits datados | 3–5 | Planejado (sem registros) |
 | KIT-08 | D/A | Salvaguardas automáticas e justificativa | KIT-06 | 0012 · [safeguards](safeguards-strategy.md) | CI + *violation injection* | Execuções de CI como evidência | 3/5 | Especificado |
@@ -184,7 +184,7 @@ Histórico preservado: a coluna "Recomendação original" está no plano; aqui s
 | D3-05 | Sonar informativo; gitleaks/dependency-review/Trivy com critérios bloqueantes | [safeguards §2.1](safeguards-strategy.md), jobs do CI | 3.2 | Especificado |
 | D3-06 | Registrar a ferramenta realmente usada; sem validação sem evidência | [ai-sessions](../ai-sessions/README.md), `AI_USAGE.md` | contínuo | Vigente |
 | D3-07 | Pre-commit só avisa; gates obrigatórios no CI | hooks + CI | 3.2 | Especificado |
-| D3-08 | Cada commit/push/tag/PR/merge só com instrução explícita | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md); `ask` em `.claude/settings.json`; [AI_USAGE §3.1](../../AI_USAGE.md) | 3.3 | Vigente (regra); `settings.json` pendente |
+| D3-08 | Cada commit/push/tag/PR/merge só com instrução explícita | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md); `ask` em `.claude/settings.json`; [AI_USAGE §3.1](../../AI_USAGE.md) | 3.3 | Vigente (regra); `ask` em `.claude/settings.json` implementado na 3.3 (efeito no Claude Code não verificado) |
 | D3-09 | PIT informativo até a Fase 5 | CI mutation informativo | 3.2/5 | Mantido |
 | D3-10 | `Department.restore` mantido até a Fase 4 | [baseline-findings](../ai-sessions/baseline-findings.md) | 4 | Mantido |
 | A-01 | Revisão da Etapa A (22:25): validação **local** da 3.1 (teste + violação controlada + falha + reversão + baseline verde + resultados reais) distinta da validação **sistemática** da Fase 5 (CI) | [phase-3-plan §0.10](phase-3-plan.md); tabela na nota de sessão da 3.1 | 3.1 / 5 | Especificado; **não executado** |
