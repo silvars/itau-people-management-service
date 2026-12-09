@@ -29,8 +29,8 @@ class ModuleIsolationRulesTest {
 
   /**
    * Registra a vacuidade da regra acima. Falha quando o módulo `employee` surgir: nesse momento a
-   * regra passa a valer e deve ser provada com uma violação controlada (Fase 4); então este teste
-   * é removido.
+   * regra passa a valer e deve ser provada com uma violação controlada (Fase 4); então este teste é
+   * removido.
    */
   @ArchTest
   static void organizationIsolationRuleIsVacuousWhileEmployeeDoesNotExist(JavaClasses classes) {

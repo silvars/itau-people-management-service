@@ -110,7 +110,8 @@ class DesignConventionsRulesTest {
           .haveSimpleNameEndingWith("Repository")
           .should()
           .beInterfaces()
-          .because("repositório em domain/application é porta; a implementação fica em infrastructure");
+          .because(
+              "repositório em domain/application é porta; a implementação fica em infrastructure");
 
   private static ArchCondition<JavaClass> implementExactlyOneMarker() {
     return new ArchCondition<>("implement exactly one of CommandUseCase or QueryUseCase") {

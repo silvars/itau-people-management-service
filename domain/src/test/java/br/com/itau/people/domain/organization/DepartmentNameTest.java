@@ -15,8 +15,10 @@ class DepartmentNameTest {
 
   @Test
   void rejectsNullAndBlank() {
-    assertThatThrownBy(() -> new DepartmentName(null)).isInstanceOf(DomainValidationException.class);
-    assertThatThrownBy(() -> new DepartmentName("   ")).isInstanceOf(DomainValidationException.class);
+    assertThatThrownBy(() -> new DepartmentName(null))
+        .isInstanceOf(DomainValidationException.class);
+    assertThatThrownBy(() -> new DepartmentName("   "))
+        .isInstanceOf(DomainValidationException.class);
   }
 
   @Test

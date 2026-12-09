@@ -7,7 +7,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Entidade de persistência; o modelo de domínio é {@code Department}, mapeado em JpaDepartmentRepository. */
+/**
+ * Entidade de persistência; o modelo de domínio é {@code Department}, mapeado em
+ * JpaDepartmentRepository.
+ */
 @Entity
 @Table(name = "departments")
 class DepartmentJpaEntity {

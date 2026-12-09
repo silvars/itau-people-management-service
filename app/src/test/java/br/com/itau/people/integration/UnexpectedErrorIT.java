@@ -24,7 +24,8 @@ class UnexpectedErrorIT extends AbstractPostgresIT {
   static class BoomController {
     @GetMapping("/test-only/domain-boom")
     String domainBoom() {
-      throw new br.com.itau.people.domain.shared.DomainException("regra-de-dominio-sem-mapeamento") {};
+      throw new br.com.itau.people.domain.shared.DomainException(
+          "regra-de-dominio-sem-mapeamento") {};
     }
 
     @GetMapping("/test-only/boom")
@@ -41,13 +42,15 @@ class UnexpectedErrorIT extends AbstractPostgresIT {
         .andExpect(status().isInternalServerError())
         .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-        .andExpect(jsonPath("$.type").value("https://people-management.example/problems/internal-error"))
+        .andExpect(
+            jsonPath("$.type").value("https://people-management.example/problems/internal-error"))
         .andExpect(jsonPath("$.instance").value("/test-only/boom"))
         .andExpect(content().string(Matchers.not(Matchers.containsString("detalhe-interno"))));
   }
 
   @Test
-  void aDomainExceptionThatReachedTheInterfaceIsAnUnexpectedErrorNotABusinessResponse() throws Exception {
+  void aDomainExceptionThatReachedTheInterfaceIsAnUnexpectedErrorNotABusinessResponse()
+      throws Exception {
     mvc.perform(get("/test-only/domain-boom"))
         .andExpect(status().isInternalServerError())
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))

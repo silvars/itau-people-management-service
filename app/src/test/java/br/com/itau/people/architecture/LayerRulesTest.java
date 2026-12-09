@@ -47,7 +47,8 @@ class LayerRulesTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage(Packages.DOMAIN)
-          .because("a camada de interfaces só conhece application; erros chegam traduzidos (ADR-0017)");
+          .because(
+              "a camada de interfaces só conhece application; erros chegam traduzidos (ADR-0017)");
 
   @ArchTest
   static final ArchRule interfacesDoNotDependOnInfrastructure =
@@ -57,7 +58,8 @@ class LayerRulesTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage(Packages.INFRASTRUCTURE)
-          .because("adaptadores de entrada e de saída não se conhecem; a composição fica em config");
+          .because(
+              "adaptadores de entrada e de saída não se conhecem; a composição fica em config");
 
   @ArchTest
   static final ArchRule infrastructureDoesNotDependOnInterfaces =
@@ -67,5 +69,6 @@ class LayerRulesTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage(Packages.INTERFACES)
-          .because("adaptadores de entrada e de saída não se conhecem; a composição fica em config");
+          .because(
+              "adaptadores de entrada e de saída não se conhecem; a composição fica em config");
 }

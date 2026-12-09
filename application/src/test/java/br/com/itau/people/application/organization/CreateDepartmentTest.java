@@ -30,7 +30,8 @@ class CreateDepartmentTest {
 
   @Test
   void createsAndPersistsTheDepartment() {
-    DepartmentView view = useCase.execute(new CreateDepartmentCommand("  Recursos Humanos ", "rh01"));
+    DepartmentView view =
+        useCase.execute(new CreateDepartmentCommand("  Recursos Humanos ", "rh01"));
 
     assertThat(view.id()).isEqualTo(ID);
     assertThat(view.name()).isEqualTo("Recursos Humanos");
@@ -78,7 +79,8 @@ class CreateDepartmentTest {
         .isInstanceOfSatisfying(
             ConflictException.class,
             e ->
-                assertThat(e.code()).isEqualTo(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED));
+                assertThat(e.code())
+                    .isEqualTo(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED));
     assertThat(repository.saved).hasSize(1);
   }
 
@@ -88,13 +90,15 @@ class CreateDepartmentTest {
         new InMemoryDepartmentRepository() {
           @Override
           public void save(br.com.itau.people.domain.organization.Department department) {
-            throw new br.com.itau.people.domain.organization.DepartmentNameAlreadyRegisteredException();
+            throw new br.com.itau.people.domain.organization
+                .DepartmentNameAlreadyRegisteredException();
           }
         };
     CreateDepartment racingUseCase =
         new CreateDepartment(racing, new DepartmentRegistrationService(racing), ids, clock);
 
-    assertThatThrownBy(() -> racingUseCase.execute(new CreateDepartmentCommand("Operações", "OPE01")))
+    assertThatThrownBy(
+            () -> racingUseCase.execute(new CreateDepartmentCommand("Operações", "OPE01")))
         .isInstanceOfSatisfying(
             ConflictException.class,
             e -> assertThat(e.code()).isEqualTo(ErrorCode.DEPARTMENT_NAME_ALREADY_REGISTERED));
@@ -113,7 +117,8 @@ class CreateDepartmentTest {
     CreateDepartment failingUseCase =
         new CreateDepartment(failing, new DepartmentRegistrationService(failing), ids, clock);
 
-    assertThatThrownBy(() -> failingUseCase.execute(new CreateDepartmentCommand("Operações", "OPE01")))
+    assertThatThrownBy(
+            () -> failingUseCase.execute(new CreateDepartmentCommand("Operações", "OPE01")))
         .isSameAs(unmapped);
   }
 }

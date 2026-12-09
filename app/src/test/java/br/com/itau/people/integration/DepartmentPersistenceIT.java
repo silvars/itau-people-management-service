@@ -19,7 +19,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** O contexto sobe com Flyway aplicado e ddl-auto=validate: o schema das migrations casa com as entidades. */
+/**
+ * O contexto sobe com Flyway aplicado e ddl-auto=validate: o schema das migrations casa com as
+ * entidades.
+ */
 @SpringBootTest
 class DepartmentPersistenceIT extends AbstractPostgresIT {
 

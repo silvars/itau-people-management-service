@@ -31,7 +31,8 @@ class DepartmentApiIT extends AbstractPostgresIT {
     jdbc.sql("delete from departments").update();
   }
 
-  private ResultActions createDepartment(String json, String... headerNameAndValue) throws Exception {
+  private ResultActions createDepartment(String json, String... headerNameAndValue)
+      throws Exception {
     var request = post("/departments").contentType(MediaType.APPLICATION_JSON).content(json);
     for (int i = 0; i < headerNameAndValue.length; i += 2) {
       request.header(headerNameAndValue[i], headerNameAndValue[i + 1]);
@@ -69,7 +70,9 @@ class DepartmentApiIT extends AbstractPostgresIT {
         .andExpect(jsonPath("$.code").value("UNSUPPORTED_API_VERSION"))
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "unsupported-api-version"))
         .andExpect(jsonPath("$.supportedVersions[0]").value("1"))
-        .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("2"))));
+        .andExpect(
+            jsonPath("$.detail")
+                .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("2"))));
   }
 
   @Test
@@ -117,7 +120,8 @@ class DepartmentApiIT extends AbstractPostgresIT {
         .andExpect(jsonPath("$.code").value("DEPARTMENT_NAME_ALREADY_REGISTERED"))
         .andExpect(jsonPath("$.type").value(TYPE_BASE + "department-name-already-registered"))
         .andExpect(jsonPath("$.instance").value("/departments"));
-    assertThat(jdbc.sql("select count(*) from departments").query(Long.class).single()).isEqualTo(1L);
+    assertThat(jdbc.sql("select count(*) from departments").query(Long.class).single())
+        .isEqualTo(1L);
   }
 
   @Test

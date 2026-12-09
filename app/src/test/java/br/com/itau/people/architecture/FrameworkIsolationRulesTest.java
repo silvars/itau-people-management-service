@@ -26,7 +26,8 @@ class FrameworkIsolationRulesTest {
           .dependOnClassesThat()
           .resideInAnyPackage(
               "org.springframework..", "jakarta..", "javax.persistence..", "org.hibernate..")
-          .because("o domínio é Java puro (Spring, Jakarta, JPA e Hibernate ficam em infrastructure)");
+          .because(
+              "o domínio é Java puro (Spring, Jakarta, JPA e Hibernate ficam em infrastructure)");
 
   @ArchTest
   static final ArchRule applicationIsFrameworkFree =
@@ -36,7 +37,8 @@ class FrameworkIsolationRulesTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage(Packages.SPRING_AND_JAKARTA)
-          .because("casos de uso são Java puro; a transação é aplicada pela infraestrutura (ADR-0015)");
+          .because(
+              "casos de uso são Java puro; a transação é aplicada pela infraestrutura (ADR-0015)");
 
   @ArchTest
   static final ArchRule transactionalClassesOnlyInInfrastructure =
