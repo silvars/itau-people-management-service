@@ -73,7 +73,7 @@ Prioridade MoSCoW: **M**ust (obrigatório do desafio), **S**hould, **C**ould.
 | RN-09 | Consumo de evento é **idempotente** por `eventId`: reprocessar não duplica histórico. |
 | RN-10 | A busca por departamento compara o **nome** do departamento, sem diferenciar maiúsculas/minúsculas; departamento inexistente retorna página vazia; parâmetro ausente/em branco → 400 (`INVALID_PARAMETER`). |
 | RN-11 | Eventos **não carregam nome nem e-mail** (minimização de dados pessoais); carregam identificadores e dados de transição. Logs nunca exibem e-mail em claro. |
-| RN-12 | Os erros da API seguem RFC 9457 com `code` estável; o catálogo de códigos/status está em [spec §8.3](spec.md). Referência inexistente **no corpo** (departamento/cargo) → 422; recurso inexistente **no caminho** → 404. |
+| RN-12 | Os erros da API seguem RFC 9457 com `code` estável; o catálogo de códigos/status está em [spec §8.3](spec.md). Referência inexistente **no corpo** (departamento/cargo) → 422; recurso inexistente **no caminho** → 404. Quem lança, traduz e converte cada erro: [ADR-0017](adr/0017-error-translation-by-layer.md); erro inesperado → 500 genérico. |
 
 ## 6. Requisitos não funcionais
 
