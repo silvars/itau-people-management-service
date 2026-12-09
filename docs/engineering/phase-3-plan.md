@@ -1,6 +1,7 @@
 # Plano da Fase 3 — Kit de engenharia com agentes + salvaguardas essenciais
 
-> **Status (2026-12-08, ~22:13): APROVADO COM AJUSTES pelo autor; execução por fatia, com autorização explícita para **cada** operação Git/GitHub.** Nenhuma fatia foi implementada; a **Etapa A (correções documentais)** está em revisão.
+> **Status (2026-12-08, ~22:13): APROVADO COM AJUSTES pelo autor; execução por fatia, com autorização explícita para **cada** operação Git/GitHub.** Nenhuma fatia foi implementada; a **Etapa A (correções documentais)** está em revisão. *(Texto de ~22:13, histórico.)*
+> **Atualização (22:25):** Etapa A commitada como `14196c1` e publicada em `docs/phase-3-plan-approval` (autorização de 22:18 para commit e push); **PR não criado**; revisão documental **aprovada em conteúdo, com ajustes** (§0.10–0.11, aplicados no working tree **sem commit**); **fatia 3.1 não iniciada**.
 > *Texto original do status, preservado:* "PROPOSTA. Nada deste plano foi iniciado. A Fase 2 está encerrada e aprovada pelo autor (2026-12-08). A implementação só começa após liberação explícita do autor."
 > **Precedência:** a seção **0** (ajustes do autor) e a **§8.1** (resolução das decisões) prevalecem sobre o texto original das demais seções, que foi **mantido** para preservar o histórico da proposta. Base: [execution-plan](execution-plan.md), [agent-kit-plan](agent-kit-plan.md), [safeguards-strategy](safeguards-strategy.md), [ADR-0011](../adr/0011-agent-engineering-kit.md), [ADR-0012](../adr/0012-automated-safeguards.md), [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md).
 
@@ -75,6 +76,37 @@ Orienta a **revisão e manutenção** do kit: quando criar/alterar/aposentar uma
 ### 0.9 Registro de ferramenta por sessão (D3-06)
 Cada sessão registra a ferramenta e o modelo **efetivamente** usados. A carga das skills só é declarada verificada na ferramenta em que houver **evidência de execução**; do contrário, fica **pendente**. Nenhuma validação no Claude Code é afirmada sem evidência fornecida.
 
+### 0.10 Validação das regras da 3.1 × validação sistemática da Fase 5 (ajuste do autor, 22:25)
+
+São duas validações **distintas**; nenhuma está concluída (nada foi executado).
+
+**Fatia 3.1 — validação local obrigatória** (executada pelo agente, no working tree, sem CI):
+1. Cada regra arquitetural nova tem um **teste** que demonstra o comportamento esperado (passa no baseline corrigido).
+2. Quando aplicável, faz-se uma **violação controlada** da regra (ex.: `import` proibido em `domain`; `interfaces` importando `domain`; formatação fora do padrão; remoção de teste para derrubar a cobertura).
+3. A violação **faz o teste ou o build falhar** (o agente registra o comando e o trecho real da falha).
+4. A alteração é **revertida**.
+5. O baseline corrigido **volta a passar** (`./mvnw verify`, comando e resultado registrados).
+6. Comandos e resultados **reais** vão para a nota de sessão da 3.1, numa tabela *regra → violação → comando → falha esperada → resultado real*. As colunas de resultado só são preenchidas **após** a execução. A violação **não** é commitada (D3-08).
+Aceite da 3.1: tabela completa e baseline verde; **não** se declara regra "validada" antes da linha correspondente ter resultado real.
+
+**Fase 5 — validação sistemática:** incorporar essas violações controladas ao mecanismo automatizado de verificação previsto para a fase ([safeguards §4](safeguards-strategy.md), [ADR-0012](../adr/0012-automated-safeguards.md) item 7) e garantir que sejam **reproduzíveis no CI**, no escopo aprovado da Fase 5. A 3.1 **não** substitui a Fase 5, e a Fase 5 **não** dispensa a validação local da 3.1.
+
+### 0.11 Gate de segurança do Trivy verificável (ajuste do autor, 22:25; pré-requisito da 3.2)
+
+Documentar critérios não basta. Antes de declarar o gate de segurança implementado, o agente **valida a configuração e os comandos reais do CI** e registra o resultado. Itens abaixo são **requisitos de verificação**, não resultados; **nada foi executado** e o Trivy **não está instalado** localmente. Versões e sintaxe de opções só entram nos documentos depois de verificadas na documentação oficial (lição O-1).
+
+| # | O que confirmar (com execução real) | Ponto de atenção já identificado |
+|---|---|---|
+| T1 | **Scanners** executados (`vuln`, `secret`, `misconfig`) e por quê | O critério do §0.4 mistura "HIGH/CRITICAL com correção" e "segredo/misconfig sempre" |
+| T2 | **Escopo**: arquivos (`fs` na raiz, exclusões justificadas, ex.: `target/`) e **imagens** (a imagem da API construída pelo `Dockerfile`: dentro ou fora do escopo da 3.2?) | A decisão de incluir ou não a imagem é do autor; fica explícita antes da implementação |
+| T3 | O critério **HIGH/CRITICAL com correção disponível** é **realmente aplicado**: severidade, `exit code` e filtro de "sem correção" confirmados na execução | Em geral o filtro de severidade vale para todos os scanners; se o mesmo comando filtrar por HIGH/CRITICAL, um segredo ou *misconfiguration* de severidade menor **não** reprovaria, contrariando "sempre". Provável solução: **duas execuções** (vulnerabilidades com filtro; segredo/misconfig sem filtro de severidade). **A confirmar por execução**, não assumido |
+| T4 | Tratamento de **secrets** e **misconfigurations** (`Dockerfile`, `docker-compose.yml`): o que reprova e o que é só aviso | Em conflito com o Sonar (S2068 já tratado, O-18) |
+| T5 | **Exceções**: formato, local e regra de rastreabilidade | Cada exceção exige **justificativa**, **issue/ADR** e **prazo**; um verificador automatizado (script) reprova exceção sem esses campos; vale também para gitleaks (`.gitleaks.toml`) e dependency-review |
+| T6 | **Execução real do comando configurado** e registro de: versão, comando, saída resumida e *exit code*, no baseline limpo | Local via contêiner/binário **só com autorização do autor** (instalar ferramenta ou usar `docker` fora do compose é `ask`) ou no próprio CI |
+| T7 | **Prova negativa controlada**: violações **não commitadas** e revertidas (segredo sintético de padrão conhecido, `misconfig` no `Dockerfile`, dependência vulnerável conhecida) fazem o gate **falhar**; exceção com justificativa suprime; exceção **sem** justificativa é rejeitada | Só vale quando executada; o agente não afirma o resultado antes |
+
+Gitleaks e dependency-review seguem o mesmo princípio (T3, T5–T7 aplicados a cada um). **Status do gate de segurança: Especificado, não executado, não validado.**
+
 ## 1. Objetivo e princípio
 
 Transformar o que **realmente aconteceu** no baseline em (a) **travas automáticas** e (b) **skills v1** que orientam o agente, com o kit tratado como entregável central.
@@ -123,9 +155,10 @@ Cada linha: o que o baseline mostrou → **trava automática** (T) e/ou **skill/
 ### 3.1 — Salvaguardas no build (`./mvnw verify`)
 - **ArchUnit** (módulo `app`, regras abaixo), **Spotless** (google-java-format) com **um** commit isolado de reformatação (20/49 arquivos), **JaCoCo G1–G3** bloqueando (G1/G2 ≥ 90% linhas e ≥ 80% ramos por módulo, só testes do módulo; G3 ≥ 80% agregado; valores atuais: `domain` 100% linhas / 96% ramos, `application` 100%/100%, agregado 99,5%), PIT **informativo**.
 - **Regras ArchUnit**: (1) `domain` sem Spring/Jakarta/JPA (redundante ao Maven, como rede dupla); (2) `application` sem Spring/Jakarta; (3) **`interfaces` ⊄ `domain`**, `interfaces` ⊄ `infrastructure`, `infrastructure` ⊄ `interfaces`; (4) camadas (hexagonal); (5) casos de uso em `..usecase..`: exatamente um marcador, não-`final`, sem depender de outro caso de uso, `execute` sem exceção verificada; (6) exceções de `domain`/`application` estendem `RuntimeException`; (7) `@Transactional` e entidades JPA só em `infrastructure`; (8) sem ciclos entre módulos de negócio (`organization` ↛ `employee`); (9) portas de repositório são interfaces.
-- **Aceite**: verde no baseline atual; **cada regra provada uma vez por violação injetada e revertida** (registrado); gates reprovam se a cobertura cair (provado). *(A prova sistemática com CI é a Fase 5.)*
+- **Aceite**: verde no baseline atual; **cada regra provada uma vez por violação injetada e revertida** (registrado); gates reprovam se a cobertura cair (provado). *(A prova sistemática com CI é a Fase 5.)* **[Esclarecido, §0.10: validação local obrigatória na 3.1 = teste + violação controlada + falha observada + reversão + baseline verde + comandos e resultados reais; a validação sistemática reproduzível no CI é da Fase 5. Nada disso foi executado.]**
 
 ### 3.2 — CI e processo **[critérios de segurança explícitos, §0.4]**
+- **Antes de declarar o gate de segurança implementado**, executar a verificação do §0.11 (Trivy, gitleaks e dependency-review com comandos reais).
 - GitHub Actions: `build-test` (Temurin 21, `./mvnw verify`), `quality` (Spotless, gitleaks, migrations-imutáveis, shellcheck), `clean-start` (`scripts/verify-clean-start.sh`, EXE-09), `security` (dependency-review; Trivy do sistema de arquivos), `mutation` (PIT, **não bloqueante**). Dependabot, PR template (skills usadas, evidência, intervenções, ADR afetada), `CODEOWNERS`.
 - Scripts: `scripts/check-migrations-immutable.sh`, `scripts/install-hooks.sh` + `.githooks/pre-commit` (Spotless, gitleaks e checagens rápidas; **degrada com aviso** se a ferramenta não estiver instalada; o CI é a verdade).
 - **Aceite**: CI verde num PR; `clean-start` roda no CI; a proteção de `main` (checks obrigatórios + 1 revisão humana + sem *force push*) **só é aplicada com autorização** (decisão D3-04). **[Ajustado, §0.2: o autor configura pela UI; o agente não altera a proteção por API.]**
@@ -156,7 +189,7 @@ Para **cada** uma: `docs/agent-kit/<skill>.md` com os **14 itens** do AGENT_EXEC
 5. `AI_USAGE.md` (§1 setup, §2 divisão, §5 evolução), matriz e `docs/ai-sessions/` atualizados **só com fatos**; autorizações de commit/push/PR/merge registradas.
 6. **Nenhuma** skill usada para gerar código de produto; fim da fase = **gate humano** (você revisa antes da Fase 4).
 7. *(Ajuste do autor)* Cada skill com fundamento P/R/N revisado pelo autor **antes** de existir, conteúdo mínimo do §0.6 e `kit-lint` de conteúdo (§0.7) provado por fixtures que falham.
-8. *(Ajuste do autor)* gitleaks, dependency-review e Trivy com critérios bloqueantes do §0.4; Sonar informativo.
+8. *(Ajuste do autor)* gitleaks, dependency-review e Trivy com critérios bloqueantes do §0.4 **e verificados por execução real (§0.11)**; Sonar informativo.
 9. *(Ajuste do autor)* Nenhuma operação Git/GitHub sem instrução explícita; evidências de sessão com a ferramenta real; sem validação declarada em ferramenta sem evidência.
 
 ## 6. Fora do escopo da Fase 3

@@ -187,6 +187,8 @@ Histórico preservado: a coluna "Recomendação original" está no plano; aqui s
 | D3-08 | Cada commit/push/tag/PR/merge só com instrução explícita | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md); `ask` em `.claude/settings.json`; [AI_USAGE §3.1](../../AI_USAGE.md) | 3.3 | Vigente (regra); `settings.json` pendente |
 | D3-09 | PIT informativo até a Fase 5 | CI mutation informativo | 3.2/5 | Mantido |
 | D3-10 | `Department.restore` mantido até a Fase 4 | [baseline-findings](../ai-sessions/baseline-findings.md) | 4 | Mantido |
+| A-01 | Revisão da Etapa A (22:25): validação **local** da 3.1 (teste + violação controlada + falha + reversão + baseline verde + resultados reais) distinta da validação **sistemática** da Fase 5 (CI) | [phase-3-plan §0.10](phase-3-plan.md); tabela na nota de sessão da 3.1 | 3.1 / 5 | Especificado; **não executado** |
+| A-02 | Revisão da Etapa A (22:25): gate do Trivy (e gitleaks/dependency-review) verificável por execução real: scanners, escopo, critério aplicado, secrets/misconfig, exceções rastreáveis | [phase-3-plan §0.11](phase-3-plan.md); execução real na 3.2 | 3.2 | Especificado; **não executado, não validado** |
 
 ## L. Resumo (2026-12-08, pós-Fase 2b e revisão do baseline)
 
