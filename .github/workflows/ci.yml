@@ -53,6 +53,8 @@ jobs:
           cache: maven
       - name: Spotless (formatação)
         run: ./mvnw -B spotless:check
+      - name: Testes do script de migrations
+        run: scripts/test-check-migrations-immutable.sh
       - name: Migrations imutáveis
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then

@@ -6,7 +6,7 @@
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
-STAGED="$(git diff --cached --name-only --diff-filter=ACMRD)"
+STAGED="$(git diff --cached --no-renames --name-only --diff-filter=ACMRD)"
 status=0
 
 if echo "$STAGED" | grep -q '\.java$'; then
