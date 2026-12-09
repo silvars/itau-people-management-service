@@ -7,6 +7,7 @@ import br.com.itau.people.application.shared.ErrorCode;
 import br.com.itau.people.application.shared.InvalidRequestException;
 import br.com.itau.people.domain.organization.CostCenterAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.DepartmentNameAlreadyRegisteredException;
+import br.com.itau.people.domain.organization.PositionAlreadyRegisteredException;
 import br.com.itau.people.domain.shared.DomainException;
 import br.com.itau.people.domain.shared.DomainValidationException;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,14 @@ class OrganizationErrorsTest {
             e ->
                 assertThat(e.code())
                     .isEqualTo(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED));
+  }
+
+  @Test
+  void duplicatePositionBecomesAStableConflict() {
+    assertThat(OrganizationErrors.translate(new PositionAlreadyRegisteredException()))
+        .isInstanceOfSatisfying(
+            ConflictException.class,
+            e -> assertThat(e.code()).isEqualTo(ErrorCode.POSITION_ALREADY_REGISTERED));
   }
 
   @Test
