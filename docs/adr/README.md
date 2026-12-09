@@ -1,0 +1,40 @@
+# Architecture Decision Records
+
+Formato: MADR enxuto (Contexto → Decisão → Alternativas → Consequências → Proteção/Kit).
+Status possíveis: `Proposta` → `Aceita` → (`Substituída por ADR-XXXX` | `Obsoleta`).
+
+> **Versão consolidada v0.2 (Fase 1, 2026-12-08).** As decisões D-01…D-13 foram aprovadas pelo autor com ajustes, incorporados nas ADRs; o spike de Java 21 + Boot 4.2.0 foi executado ([evidência](../engineering/spikes/boot-4.2-spike.md)). **Atualização (pré-Fase 2)**: a ADR-0015 foi detalhada a pedido do autor (mecanismo, política de transação, limitações, evidências) e as ADRs 0006, 0008 e 0009 receberam as decisões de retenção, `type` e `UNSUPPORTED_API_VERSION`. As ADRs permanecem `Proposta` até a **revisão final da ADR-0015 pelo autor**, que então marca as decisões como `Aceita`; a promoção **não** foi feita pelo agente.
+> Regra do projeto: ADR aceita **não é editada** (apenas o status); mudança de decisão = nova ADR que a substitui.
+
+| # | Título | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Registrar decisões de arquitetura | Proposta |
+| [0002](0002-hexagonal-ddd-modular-monolith.md) | Hexagonal + DDD em modular monolith | Proposta |
+| [0003](0003-enforce-boundaries-maven-modules-archunit.md) | Impor fronteiras com módulos Maven + ArchUnit | Proposta |
+| [0004](0004-java-21-and-spring-boot-4.md) | Java 21 e Spring Boot 4.2 (validada por spike) | Proposta |
+| [0005](0005-database-and-migrations.md) | PostgreSQL por padrão, H2 local e Flyway | Proposta |
+| [0006](0006-transactional-outbox.md) | Transactional Outbox com relay por polling | Proposta |
+| [0007](0007-kafka-and-message-ports.md) | Kafka, portas de mensageria e contrato de eventos | Proposta |
+| [0008](0008-idempotent-consumers-and-history.md) | Consumidores idempotentes e histórico `employee_events` | Proposta |
+| [0009](0009-rest-api-contract-and-versioning.md) | Contrato REST, erros e versionamento (header `API-Version`) | Proposta |
+| [0010](0010-testing-strategy-and-coverage.md) | Estratégia de testes, cobertura (gates G1–G3) e PIT | Proposta |
+| [0011](0011-agent-engineering-kit.md) | Agent Engineering Kit: formato, local e granularidade | Proposta |
+| [0012](0012-automated-safeguards.md) | Salvaguardas automáticas | Proposta |
+| [0013](0013-data-handling-and-agent-permissions.md) | Tratamento de dados e permissões do agente | Proposta |
+| [0014](0014-observability.md) | Observabilidade | Proposta |
+| [0015](0015-transaction-boundary-without-spring-in-application.md) | Fronteira transacional sem Spring em `application` (revisa D-06) | Proposta |
+| [0016](0016-execution-modes-local-and-compose.md) | Modos de execução: local (H2) e completo (Docker Compose) | Proposta |
+
+## Template
+
+```markdown
+# ADR-NNNN — Título
+- Status: Proposta | Aceita | Substituída por ADR-XXXX
+- Data: AAAA-MM-DD
+- Requisitos: RF-…, RNF-…
+## Contexto
+## Decisão
+## Alternativas consideradas
+## Consequências (positivas e negativas)
+## Como é protegida (salvaguarda) e skills relacionadas
+```

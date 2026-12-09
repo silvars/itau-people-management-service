@@ -1,0 +1,135 @@
+package br.com.itau.people.spike;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import br.com.itau.people.spike.application.CommandUseCase;
+import br.com.itau.people.spike.application.QueryUseCase;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.AopConfigException;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/** Probes the limits claimed in ADR-0015, on real PostgreSQL. */
+@SpringBootTest
+@Import({PostgresConfig.class, TxLimitsTest.Probes.class})
+class TxLimitsTest {
+
+  static class CheckedFailCommand implements CommandUseCase {
+    final JdbcClient jdbc;
+    CheckedFailCommand(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public void execute(UUID id) throws Exception {
+      jdbc.sql("insert into things(id, name, created_at) values (:id, 'checked', current_timestamp)").param("id", id).update();
+      throw new Exception("checked failure");
+    }
+  }
+
+  static class InsertCommand implements CommandUseCase {
+    final JdbcClient jdbc;
+    InsertCommand(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public void execute(UUID id) {
+      jdbc.sql("insert into things(id, name, created_at) values (:id, 'x', current_timestamp)").param("id", id).update();
+    }
+  }
+
+  static class QueryThatWrites implements QueryUseCase {
+    final JdbcClient jdbc;
+    QueryThatWrites(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public void execute(UUID id) {
+      jdbc.sql("insert into things(id, name, created_at) values (:id, 'x', current_timestamp)").param("id", id).update();
+    }
+  }
+
+  static class QueryCallingCommand implements QueryUseCase {
+    final InsertCommand command;
+    QueryCallingCommand(InsertCommand command) { this.command = command; }
+    public void execute(UUID id) { command.execute(id); }
+  }
+
+  static class CommandCallingQuery implements CommandUseCase {
+    final InsertCommand insert; final CountQuery count;
+    CommandCallingQuery(InsertCommand insert, CountQuery count) { this.insert = insert; this.count = count; }
+    public long execute(UUID id) { insert.execute(id); return count.execute(id); }
+  }
+
+  static class CountQuery implements QueryUseCase {
+    final JdbcClient jdbc;
+    CountQuery(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public long execute(UUID id) {
+      return jdbc.sql("select count(*) from things where id = :id").param("id", id).query(Long.class).single();
+    }
+  }
+
+  static class Probe implements CommandUseCase {
+    @Override public String toString() { return "tx=" + TransactionSynchronizationManager.isActualTransactionActive(); }
+    public boolean execute() { return TransactionSynchronizationManager.isActualTransactionActive(); }
+  }
+
+  static final class FinalUseCase implements CommandUseCase {
+    public void execute() {}
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Probes {
+    @Bean CheckedFailCommand checkedFailCommand(JdbcClient j) { return new CheckedFailCommand(j); }
+    @Bean InsertCommand insertCommand(JdbcClient j) { return new InsertCommand(j); }
+    @Bean QueryThatWrites queryThatWrites(JdbcClient j) { return new QueryThatWrites(j); }
+    @Bean CountQuery countQuery(JdbcClient j) { return new CountQuery(j); }
+    @Bean QueryCallingCommand queryCallingCommand(InsertCommand c) { return new QueryCallingCommand(c); }
+    @Bean CommandCallingQuery commandCallingQuery(InsertCommand i, CountQuery c) { return new CommandCallingQuery(i, c); }
+    @Bean Probe probe() { return new Probe(); }
+  }
+
+  @Autowired CheckedFailCommand checkedFail;
+  @Autowired QueryThatWrites queryThatWrites;
+  @Autowired QueryCallingCommand queryCallingCommand;
+  @Autowired CommandCallingQuery commandCallingQuery;
+  @Autowired CountQuery countQuery;
+  @Autowired Probe probe;
+  @Autowired JdbcClient jdbc;
+
+  @Test
+  void checkedExceptionCommitsByDefault() {
+    UUID id = UUID.randomUUID();
+    assertThatThrownBy(() -> checkedFail.execute(id)).hasMessage("checked failure");
+    assertThat(jdbc.sql("select count(*) from things where id = :id").param("id", id).query(Long.class).single()).isEqualTo(1L);
+  }
+
+  @Test
+  void writeInsideQueryUseCaseIsRejectedByPostgres() {
+    UUID id = UUID.randomUUID();
+    assertThatThrownBy(() -> queryThatWrites.execute(id)).hasMessageContaining("read-only transaction");
+    assertThat(jdbc.sql("select count(*) from things where id = :id").param("id", id).query(Long.class).single()).isZero();
+  }
+
+  @Test
+  void commandCalledFromQueryJoinsTheReadOnlyTransactionAndFails() {
+    UUID id = UUID.randomUUID();
+    assertThatThrownBy(() -> queryCallingCommand.execute(id)).hasMessageContaining("read-only transaction");
+  }
+
+  @Test
+  void queryCalledFromCommandJoinsTheSameTransactionAndSeesUncommittedWrite() {
+    assertThat(commandCallingQuery.execute(UUID.randomUUID())).isEqualTo(1L);
+  }
+
+  @Test
+  void objectMethodsDoNotOpenATransactionButUseCaseMethodsDo() {
+    assertThat(probe.toString()).isEqualTo("tx=false");
+    assertThat(probe.execute()).isTrue();
+  }
+
+  @Test
+  void finalUseCaseCannotBeProxiedByCglib() {
+    ProxyFactory pf = new ProxyFactory(new FinalUseCase());
+    pf.setProxyTargetClass(true);
+    assertThatThrownBy(pf::getProxy).isInstanceOf(AopConfigException.class).hasMessageContaining("final");
+  }
+}

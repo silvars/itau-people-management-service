@@ -1,0 +1,132 @@
+# Diário de engenharia com agentes
+
+> Regra deste documento: **somente fatos reais**, registrados ao fim de cada fase. Onde não há fato, está escrito "Sem registros ainda". Estimativas são marcadas como tal; o que não se sabe fica "desconhecido".
+> Última atualização: Fase 2b (execução local) executada, junto do baseline `Department` da Fase 2 — ambos **aguardando revisão humana** (2026-12-08, ~21:05 UTC−3).
+
+## 1. Setup
+
+- **Ferramenta usada nas Fases 0 e 1**: GitHub Copilot CLI (sessão local `07d64e3f-8d63-425d-b847-d07c2871166e`). **Modelo: não identificado dentro da sessão** (a confirmar pelo autor). *Observação*: o plano mestre (`AGENT_EXECUTION.md`) declara Claude Code como agente principal; cada sessão futura registrará a ferramenta e o modelo **efetivamente** usados ([D-01](docs/engineering/phase-0-report.md), aprovada pelo autor).
+- **Plano mestre** (`AGENT_EXECUTION.md`): segundo informado pelo autor, estruturado com outra IA (ferramenta/modelo a confirmar pelo autor).
+- **Configuração do agente (contexto, skills, automações, integrações)**: **ainda não existe**. Skills, `AGENTS.md`, permissões e hooks serão criados na Fase 3; este item será preenchido então, com o motivo de cada escolha.
+- **Ambiente local alterado nas Fases 1–2** (fatos): Temurin 21.0.13.1 instalado via SDKMAN (o padrão da máquina continua Java 17); Docker Desktop iniciado; imagens `postgres:17-alpine` e `apache/kafka:4.0.0` baixadas para o spike; na Fase 2 um `mvn install` gravou artefatos do projeto no `~/.m2` (removidos depois; ver [achado F8](docs/ai-sessions/baseline-findings.md)). O Java padrão da máquina **continua 17**; o projeto força o 21 pelo build ([development-environment](docs/engineering/development-environment.md)).
+
+## 2. Divisão do trabalho
+
+| Parte | Skill / agente livre / eu / ambos | Por quê |
+|---|---|---|
+| Leitura do desafio e `AGENT_EXECUTION.md`; inspeção do repositório e do ambiente | Agente livre (sem skills; elas não existem) | Levantamento mecânico; resultado revisável |
+| Verificação de documentação/versões (Claude Code, Copilot, Spring Boot 4.2) | Agente livre | Consulta a fontes públicas; fontes citadas nos documentos |
+| Rascunho de PRD, SPEC, ADRs e planos (Fase 1) | Agente livre, a pedido do autor | Autor pediu que o agente gerasse; **aprovação e revisão são do autor** |
+| Spike Java 21 + Boot 4.2.0 (código descartável em `/tmp`) | Agente livre, a pedido do autor (D-10) | Validar dependências antes de fixar versão; resultado em [spike](docs/engineering/spikes/boot-4.2-spike.md) |
+| Consolidação v0.2 dos documentos com os ajustes do autor | Agente livre, a pedido do autor | Incorporar decisões; **revisão final é do autor** |
+| Decisões D-01…D-13 | Autor | Aprovadas em 2026-12-08, com ajustes (ver §3) |
+| Detalhar ADR-0015; resolver os 3 pontos da SPEC §15; arquivar evidência do spike | Agente livre, a pedido do autor | Autor pediu os ajustes; extensão do spike (25 testes) para verificar as afirmações antes de escrevê-las; **revisão final da ADR-0015 é do autor** |
+| Configurar/documentar Java 21 no build | Agente livre, a pedido do autor | Enforcer + `.sdkmanrc` + doc; verificado por teste negativo com JDK 17 |
+| **Fase 2b: execução local (H2 + Compose), README, smoke, clean start** | **Agente livre, sem skills**, a pedido do autor | Autor tornou a execução local critério de aceite; **revisão humana pendente**. Nota: [sessão 2b](docs/ai-sessions/2026-12-08-phase-2b-local-run.md) |
+| **Fase 2: esqueleto Maven + baseline `Department` (código, testes, ITs, smoke)** | **Agente livre, sem skills (deliberado, D-05)** | Baseline controlado para observar falhas reais; **revisão humana do código pendente**. Nota: [sessão](docs/ai-sessions/2026-12-08-phase-2-baseline.md) |
+
+Início do projeto: o repositório estava vazio; as Fases 0–2 ocorreram sem skills. Skills ainda **não foram criadas**; este quadro receberá linhas quando elas existirem, com a data e o motivo de cada criação.
+
+## 3. Decisões
+
+| # | Decisão | O que o agente sugeriu | O que eu decidi | Por quê | Referência |
+|---|---|---|---|---|---|
+| 1 | Estrutura Maven | Multi-módulo (`domain`, `application`, `infrastructure`, `interfaces`, `app`) com módulo `domain` sem Spring no classpath | Multi-módulo | *(motivo declarado pelo autor: a preencher)* | [ADR-0003](docs/adr/0003-enforce-boundaries-maven-modules-archunit.md) (proposta) |
+| 2 | Mensageria | Outbox + porta `EventPublisher` com adaptadores Spring `@Async` e Kafka | Outbox + porta, adaptadores `@Async` e Kafka | *(a preencher)* | [ADR-0006](docs/adr/0006-transactional-outbox.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md) (propostas) |
+| 3 | Java/Spring Boot | Java 21 + Boot 3.5.x (sugestão **posteriormente corrigida**, ver §4 ocorrência O-1) | Autor adiou e fixou Java 21 no `AGENT_EXECUTION.md`; depois aprovou Boot 4.2.0 **condicionado a spike** (D-10) | O spike validou as dependências críticas | [ADR-0004](docs/adr/0004-java-21-and-spring-boot-4.md), [spike](docs/engineering/spikes/boot-4.2-spike.md) |
+| 4 | Papel da mensageria em processo (D-02) | Perfil `local` com H2 + mensageria em processo; ITs "parametrizados" para os dois transportes | H2 só no `local`; **mensageria em processo não substitui testes reais de Kafka, Outbox, falhas e idempotência** | *(motivo do autor: a preencher)* | [ADR-0005](docs/adr/0005-database-and-migrations.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md) |
+| 5 | Fronteira transacional (D-06) | `@Transactional` permitido em `application` (`spring-tx`) | Autor pediu: evitar Spring espalhado, alternativa mais simples sem abstração artificial. **Proposta do agente** (marcadores `CommandUseCase`/`QueryUseCase` + advisors na infraestrutura) **aguarda a revisão do autor** | *(a preencher após a revisão)* | [ADR-0015](docs/adr/0015-transaction-boundary-without-spring-in-application.md) (proposta) |
+| 6 | Versionamento (D-03) | Header `API-Version` com fallback `/api/v1` | Header `API-Version`, caminhos literais, **sem** fallback | Conformidade literal com o desafio | [ADR-0009](docs/adr/0009-rest-api-contract-and-versioning.md) |
+| 7 | DELETE e erros (D-08) | `DELETE` = inativação lógica, 404 para inexistente, 422 para referência inexistente | Confirmou 404 e pediu **documentar os códigos de erro** | Contrato explícito | [spec §8.3](docs/spec.md) |
+| 8 | Cobertura e mutação (D-12) | 90% domínio/aplicação; PIT no domínio como job a estabilizar | 90% mantido com **escopo, exclusões e gates separados**; PIT só no `domain`, **não** bloqueante inicialmente e sem mutation da aplicação inteira | *(motivo do autor: a preencher)* | [ADR-0010](docs/adr/0010-testing-strategy-and-coverage.md) |
+| 9 | Local do `AGENT_EXECUTION.md` (D-13) | Mantê-lo na raiz ou movê-lo | Manter na raiz | — | — |
+| 10 | Aceite das ADRs | — | **Fase 1 aprovada**, mas a marcação das ADRs como `Aceita` **depende da revisão final da ADR-0015** pelo autor; o agente **não** promoveu nenhuma | Controle humano sobre decisões arquiteturais | [adr/README](docs/adr/README.md) |
+| 11 | Resolução dos 3 pontos da SPEC §15 | O agente propôs: `UNSUPPORTED_API_VERSION` = 400 + `supportedVersions`; `type` = `<base configurável>/<slug>` não resolvível por desenho; retenção = purga de `outbox_events` `PUBLISHED` > 7 dias, `employee_events` sem expurgo | Autor **delegou** a resolução ao agente; ainda **não revisou** as propostas | *(a preencher após a revisão do autor)* | [SPEC §15](docs/spec.md), [ADR-0009](docs/adr/0009-rest-api-contract-and-versioning.md), [ADR-0006](docs/adr/0006-transactional-outbox.md) |
+| 12 | Baseline `Department` como etapa controlada | Executar a Fase 2 sem skills, registrar antes de criar skills | Autor exigiu registrar sessão e resultados reais **antes** de criar/aplicar skills; Fase 3 bloqueada até a revisão do baseline | Evidência honesta *antes/depois* | [execution-plan](docs/engineering/execution-plan.md), [achados](docs/ai-sessions/baseline-findings.md) |
+| 13 | Contagem de intervenções | Contar as 2 intervenções documentais | Autor: **não** são cumprimento definitivo do mínimo de 5; continuar registrando intervenções reais da implementação | Evitar inflar o diário | §4 |
+| 14 | Commits/PR | Commit com trailer `Skills: none` ao fim da Fase 2 | Autor: **sem commit/push/PR sem autorização explícita** — nada foi commitado | Controle humano do histórico | — |
+| 15 | Execução local como critério de aceite | Documentar o modo local e o Compose | Autor: dois caminhos **documentados e testados** (local H2 sem Docker; completo com Compose), healthchecks, migrations automáticas, seed, Swagger, README com troubleshooting/limpeza, **clean start a partir de clone novo**; **H2 não é prova** de concorrência nem de Kafka/Outbox | Experiência de execução é aceite, não detalhe | [PRD §7A](docs/prd.md), [ADR-0016](docs/adr/0016-execution-modes-local-and-compose.md) |
+| 16 | Kafka no Compose | **Agente decidiu**: adiar o contêiner Kafka até a fatia 4.5 (o app ainda não o usa; seria decorativo) e registrar EXE-11 como pendente | *(autor ainda não decidiu; pediu API + PostgreSQL + Kafka)* | *(a preencher)* | [sessão 2b](docs/ai-sessions/2026-12-08-phase-2b-local-run.md) |
+| 17 | Validação de clone novo sem commits | **Agente decidiu**: clonar um repositório Git temporário com a árvore a commitar; repetir no real após o commit | *(a confirmar)* | Repositório real não tem commits e commit exige autorização | idem |
+
+Decisões D-01…D-13 foram aprovadas em 2026-12-08 com os ajustes acima ([phase-0-report §5](docs/engineering/phase-0-report.md)). As ADRs seguem `Proposta` até a revisão final do autor.
+
+## 4. Intervenções (mínimo 5)
+
+**Contagem separada (decisão do autor em 2026-12-08):**
+
+| Tipo | Quantidade | Observação |
+|---|---|---|
+| Intervenções **documentais** (planejamento) | **2** | Abaixo; **não** cumprem o mínimo de 5 do desafio |
+| Intervenções **de implementação** (revisão do código/PRs) | **0** | A revisão humana do baseline `Department` está **pendente**; só serão registradas as que ocorrerem de fato durante a implementação |
+
+O mínimo de 5 só será considerado atingido com intervenções de implementação reais; se não ocorrerem, o número real será mantido e explicado.
+
+### Intervenção 1 — `@Transactional` em `application` (D-06)
+- **O que o agente fez**: propôs (ADR-0002/SPEC v0.1) permitir `@Transactional` (`spring-tx`) na camada `application`, como "exceção pragmática".
+- **Como foi detectado**: revisão do autor da Fase 0 ("evite dependência Spring espalhada na camada application").
+- **Como corrigi**: ADR-0015 — `application` sem Spring; marcadores `CommandUseCase`/`QueryUseCase` e advisors de transação na infraestrutura; comportamento comprovado no [spike §4](docs/engineering/spikes/boot-4.2-spike.md) (rollback e commit atômicos de agregado + outbox). *Revisão final do autor pendente.*
+- **O que mudei para que não acontecesse de novo**: `bannedDependencies` no módulo `application` (**implementado e verificado na Fase 2**: injetar `jakarta.persistence` faz o build falhar) e `TransactionBoundaryIT`. *Ainda só especificados*: regra ArchUnit (Fase 3) e item na skill planejada `application-use-cases`.
+
+### Intervenção 2 — mensageria em processo podendo substituir testes reais (D-02)
+- **O que o agente fez**: planejou ITs "parametrizados" para os transportes Kafka e em processo e descreveu o perfil `local` (H2 + in-process) sem barrar o uso dele como evidência.
+- **Como foi detectado**: revisão do autor ("não quero que a mensageria em processo substitua os testes reais de Kafka, Outbox, falhas e idempotência").
+- **Como corrigi**: ADR-0005/0006/0007, SPEC §7.4/§7.5/§9/§11 e matriz (MSG-09): H2 e in-process só no `local` (instância única); a suíte de correção roda **somente** em PostgreSQL + Kafka reais.
+- **O que mudei para que não acontecesse de novo**: regra explícita na ADR-0007/0010 e na skill planejada `testing-and-verification`. *Ainda não implementado.*
+
+### Ocorrências do agente detectadas pela própria verificação (não contam como intervenção humana)
+
+- **O-1 — Versão de Spring Boot sugerida sem verificar.**
+  - O que o agente fez: na 1ª interação sugeriu "Spring Boot 3.5.x" como padrão, de memória.
+  - Como foi detectado: na Fase 0, ao consultar start.spring.io (3.5 não é mais oferecido; 4.2.0 é o padrão). A consulta ao índice de busca do Maven Central também retornou versões defasadas (ex.: "3.5.3"); passou-se a usar `maven-metadata.xml` e o BOM oficial.
+  - Como foi corrigido: [ADR-0004](docs/adr/0004-java-21-and-spring-boot-4.md) e documentos usam Boot 4.2.0 (confirmado por spike), com data da verificação.
+  - O que mudou para não repetir: regra do projeto — versões só entram em documentos depois de verificadas na fonte (e skills **apontam** para o `pom.xml`, não fixam versão). Será incorporado ao `AGENTS.md` na Fase 3.
+- **O-2 — Premissas do agente refutadas pelo spike (2 testes falharam na 1ª execução).**
+  - O que o agente fez: (a) assumiu que `FOR UPDATE SKIP LOCKED` se comporta igual em H2 e PostgreSQL ("subconjunto portável basta", ADR-0005 v0.1); (b) assumiu o sufixo `.dlt` como padrão do DLT no Spring Kafka.
+  - Como foi detectado: testes do spike. H2 devolveu 0 linhas à 2ª transação (PostgreSQL devolveu 3, disjuntas); o DLT esperado nunca chegou (o padrão no Spring Kafka 4 é `-dlt`).
+  - Como foi corrigido: ADR-0005/0006 (H2 = instância única; concorrência só em PostgreSQL), ADR-0007 (destino do DLT declarado e fixado em teste), [spike §3](docs/engineering/spikes/boot-4.2-spike.md).
+  - O que mudou para não repetir: premissas sobre comportamento de biblioteca/banco passam a exigir teste executável antes de virar decisão; entrará no `AGENTS.md` na Fase 3.
+
+- **O-3 — Justificativa incorreta e lacuna na ADR-0015 (descobertas ao estender o spike para verificar as limitações).**
+  - O que o agente fez: na 1ª versão da ADR-0015 afirmou que a proibição de um caso de uso chamar outro era porque "chamada interna não passa pelo proxy" e não previu que `toString()` abriria transação.
+  - Como foi detectado: experimentos (`TxLimitsTest`): um bean de caso de uso injetado em outro **passa** pelo proxy e **participa** da transação (`Query → Command` falha por *read-only*; `Command → Query` enxerga escritas não commitadas); `toString()` do caso de uso rodava em transação.
+  - Como foi corrigido: ADR-0015 reescrita com a justificativa correta (L3) e o *pointcut* exclui métodos de `Object`.
+  - O que mudou para não repetir: afirmações sobre limitações passam a ter teste executável antes de entrar numa ADR (ADR-0015 §5 aponta o teste de cada limitação).
+- **O-4 — Conflito de `@ControllerAdvice` do Boot (spike).** O agente manteve `spring.mvc.problemdetails.enabled=true` junto de um advice próprio; o teste mostrou que o advice do Boot **venceu** (resposta sem `code`). Corrigido: propriedade removida e advice único que estende `ResponseEntityExceptionHandler` (ADR-0009).
+- **O-17 — Script de smoke quebrado no bash 3.2 do macOS (Fase 2b).** O agente escreveu um `smoke.sh` com aspas aninhadas em `$( )`; no macOS o JSON era truncado e o smoke acusava 400 (a API estava correta). Detectado pelo próprio smoke e isolado com `curl` direto e `bash -x`; corrigido e registrado na ADR-0016 (portabilidade bash 3.2). Detalhes: [sessão 2b](docs/ai-sessions/2026-12-08-phase-2b-local-run.md) G1.
+- **O-5…O-16 — Achados F1–F12 do baseline `Department`** (erros de shell do agente, visibilidade, mensagem enganosa do enforcer, avisos de subida por injeção antecipada, `instance` ausente, código morto, efeito colateral no `~/.m2`, ajustes de spec, limite do Maven, mutante do PIT): **todos detalhados com detecção e correção em [baseline-findings §A](docs/ai-sessions/baseline-findings.md)**. São ocorrências detectadas pela verificação do próprio agente, **não** intervenções humanas.
+
+## 5. Evolução das skills
+
+Sem registros ainda (nenhuma skill foi criada).
+
+## 6. Prompts e skills
+
+Sem registros ainda. (Serão incluídos 2 que funcionaram e 1 que falhou, na íntegra, apenas se de fato ocorrerem.)
+
+## 7. Verificação
+
+Verificações **realmente executadas** até agora (2026-12-08):
+- **Fases 0–1**: leitura das fontes oficiais, inspeção do repositório, consulta de versões (start.spring.io, BOM 4.2.0, `maven-metadata.xml`), RFC 9457 §3.1.1.
+- **Spike** (Java 21.0.13.1 + Boot 4.2.0): 1ª versão 18 testes (1ª execução com 2 falhas, 2ª passou); depois estendido para **25 testes, 0 falhas** (limitações da ADR-0015, retenção, `UNSUPPORTED_API_VERSION`). PostgreSQL 17 e Kafka reais via Testcontainers 2.0.5. Evidência: [spike](docs/engineering/spikes/boot-4.2-spike.md), [código](docs/engineering/spikes/boot-4.2-src/README.md).
+- **Fase 2 (projeto real)**: `./mvnw clean verify` → **47 testes, 0 falhas** (`domain` 20, `application` 5, integração 22 em PostgreSQL 17 real). Além dos testes escritos pelo mesmo agente (risco de confirmarem o código), verificações **independentes do teste**: (i) build com **Java 17 falha** no enforcer; (ii) `spring-core` no `domain` e `jakarta.persistence` no `application` (violações injetadas e revertidas) **falham** no `bannedDependencies`; (iii) **mutação manual** do advisor transacional derruba 2 de 5 testes da `TransactionBoundaryIT`; (iv) **smoke** com PostgreSQL do compose + `java -jar` + `curl` + `psql`, que achou o `instance` ausente e os avisos de subida; (v) JaCoCo (`domain` 100%/95%, agregado 99,5%) e PIT (21/22).
+- **Fase 2b**: `LocalModeSmokeTest` (H2, sem Docker); `make test-fast`/`up`/`smoke`/`down`/`local` executados; compose a frio em 3 min 9 s e com cache em 37 s; perfil padrão sem seed confirmado; **`scripts/verify-clean-start.sh` em clone temporário com Maven local vazio: OK em 6 min 29 s (52 testes, 27 ITs)** e **teste negativo** (clone sem seed) que **falha como deve**. Limites: clone simulado, EXE-11 pendente, README sem revisão humana.
+- Verificação dos links relativos dos documentos (script ad hoc).
+
+**Não verificado ainda**: ArchUnit, CI, Spotless, gitleaks, Kafka no projeto real, outbox, skills (não existem). **Revisão humana do código do baseline: pendente.** Estratégia completa: [ADR-0010](docs/adr/0010-testing-strategy-and-coverage.md), [safeguards-strategy](docs/engineering/safeguards-strategy.md).
+
+## 8. O que eu não deleguei, e por quê
+
+A preencher pelo autor. Fatos até agora: a aprovação/ajuste das decisões D-01…D-13, as correções de design (§4, intervenções 1–2), a exigência de baseline controlado, a **marcação de ADRs como aceitas (pendente da revisão da ADR-0015)**, a **autorização de commit/push/PR (não concedida)** e a revisão do código do baseline (pendente) permanecem com o autor.
+
+## 9. Números
+
+| Item | Valor |
+|---|---|
+| Tempo total aproximado | Sessão iniciada ~19:05 (UTC−3) de 2026-12-08; Fases 0–1 ≈1 h; ajustes pré-Fase 2 + Fase 2 até ~20:38 (≈35 min); Fase 2b até ~21:00 (≈25 min) (**estimativas** por relógio da sessão); total do projeto: **a medir** |
+| % estimada de código escrito por agentes | **Estimativa**: ~100% das linhas de código da Fase 2 (52 testes, 5 módulos, Dockerfile, compose, scripts e README) foram escritas pelo agente, segundo o que a sessão registra; o autor ainda não revisou nem editou o código (não rastreado em git). Método para medir com commits: [ai-proof-of-use §4](docs/engineering/ai-proof-of-use.md) — **não aplicável sem commits** |
+| Custo estimado (tokens ou US$) | **Desconhecido** |
+
+## 10. O que eu faria diferente
+
+A preencher ao final do projeto.

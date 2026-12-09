@@ -1,0 +1,47 @@
+package br.com.itau.people.spike;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@SpringBootTest
+@Import(PostgresConfig.class)
+class RetentionSqlTest {
+  @Autowired JdbcClient jdbc;
+
+  static final String PURGE =
+      "delete from outbox_events where id in (select id from outbox_events where status = 'PUBLISHED'"
+          + " and published_at < :cutoff order by published_at fetch first :batch rows only)";
+
+  @Test
+  void purgesOnlyOldPublishedRowsInBatchesAndKeepsPendingAndFailed() {
+    jdbc.sql("delete from outbox_events").update();
+    Instant old = Instant.now().minus(10, ChronoUnit.DAYS);
+    for (int i = 0; i < 5; i++) insert("PUBLISHED", old);
+    insert("PUBLISHED", Instant.now());
+    insert("PENDING", null);
+    insert("FAILED", old);
+    Instant cutoff = Instant.now().minus(7, ChronoUnit.DAYS);
+    int first = jdbc.sql(PURGE).param("cutoff", java.sql.Timestamp.from(cutoff)).param("batch", 3).update();
+    int second = jdbc.sql(PURGE).param("cutoff", java.sql.Timestamp.from(cutoff)).param("batch", 3).update();
+    int third = jdbc.sql(PURGE).param("cutoff", java.sql.Timestamp.from(cutoff)).param("batch", 3).update();
+    assertThat(first).isEqualTo(3);
+    assertThat(second).isEqualTo(2);
+    assertThat(third).isZero();
+    assertThat(jdbc.sql("select count(*) from outbox_events").query(Long.class).single()).isEqualTo(3L);
+  }
+
+  private void insert(String status, Instant publishedAt) {
+    jdbc.sql("insert into outbox_events(id, aggregate_id, event_type, payload, status, occurred_at, published_at)"
+            + " values (:id, :agg, 'E', '{}', :status, current_timestamp, :pub)")
+        .param("id", UUID.randomUUID()).param("agg", UUID.randomUUID()).param("status", status)
+        .param("pub", publishedAt == null ? null : java.sql.Timestamp.from(publishedAt)).update();
+  }
+}

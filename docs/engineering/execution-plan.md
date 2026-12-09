@@ -1,0 +1,91 @@
+# Plano de execução por fases
+
+> **Consolidada v0.2 — aguardando revisão final.** Segue AGENT_EXECUTION §12/§14. D-04 (aprovada): as salvaguardas essenciais entram no **fim da Fase 3** (antes da implementação guiada) e a Fase 5 as endurece e **prova** com *violation injection*. Motivo: implementar a Fase 4 inteira sem ArchUnit/CI contraria a própria tese do projeto.
+
+## Regras transversais
+
+- **Um PR por fatia/fase**, branch `phase-N/<tema>`, merge **somente pelo humano**; histórico preservado (D-13).
+- Commits convencionais (`feat:`, `docs:`, `test:`, `chore:`) com trailers `Agent:`, `Skills:`, `Session:` quando houver agente.
+- **Gate humano** ao fim de cada fase (decisão arquitetural, de segurança ou de escopo ⇒ aguardar revisão).
+- `AI_USAGE.md` e `docs/ai-sessions/README.md` atualizados **no fim de cada fase**, só com fatos.
+- Projeto compilável e verificável ao fim de cada fase (a partir da 2).
+
+## Critério transversal de aceite: execução local (EXE-01…EXE-12)
+
+Vale para **toda** fase e todo PR a partir da 2b ([PRD §7A](../prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md)): `make local` (sem Docker) e `make up` (completo) devem continuar subindo e passando `make smoke`; README e troubleshooting atualizados na mesma mudança. **Gates por fase**: 2b ✅ (EXE-01…08, 10); 3 → job `clean-start` no CI (EXE-09 automático); **4.5 → Kafka no Compose com healthcheck, tópico e fluxo de evento no smoke (EXE-11)**; 6 → clean start no repositório real e tempos finais (EXE-09, EXE-12).
+
+## Visão geral
+
+| Fase | Tema | Skills | Entregável principal |
+|---|---|---|---|
+| 0 | Inspeção e planejamento | — | Relatório, matriz, decisões ([phase-0-report](phase-0-report.md)) ✅ aprovada |
+| 1 | Especificação | — | PRD, SPEC, ADRs, planos, spike ✅ consolidada v0.2 — **aguarda revisão final** |
+| 2 | Baseline **sem skills** | nenhuma (deliberado) | Esqueleto + fatia `Department` ponta a ponta — ✅ **executada; aguarda revisão humana do baseline** |
+| 2b | **Execução local** (H2 + Compose), README, smoke e clean start | nenhuma | ✅ **executada; aguarda revisão** — [sessão](../ai-sessions/2026-12-08-phase-2b-local-run.md) |
+| 3 | Criação do kit + guardrails essenciais | 1–7, 9 (v1) | Skills v1, `AGENTS.md`, permissões, ArchUnit/Spotless/JaCoCo/CI/gitleaks |
+| 4 | Implementação guiada pelo kit | todas | `Position`, `Employee`, outbox, Kafka, consumidores, API completa |
+| 5 | Endurecimento e prova | `agent-kit-maintenance` | PIT, supply chain, kit-lint/golden tasks, *violation injection* |
+| 6 | Validação final | — | Docker/compose, Swagger, README, diagramas, matriz final |
+
+## Fase 2 — Baseline sem skills
+
+> **Status (2026-12-08): executada, aguardando revisão do autor.** Evidências: [sessão](../ai-sessions/2026-12-08-phase-2-baseline.md) e [achados](../ai-sessions/baseline-findings.md). Critérios de aceite abaixo: build verde ✅, `POST /departments` contra PostgreSQL real ✅, domínio e aplicação sem framework ✅ (`bannedDependencies`), IT de rollback ✅, cobertura medida ✅, sessão registrada ✅, **lista de achados humanos ⏳ pendente**, commit com `Skills: none` ⏳ **pendente de autorização**. Nada da Fase 3 foi iniciado.
+
+- **Objetivo**: ter código real e inspecionável feito por agente *sem* skills, para observar falhas reais; criar o esqueleto mínimo.
+- **Pré-requisitos**: revisão final do autor da Fase 1 consolidada. ✅ já atendidos: Java 21 instalado (SDKMAN; padrão da máquina segue 17 — usar `sdk use java 21.0.13.1+2-tem` ou `.sdkmanrc`), Docker daemon ativo, **spike do Boot 4.2.0 concluído** ([evidência](spikes/boot-4.2-spike.md)).
+- **Arquivos**: `pom.xml` (parent), 5 módulos, `mvnw`, `.sdkmanrc`, `.gitignore`, `.editorconfig`; `domain/organization/{Department,DepartmentName,CostCenterCode,DepartmentRepository}`; use case `CreateDepartment`; adaptador JPA + `V1__create_organization.sql`; `DepartmentController`; testes unitários + IT com Testcontainers; `docker-compose.yml` mínimo (só PG).
+- **Skills**: nenhuma — e isso é registrado como decisão.
+- **Critérios de aceite**:
+  - `./mvnw verify` verde em Java 21; `POST /departments` funciona contra PostgreSQL real (IT).
+  - Domínio **e aplicação** sem dependência de framework (compilam só com JDK); casos de uso com transação via marcadores (ADR-0015), com IT de rollback.
+  - Cobertura **medida e reportada** (G1–G3 sem bloqueio nesta fase).
+  - Sessão registrada (nota em `docs/ai-sessions/`) com ferramenta/modelo reais; commit(s) com trailer `Skills: none`.
+  - **Revisão humana do código** produz uma lista de **achados reais** (pode ser curta; não fabricar) em `docs/ai-sessions/…-baseline-findings.md`.
+- **Não faz**: ArchUnit, CI, skills, eventos.
+
+## Fase 3 — Criação do kit + guardrails essenciais
+
+- **Objetivo**: transformar achados reais (e ADRs) em skills v1 e travas automáticas.
+- **Arquivos**: `.claude/skills/{architecture-boundaries,domain-modeling,application-use-cases,persistence-and-migrations,api-contract,testing-and-verification,secure-data-handling}/SKILL.md`; `docs/agent-kit/{README,<skill>}.md`; `AGENTS.md`, `CLAUDE.md`; `.claude/settings.json`; `.github/{workflows/ci.yml,PULL_REQUEST_TEMPLATE.md}`; `.githooks/pre-commit`; ArchUnit; Spotless; JaCoCo; enforcer; gitleaks; `scripts/{check-migrations-immutable,kit-lint}`; `agent-kit-maintenance` ao final.
+- **Skills usadas para construir**: nenhuma das criadas, até existirem; `agent-kit-maintenance` é aplicada na 1ª revisão de uma skill (fim da fase).
+- **Critérios de aceite**:
+  - Cada skill tem `SKILL.md` + doc dos 14 itens + CHANGELOG com a **falha real** que a motivou (ou marcada "derivada de política").
+  - ArchUnit passa no código do baseline; se não passar, as correções são feitas e **registradas**.
+  - `kit-lint` verde; CI verde em PR; pre-commit instalado via `scripts/install-hooks.sh`.
+  - `.claude/settings.json` com `deny` verificado pelo `kit-lint`.
+  - Skills carregam em Claude Code **e** Copilot (verificação manual registrada: listar skills em cada ferramenta).
+
+## Fase 4 — Implementação guiada pelo kit
+
+Fatias (um PR cada), sempre começando por `architecture-boundaries`:
+
+| Fatia | Conteúdo | Skills |
+|---|---|---|
+| 4.1 | `Position` (comparação direta com o baseline `Department`) | 1–6 |
+| 4.2 | `Employee` (agregado, VOs, `EmployeeHiringService`), `POST/GET/DELETE`, search, migrations V2 | 1–7 |
+| 4.3 | **Baseline controlado do outbox** (branch descartável arquivada) → skill 8 v1 | — → 8 |
+| 4.4 | Outbox + relay + `EmployeeCreatedEvent`/`EmployeeStatusChangedEvent` + `MessagePublisher` (Kafka e in-process para `local`) + consumidores (log + `employee_events`); **ITs de atomicidade, falha, idempotência e concorrência contra PostgreSQL + Kafka reais** | 1,3,4,8,7 |
+| 4.5 | Adaptador Kafka (Testcontainers), DLT, idempotência; **Kafka no `docker-compose.yml` (healthcheck, tópico com retenção de 7 dias, `depends_on`) e fluxo de evento no `smoke.sh` (EXE-11)** | 8,7 |
+| 4.6 | Versionamento, OpenAPI + teste de contrato, Actuator, logs estruturados, correlação | 5,8,7 |
+
+- **Critérios de aceite (por fatia)**: `./mvnw verify` verde; PR com skills usadas, evidência e "como eu explicaria"; ITs de falha do outbox na 4.4/4.5; skills ajustadas quando erradas, com CHANGELOG e `AI_USAGE.md` atualizado; **≥ 1 intervenção real registrada por problema real** (sem cota).
+- **Fim da fase**: todos os RF/RN do PRD com teste; **G1/G2 ≥ 90%** (por módulo, testes unitários) e **G3 ≥ 80%** agregado, conforme [ADR-0010](../adr/0010-testing-strategy-and-coverage.md); PIT do `domain` executado como relatório não bloqueante.
+
+## Fase 5 — Endurecimento e prova
+
+- PIT **somente no `domain`**: com o *mutation score* real medido, definir o limiar bloqueante (alvo inicial 70%, ajustável); mutation de `application`/`infrastructure`/aplicação inteira fora do escopo (nova ADR). Trivy, dependency-review, Dependabot, `kit-evals` (GT-1…GT-3) com ≥3 execuções registradas, *violation injection* (tabela em [safeguards-strategy §4](safeguards-strategy.md)), revisão de skills pela `agent-kit-maintenance`.
+- **Aceite**: cada violação injetada **derruba** o CI (links de execução como evidência); resultado das golden tasks registrado, inclusive falhas; skills ajustadas com motivo.
+
+## Fase 6 — Validação final
+
+- Build limpo (`./mvnw clean verify`), cobertura, migrations em banco vazio, `docker compose up` com fluxo ponta a ponta (criar departamento/cargo → colaborador → evento → histórico → inativar → evento), perfil `local` sem Docker, Swagger, outbox sob Kafka parado, README, diagramas (`docs/architecture/`), `defense-notes.md`, `AI_USAGE.md` completo, matriz de rastreabilidade final.
+- **Aceite**: AGENT_EXECUTION §13 integralmente, com **cada linha da matriz com evidência verificável**; varredura de segredos/PII limpa; repositório público com histórico e PRs.
+
+## Dependências críticas e riscos de cronograma
+
+| Item | Risco | Plano |
+|---|---|---|
+| Spike Boot 4.2 | ✅ **Concluído** (sem bloqueios); arestas só no projeto real | Boot 4.1.3 como retorno reversível |
+| Docker local | ✅ Daemon ativo; pode ser desligado entre sessões | Verificar `docker info` antes de cada fase; CI como fonte da verdade |
+| Execução de golden tasks | Custo/tempo | Escopo de 3 tarefas, ≥3 repetições, manual |
+| Exportar sessões | Ferramenta pode não exportar | Evidência alternativa (commits/PRs/notas) declarada |

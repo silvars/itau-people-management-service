@@ -1,0 +1,72 @@
+package br.com.itau.people.spike.infrastructure;
+
+import br.com.itau.people.spike.application.CommandUseCase;
+import br.com.itau.people.spike.application.CountThings;
+import br.com.itau.people.spike.application.CreateThing;
+import br.com.itau.people.spike.application.DeleteThing;
+import br.com.itau.people.spike.application.EventRecorder;
+import br.com.itau.people.spike.application.QueryUseCase;
+import br.com.itau.people.spike.application.ThingRepository;
+import org.springframework.aop.Advisor;
+import org.springframework.aop.support.DefaultPointcutAdvisor;
+import org.springframework.aop.ClassFilter;
+import org.springframework.aop.support.StaticMethodMatcher;
+import org.springframework.aop.support.ComposablePointcut;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Role;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
+import org.springframework.transaction.interceptor.MatchAlwaysTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+
+@Configuration(proxyBeanMethods = false)
+@EnableTransactionManagement(proxyTargetClass = true)
+class TransactionalUseCaseConfig {
+
+  @Bean
+  CreateThing createThing(ThingRepository repository, EventRecorder events) {
+    return new CreateThing(repository, events);
+  }
+
+  @Bean
+  DeleteThing deleteThing(ThingRepository repository) {
+    return new DeleteThing(repository);
+  }
+
+  @Bean
+  CountThings countThings(ThingRepository repository) {
+    return new CountThings(repository);
+  }
+
+  @Bean
+  @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+  static Advisor commandTransactionAdvisor(PlatformTransactionManager tm) {
+    return advisor(tm, CommandUseCase.class, false);
+  }
+
+  @Bean
+  @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+  static Advisor queryTransactionAdvisor(PlatformTransactionManager tm) {
+    return advisor(tm, QueryUseCase.class, true);
+  }
+
+  private static Advisor advisor(PlatformTransactionManager tm, Class<?> marker, boolean readOnly) {
+    DefaultTransactionAttribute attribute = new DefaultTransactionAttribute();
+    attribute.setReadOnly(readOnly);
+    MatchAlwaysTransactionAttributeSource source = new MatchAlwaysTransactionAttributeSource();
+    source.setTransactionAttribute(attribute);
+    ClassFilter filter = marker::isAssignableFrom;
+    StaticMethodMatcher notObjectMethod =
+        new StaticMethodMatcher() {
+          @Override
+          public boolean matches(java.lang.reflect.Method method, Class<?> targetClass) {
+            return !org.springframework.util.ReflectionUtils.isObjectMethod(method);
+          }
+        };
+    ComposablePointcut pointcut = new ComposablePointcut(filter).intersection(notObjectMethod);
+    return new DefaultPointcutAdvisor(pointcut, new TransactionInterceptor(tm, source));
+  }
+}

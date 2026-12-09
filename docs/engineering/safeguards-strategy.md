@@ -1,0 +1,68 @@
+# Estratégia de salvaguardas automáticas
+
+> Status: **Consolidada v0.2** (Fase 1). Decisão: [ADR-0012](../adr/0012-automated-safeguards.md). Todas devem rodar **local e no CI com os mesmos comandos**. Para cada uma: padrão protegido · violação detectada · por que foi escolhida · **o que não garante** · evolução.
+
+## 1. Camadas de defesa
+
+```
+Prevenir (não compila)  →  Detectar no build (testes/gates)  →  Bloquear merge (CI + branch protection)  →  Orientar (skills/AGENTS.md)
+```
+
+## 2. Catálogo
+
+| # | Salvaguarda | Padrão que protege | Violação que detecta | Por que | **Não garante** | Evolução |
+|---|---|---|---|---|---|---|
+| S1 | **Módulos Maven + enforcer** (`bannedDependencies`, Java `[21,22)`, convergência) | Domínio sem framework; direção das dependências | `import` de Spring/JPA/Kafka no `domain`; ciclo entre módulos; Java errado | Impede em vez de detectar; erro de compilação | Lógica de negócio vazada para camadas externas sem import proibido | Novas regras só com ADR |
+| S2 | **ArchUnit** (módulo `app`) | Hexagonal; módulos de negócio; convenções; **fronteira transacional (ADR-0015)** | `application` importando `org.springframework`/`jakarta`/`kafka`; caso de uso sem marcador `CommandUseCase`/`QueryUseCase` ou `final`; caso de uso dependendo de outro; `@Transactional` fora de `infrastructure`; entidade JPA fora de `infrastructure`; controller → repositório; `employee` ↔ `organization` cíclico; portas que não são interfaces | O classpath não impede essas | Qualidade do modelo; nomes semânticos corretos; **que a transação seja a desejada** (isso é o IT de atomicidade, S9) | Cada erro real vira regra **antes** de virar texto de skill |
+| S3 | **Testes unitários de domínio/aplicação** | Invariantes e casos de uso | Regressão de regra de negócio | Base da pirâmide | Que a regra especificada esteja certa | Builders sintéticos reutilizáveis |
+| S4 | **PIT (mutation) — somente `domain`** | Qualidade real dos testes (escritos por agente) | Testes que passam sem afirmar nada (no spike, achou um mutante real: limite `> 100` sem teste de fronteira) | Cobertura de linha é enganável | Equivalência de mutantes; custo de tempo. **Não cobre** `application`/`infrastructure` | **Não bloqueante** nas Fases 2–4 (relatório); limiar bloqueante só para o `domain`, definido na Fase 5 com dados reais (alvo 70%); ampliar escopo exige ADR |
+| S5 | **JaCoCo** com gates separados: **G1** `domain` ≥90% linhas/≥80% ramos e **G2** `application` ≥90%/≥80% (somente testes unitários do módulo); **G3** agregado ≥80% linhas | Piso de cobertura exigido pelo desafio + núcleo mais rígido | Queda de cobertura; núcleo "coberto" por IT | Requisito explícito; separa núcleo de adaptadores | Qualidade dos asserts (ver S4); `infrastructure`/`interfaces` não têm gate próprio (contam em G3) | Exclusões em lista fechada na ADR-0010 (nenhuma em `domain`/`application`); gates bloqueiam a partir do fim da Fase 3 |
+| S6 | **Testcontainers PostgreSQL** (ITs de persistência) | Mapeamento, constraints, queries reais | Divergência JPA↔schema; `SKIP LOCKED`; unicidade | H2 não prova PG | Desempenho em volume | Dados de carga sintéticos (opcional) |
+| S7 | **Flyway: migrate em banco vazio + `ddl-auto=validate`** | Schema ↔ entidades | Entidade sem coluna; migration quebrada | Fonte única do schema | Dados migrados em produção real | Teste de upgrade N-1→N quando houver release |
+| S8 | **`check-migrations-immutable.sh`** (CI, diff vs `main`) | Migrations imutáveis | Edição/remoção de `V*.sql` já em `main` | Flyway só acusa checksum tarde (em runtime) | Migration nova ruim (revisão) | — |
+| S9 | **ITs de outbox/eventos contra PostgreSQL e Kafka reais** (atomicidade, broker fora, crash pós-publish, concorrência, duplicata, DLT) | Consistência e idempotência | Evento perdido/duplicado ou publicado sem commit | Modos de falha só aparecem sob falha | Ordem global entre instâncias. **Nunca** executados em H2/in-process como evidência (ADR-0007) | Chaos leve (parar Kafka no smoke) |
+| S10 | **Teste de contrato do envelope** (JSON de referência) | Contrato externo de eventos | Mudança incompatível de campo/versão; **PII no payload** | Consumidores externos dependem | Semântica de negócio dos campos | Schema registry (extensão) |
+| S11 | **Teste de contrato OpenAPI** (`docs/api/openapi.json`) | Contrato REST | Quebra acidental de endpoint/DTO | Mudança de contrato deve ser intencional | Compatibilidade de clientes reais | Verificador de *breaking changes* (ex.: oasdiff) |
+| S12 | **Spotless** (format/imports) no pre-commit e CI | Estilo uniforme | Diff ruidoso, estilos mistos de agente | Remove debate; automático | Design | — |
+| S13 | **gitleaks** (pre-commit + CI) | Sem segredos | Tokens/chaves/senhas commitados | Requisito RNF-09 | Segredos em formatos exóticos | Regras customizadas |
+| S14 | **Teste de ausência de PII** em eventos/logs/erros | RN-11 / ADR-0013 | E-mail/nome em log/evento/`ProblemDetail` | PII é o risco típico de agente | Campos futuros não previstos | Lista de campos sensíveis derivada do modelo |
+| S15 | **Trivy (FS + imagem) e `dependency-review-action`** + Dependabot | Cadeia de suprimentos | Dependência vulnerável; imagem vulnerável | Leve e sem chave NVD | Vulnerabilidades 0-day | Reavaliar OWASP DC |
+| S16 | **`kit-lint`** | Integridade do kit | Skill inválida, link/ADR/comando inexistente, `deny` ausente em `settings.json` | Skills envelhecem | Qualidade/efetividade da instrução | Novas checagens por incidente |
+| S17 | **Golden tasks** | Skills produzem resultado correto ao longo do tempo | Regressão de qualidade do kit | Diferencial pedido pelo desafio | Subjetividade de design; não-determinismo | pass@k, mais tarefas |
+| S18 | **Pre-commit git hook** (tool-neutral) | Feedback rápido | S12, S13, ArchUnit rápido, `kit-lint` | Vale para humanos e qualquer agente | Pode ser pulado (`--no-verify`) ⇒ **CI é a verdade** | — |
+| S19 | **GitHub Actions + branch protection** | Nada quebra `main` | Qualquer check vermelho; merge sem revisão humana | Último portão; agente não faz merge | Admin pode burlar | CODEOWNERS |
+| S20 | **PR template** | Processo | PR sem skills/evidência/ADR | Disciplina, rastreabilidade | Honestidade do autor | — |
+| S21 | **`.claude/settings.json`** (`deny`/`ask`) | Menor privilégio do agente | Leitura de segredos, push forçado, rede externa, merge | ADR-0013 | **Não é fronteira de segurança** (documentação Claude Code) | Sandbox/devcontainer |
+| S22 | **Smoke e clean start** (`scripts/smoke.sh`, `scripts/verify-clean-start.sh`, `LocalModeSmokeTest`) | Executabilidade dos dois modos (EXE-01…EXE-12) | Compose/perfil/seed/Swagger/migrations quebrados; comandos do README que não funcionam; seed vazando para o perfil padrão; modo local dependendo de Docker | Documentação de execução envelhece sem teste | Comportamento sob carga/produção; **não substitui** provas de concorrência/Outbox/Kafka (só Testcontainers/Compose reais) | CI `clean-start` (Fase 3); smoke com evento Kafka (4.5) |
+
+## 3. Pipeline CI (mesmos comandos do local)
+
+| Job | Conteúdo | Obrigatório |
+|---|---|---|
+| `build-test` | `./mvnw verify` (unit + ArchUnit + ITs Testcontainers + JaCoCo) | Sim |
+| `quality` | Spotless check, gitleaks, migrations-immutable, kit-lint | Sim |
+| `mutation` | PIT **somente** no `domain` | **Não** nas Fases 2–4 (relatório); decisão na Fase 5 |
+| `security` | Trivy FS/imagem, dependency-review | Sim |
+| `docker-smoke` | `docker compose up --build`, criar departamento→colaborador→inativar, verificar evento/histórico | Sim (Fase 6) |
+| `clean-start` | `scripts/verify-clean-start.sh` em checkout limpo (modo local sem Docker + Compose) | Sim (Fase 3) |
+| `kit-eval` | Golden tasks | Manual / em PRs que alteram skills |
+
+## 4. Provando que as salvaguardas funcionam (*violation injection*, Fase 5)
+
+Para cada regra relevante, um commit descartável (em branch `violation/…`, **mantida** como evidência) introduz a violação e o CI falha:
+
+| Violação injetada | Salvaguarda que deve falhar |
+|---|---|
+| `import org.springframework…` em `domain` | S1 (compilação) |
+| `@Transactional` em controller ou import de `org.springframework` em `application` | S2 |
+| Editar `V1__…sql` | S8 |
+| E-mail no payload do evento | S10/S14 |
+| Remover teste e baixar cobertura | S5 |
+| Chave fake em arquivo | S13 |
+| Skill com link quebrado | S16 |
+
+Resultado de cada tentativa registrado (link da execução do CI) em `docs/ai-sessions/evals/`. **Só afirmar que a regra funciona depois disso.**
+
+## 5. Quando uma salvaguarda gera falso positivo
+
+Exceção exige: comentário justificando + issue/ADR + revisão humana. Exceções silenciosas (`@SuppressWarnings` genérico, `excludes` amplos) são proibidas e tratadas como violação na revisão.

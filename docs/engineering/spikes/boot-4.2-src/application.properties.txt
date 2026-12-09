@@ -1,0 +1,11 @@
+spring.application.name=spike
+spring.datasource.url=jdbc:h2:mem:spike;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.open-in-view=false
+spring.mvc.apiversion.use.header=API-Version
+spring.mvc.apiversion.default=1
+spring.mvc.apiversion.supported=1
+spring.kafka.listener.auto-startup=false
+spring.kafka.producer.acks=all
+spring.kafka.producer.properties.enable.idempotence=true
+management.endpoints.web.exposure.include=health,info,metrics,prometheus

@@ -1,0 +1,44 @@
+package br.com.itau.people.spike;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import br.com.itau.people.spike.application.CountThings;
+import br.com.itau.people.spike.application.CreateThing;
+import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@SpringBootTest
+class TransactionBoundaryTest {
+  @Autowired CreateThing create;
+  @Autowired CountThings count;
+  @Autowired JdbcClient jdbc;
+
+  @Test
+  void useCaseIsProxiedWithoutAnySpringAnnotationInApplication() {
+    assertThat(AopUtils.isCglibProxy(create)).isTrue();
+  }
+
+  @Test
+  void failureAfterWritesRollsBackAggregateAndOutboxTogether() {
+    long things = jdbc.sql("select count(*) from things").query(Long.class).single();
+    long events = jdbc.sql("select count(*) from outbox_events").query(Long.class).single();
+
+    assertThatThrownBy(() -> create.execute("rollback-me", true)).isInstanceOf(IllegalStateException.class);
+
+    assertThat(jdbc.sql("select count(*) from things").query(Long.class).single()).isEqualTo(things);
+    assertThat(jdbc.sql("select count(*) from outbox_events").query(Long.class).single()).isEqualTo(events);
+  }
+
+  @Test
+  void successCommitsAggregateAndOutboxTogether() {
+    long before = count.execute();
+    create.execute("commit-me", false);
+    assertThat(count.execute()).isEqualTo(before + 1);
+    assertThat(jdbc.sql("select count(*) from outbox_events where event_type='ThingCreated'").query(Long.class).single())
+        .isGreaterThanOrEqualTo(1);
+  }
+}
