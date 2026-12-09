@@ -35,6 +35,10 @@ Prevenir (não compila)  →  Detectar no build (testes/gates)  →  Bloquear me
 | S21 | **`.claude/settings.json`** (`deny`/`ask`) | Menor privilégio do agente | Leitura de segredos, push forçado, rede externa, merge | ADR-0013 | **Não é fronteira de segurança** (documentação Claude Code) | Sandbox/devcontainer |
 | S22 | **Smoke e clean start** (`scripts/smoke.sh`, `scripts/verify-clean-start.sh`, `LocalModeSmokeTest`) | Executabilidade dos dois modos (EXE-01…EXE-12) | Compose/perfil/seed/Swagger/migrations quebrados; comandos do README que não funcionam; seed vazando para o perfil padrão; modo local dependendo de Docker | Documentação de execução envelhece sem teste | Comportamento sob carga/produção; **não substitui** provas de concorrência/Outbox/Kafka (só Testcontainers/Compose reais) | CI `clean-start` (Fase 3); smoke com evento Kafka (4.5) |
 
+## 2.1 Critérios explícitos de segurança no CI (decisão do autor, 2026-12-08)
+
+A segurança não depende de análise informativa. **Bloqueantes**: gitleaks (qualquer achado; PR = commits do PR, `main` = histórico), dependency-review (severidade alta/crítica em dependência nova ou alterada), Trivy FS (HIGH/CRITICAL com correção disponível; segredo e *misconfiguration* sempre). Exceções só com arquivo de exceção + justificativa + issue + revisão humana. **Informativos**: SonarCloud (falsos positivos marcados pelo autor na UI), PIT até a Fase 5, Dependabot. Detalhe: [phase-3-plan §0.4](phase-3-plan.md). **Proteção da `main`**: configurada **pelo autor pela UI** do GitHub (o agente não a altera por API). O S16 (`kit-lint`) valida **conteúdo, referências e consistência** das skills, não só a existência de arquivos ([phase-3-plan §0.7](phase-3-plan.md)).
+
 ## 3. Pipeline CI (mesmos comandos do local)
 
 | Job | Conteúdo | Obrigatório |

@@ -30,3 +30,6 @@ Adotar o conjunto em camadas descrito em [engineering/safeguards-strategy.md](..
 
 ## Proteção e skills
 É a camada de proteção. Skills: `testing-and-verification`, `architecture-boundaries`, `agent-kit-maintenance`.
+
+## Registro de decisão do autor (2026-12-08, aprovação do plano da Fase 3)
+*Acréscimo; o status `Proposta` permanece.* (1) **Sonar é informativo**; **gitleaks e verificação de dependências têm critérios explícitos e bloqueantes no CI** — [safeguards §2.1](../engineering/safeguards-strategy.md). (2) **Pre-commit** pode apenas avisar quando uma ferramenta local faltar; os **gates obrigatórios** rodam no CI. (3) **PIT** permanece informativo até a Fase 5. (4) A **proteção da `main`** é configurada **pelo autor na UI do GitHub**; o agente não a altera por API. (5) A formatação (google-java-format) é aprovada e entra em **commit isolado**, sem mudanças funcionais.

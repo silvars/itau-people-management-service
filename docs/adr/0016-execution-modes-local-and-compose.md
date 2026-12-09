@@ -32,6 +32,10 @@ O desafio exige rodar "com ou sem container", `Dockerfile` e `docker-compose.yml
 9. **Kafka no Compose entra com o adaptador (fatia 4.5)**, não antes: um contêiner Kafka sem consumidor/produtor seria decorativo e sugeriria um comportamento que ainda não existe. EXE-11 fica **explicitamente pendente** até lá.
 10. **Imagem**: multi-stage (JDK 21 → JRE 21), camadas por `jarmode=tools extract`, usuário não-root, `HEALTHCHECK`.
 
+## Registro de decisão do autor (2026-12-08)
+
+O autor **confirmou** que o **Compose completo mantém PostgreSQL e Kafka**, conforme o objetivo do projeto, e que o **perfil H2/local continua sendo apenas demonstração simplificada**. Consequências: (1) EXE-02 e EXE-11 permanecem **obrigatórios** (Compose com API + PostgreSQL + Kafka, healthchecks, tópico criado e fluxo de evento no smoke); (2) o H2/local nunca substitui o Compose completo nem os testes com Testcontainers como prova; (3) o item 9 acima (Kafka entra com o adaptador, fatia 4.5) continua sendo o **plano de entrega**, não uma redução de escopo — o momento de introdução do Kafka no Compose será reavaliado no plano da Fase 3. Registro anterior da proposta do agente: decisão 16 do `AI_USAGE.md`.
+
 ## Alternativas consideradas
 
 | Alternativa | Por que não |

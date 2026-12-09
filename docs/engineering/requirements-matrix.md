@@ -104,6 +104,8 @@
 | KIT-08 | D/A | Salvaguardas automáticas e justificativa | KIT-06 | 0012 · [safeguards](safeguards-strategy.md) | CI + *violation injection* | Execuções de CI como evidência | 3/5 | Especificado |
 | KIT-09 | D/A | `AI_USAGE.md` (10 seções, fatos reais) | KIT-09 | — | `AI_USAGE.md` | Revisão humana | 1–6 | Esqueleto com fatos reais até o momento |
 | KIT-10 | A | Checklist de criação/evolução + exemplos de uso | KIT-08 | agent-kit-plan §5–6 | `agent-kit-maintenance` | Revisão | 3 | Especificado |
+| KIT-13 | Autor (2026-12-08) | Skill só existe com ≥ 1 fundamento (problema real / regra arquitetural / necessidade verificável) e 6 pontos documentados | KIT-10 | 0011 · [phase-3-plan §0.5–0.6](phase-3-plan.md) | `docs/agent-kit/foundations.md` + cada skill | Revisão do autor **antes** de criar a skill; `kit-lint` | 3.4 | Especificado (rascunho de fundamentos no plano; **nenhuma skill criada**) |
+| KIT-14 | Autor (2026-12-08) | `kit-lint` valida conteúdo, estrutura, referências e consistência; `agent-kit-maintenance`; sem falha fictícia da v1 | KIT-11 | 0011/0012 · [phase-3-plan §0.7–0.8](phase-3-plan.md) | `scripts/kit-lint` + fixtures inválidas | Fixtures ruins **precisam falhar** | 3.5 | Especificado |
 
 ## I. Entrega
 
@@ -134,7 +136,7 @@
 | ERR-01 | P (autor) | Formato do campo `type` dos erros | RN-12 | SPEC §8.3, ADR-0009 | `<base>/<slug>`, base configurável, slug imutável | `DepartmentApiIT` asserta `type` por código | 2 (4 para o restante) | **Resolvido e implementado (F2) para os erros atuais** |
 | ERR-02 | P (autor) | Status/formato de `UNSUPPORTED_API_VERSION` | RN-12 | SPEC §8.3, ADR-0009 | HTTP 400, `code`, `supportedVersions`, sem eco do valor | Spike + `DepartmentApiIT` | 2 | **Resolvido e verificado (F2)** |
 | RET-01 | P (autor) | Política de retenção das tabelas | RNF-04 | SPEC §7.6, ADR-0006, ADR-0008 | `outbox_events`: remover `PUBLISHED` > 7 dias em lotes; `PENDING`/`FAILED` nunca; `employee_events` sem expurgo; tópico 7 dias | SQL de purga **validado em PostgreSQL 17 no spike** (`RetentionSqlTest`); job só na Fase 4 | 4 | **Decidido; SQL validado (spike); job pendente** |
-| KIT-11 | P (autor) | Baseline `Department` **sem skills** como etapa controlada; registrar sessão e resultados antes de criar/aplicar skills | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md), [execution-plan](execution-plan.md) | [sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md), [achados](../ai-sessions/baseline-findings.md) | Skills ausentes no repositório (verificável); resultados reais registrados | 2 | **Executado**; revisão humana pendente; **Fase 3 bloqueada até a revisão** |
+| KIT-11 | P (autor) | Baseline `Department` **sem skills** como etapa controlada; registrar sessão e resultados antes de criar/aplicar skills | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md), [execution-plan](execution-plan.md) | [sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md), [achados](../ai-sessions/baseline-findings.md) | Skills ausentes no repositório (verificável); resultados reais registrados | 2 | **Executado**; revisão humana pendente; **Fase 3 bloqueada até a revisão** · **Atualização (2026-12-08): baseline revisado e Fase 2 aprovada pelo autor; Fase 3 só após liberação explícita do plano** |
 | KIT-12 | P (autor) | Intervenções reais continuam sendo registradas na implementação; as 2 documentais **não** cumprem o mínimo de 5 | KIT-09 | AI_USAGE §4 | `AI_USAGE.md` | Contagem separada: documentais vs. de implementação | 2–6 | **Em andamento**: 2 documentais; **0 de implementação** |
 
 ## M. Execução local (critérios de aceite EXE — [PRD §7A](../prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md))
@@ -144,16 +146,16 @@
 | ID | Critério | Artefato | Verificação executada | Status |
 |---|---|---|---|---|
 | EXE-01 | Modo local sem Docker (Java 21 + H2) | perfil `local`, `make local`, `application-local.yml` | `LocalModeSmokeTest` (4); `verify-clean-start` com `DOCKER_HOST` inválido; `make local` + `make smoke` | **Verificado** |
-| EXE-02 | Modo completo com 1 comando (API + PostgreSQL; Kafka na 4.5) | `docker-compose.yml`, `Dockerfile`, `make up` | `up --wait` → ambos healthy; smoke; `make up`/`down` | **Verificado (sem Kafka)** — ver EXE-11 |
+| EXE-02 | Modo completo com 1 comando (API + PostgreSQL; Kafka na 4.5) | `docker-compose.yml`, `Dockerfile`, `make up` | `up --wait` → ambos healthy; smoke; `make up`/`down` | **Verificado (sem Kafka)** — ver EXE-11 · **Decisão do autor (2026-12-08): Compose completo = API + PostgreSQL + Kafka**; H2/local só demonstração |
 | EXE-03 | Healthchecks e ordem de subida | `pg_isready`, `/actuator/health`, `depends_on: service_healthy`, `HEALTHCHECK` | `docker compose ps` (healthy); app só inicia após postgres healthy | **Verificado** |
 | EXE-04 | Migrations automáticas | Flyway na subida | `flyway_schema_history` conferido (`psql`) em compose; H2 no `LocalModeSmokeTest` | **Verificado** |
 | EXE-05 | Seed sintético em `local`/`docker`, ausente no padrão | `db/seed/R__seed_departments.sql` | Smoke "seed carregado" (409); IT `syntheticSeedIsNotLoaded…`; **teste negativo**: clone sem o seed → validador **falha** | **Verificado** |
 | EXE-06 | Swagger acessível nos dois modos | springdoc 3.2.1, `/swagger-ui.html` | Smoke (UI 200 e OpenAPI 200) em compose e local; `LocalModeSmokeTest` | **Verificado** |
 | EXE-07 | Comandos simples de teste | `make test-fast`, `make test` | `make test-fast` e `mvnw verify` (27 ITs) executados | **Verificado** |
 | EXE-08 | README (setup, execução, troubleshooting, limpeza) | [README.md](../../README.md) | Comandos do README executados no clean start; troubleshooting derivado de falhas reais é parcial | **Implementado; revisão humana pendente** |
-| EXE-09 | Clean start a partir de clone novo | `scripts/verify-clean-start.sh` | Clone temporário + `--fresh-m2 --with-tests`: **tudo OK em 6 min 29 s**; negativo: falha como esperado. **Atualização:** repositório real verificado depois (ver §N) | **Verificado em clone temporário (original); repo real verificado — §N; CI pendente** |
+| EXE-09 | Clean start a partir de clone novo | `scripts/verify-clean-start.sh` | Clone temporário + `--fresh-m2 --with-tests`: **tudo OK em 6 min 29 s**; negativo: falha como esperado. **Atualização:** repositório real verificado depois (ver §N) | **Verificado em clone temporário (original); repo real verificado — §N; CI pendente** · **Atualização (2026-12-08):** clean start também validado **pelo autor** no GitHub (clone limpo, Java 21), relato sem log arquivado |
 | EXE-10 | H2/in-process nunca como prova | aviso `WARN`, `/actuator/info`, README, ADR-0016 | `LocalModeSmokeTest` asserta o texto; log verificado no clean start | **Verificado** |
-| EXE-11 | Kafka no Compose, healthcheck, tópico, fluxo de evento no smoke | compose + adaptador | — | **Pendente (fatia 4.5/Fase 6)** |
+| EXE-11 | Kafka no Compose, healthcheck, tópico, fluxo de evento no smoke | compose + adaptador | — | **Pendente (fatia 4.5/Fase 6)** · **Obrigatório, confirmado pelo autor (2026-12-08)**; momento de entrada a reavaliar no plano da Fase 3 |
 | EXE-12 | ≤ 10 min do clone até a API responder | script | Compose a frio 3 min 9 s; script completo (2 modos + testes) 6 min 29 s; modo A não cronometrado isolado | **Parcial (medido em parte)** |
 
 ## N. Revisão posterior do baseline `Department` (2026-12-08)
@@ -169,7 +171,28 @@
 | REV-04 | Números pós-revisão | sessão da revisão | `./mvnw clean verify`: 66 testes, 0 falhas; cobertura 99,5% | **Medido** |
 | EXE-09 | Clean start no **repositório real** | `scripts/verify-clean-start.sh` | `main@b33eb28` (Maven vazio, `--with-tests`): **OK 10/10**; commit da revisão `08bad75`: **OK 10/10** | **Verificado** (repetir no CI na Fase 3; tempo não cronometrado) |
 
+## O. Decisões da Fase 3 (autor, 2026-12-08) — [phase-3-plan §0 e §8.1](phase-3-plan.md)
+
+Histórico preservado: a coluna "Recomendação original" está no plano; aqui só o que foi decidido e onde será verificado.
+
+| ID | Decisão do autor | Artefato / verificação | Fatia | Status |
+|---|---|---|---|---|
+| D3-01 | ADRs 0001–0017 **não** aceitas definitivamente; autor revisa 0015/0016/0017 | [ADR README](../adr/README.md) (todas `Proposta`) | — | Pendente do autor |
+| D3-02 | Kafka no Compose e smoke de eventos **na 4.5**; sem antecipar | EXE-11 permanece pendente | 4.5 | Mantido |
+| D3-03 | google-java-format; commit isolado sem mudança funcional | `spotless:check` no `verify`; commit `style:` separado | 3.1 | Especificado |
+| D3-04 | Proteção da `main` pelo autor na UI; nada via API | Nomes dos checks informados ao autor | 3.2 | Especificado |
+| D3-05 | Sonar informativo; gitleaks/dependency-review/Trivy com critérios bloqueantes | [safeguards §2.1](safeguards-strategy.md), jobs do CI | 3.2 | Especificado |
+| D3-06 | Registrar a ferramenta realmente usada; sem validação sem evidência | [ai-sessions](../ai-sessions/README.md), `AI_USAGE.md` | contínuo | Vigente |
+| D3-07 | Pre-commit só avisa; gates obrigatórios no CI | hooks + CI | 3.2 | Especificado |
+| D3-08 | Cada commit/push/tag/PR/merge só com instrução explícita | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md); `ask` em `.claude/settings.json`; [AI_USAGE §3.1](../../AI_USAGE.md) | 3.3 | Vigente (regra); `settings.json` pendente |
+| D3-09 | PIT informativo até a Fase 5 | CI mutation informativo | 3.2/5 | Mantido |
+| D3-10 | `Department.restore` mantido até a Fase 4 | [baseline-findings](../ai-sessions/baseline-findings.md) | 4 | Mantido |
+
 ## L. Resumo (2026-12-08, pós-Fase 2b e revisão do baseline)
+
+**Atualização (Etapa A da Fase 3, 2026-12-08):** plano da Fase 3 aprovado com ajustes; decisões D3-01…D3-10 na seção O; KIT-13 e KIT-14 adicionados. **Nada novo foi implementado** e nada passou a `Concluído`.
+
+**Atualização (encerramento da Fase 2, 2026-12-08):** a Fase 2 está **tecnicamente encerrada e aprovada pelo autor** (clean start validado por ele no GitHub). Os números do baseline original **não** foram alterados. Fase 3 aguarda liberação explícita.
 
 **Atualização (revisão do baseline, §N):** a revisão do autor foi aplicada — tradução de erros por camada implementada (ADR-0017), errata de `DepartmentView.from`, `hashCode` aceito; 66 testes verdes; clean start OK no repositório real. Fase 3 e skills **não** iniciadas.
 

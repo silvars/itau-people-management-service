@@ -4,6 +4,7 @@ Formato: MADR enxuto (Contexto → Decisão → Alternativas → Consequências 
 Status possíveis: `Proposta` → `Aceita` → (`Substituída por ADR-XXXX` | `Obsoleta`).
 
 > **Versão consolidada v0.2 (Fase 1, 2026-12-08).** As decisões D-01…D-13 foram aprovadas pelo autor com ajustes, incorporados nas ADRs; o spike de Java 21 + Boot 4.2.0 foi executado ([evidência](../engineering/spikes/boot-4.2-spike.md)). **Atualização (pré-Fase 2)**: a ADR-0015 foi detalhada a pedido do autor (mecanismo, política de transação, limitações, evidências) e as ADRs 0006, 0008 e 0009 receberam as decisões de retenção, `type` e `UNSUPPORTED_API_VERSION`. As ADRs permanecem `Proposta` até a **revisão final da ADR-0015 pelo autor**, que então marca as decisões como `Aceita`; a promoção **não** foi feita pelo agente.
+> **Fase 3 (2026-12-08):** o autor decidiu **não** marcar as ADRs 0001–0017 como definitivamente aceitas; ele revisará pessoalmente 0015, 0016 e 0017 antes da aprovação final. Todas seguem `Proposta`; o histórico das decisões anteriores é preservado ([phase-3-plan §8.1](../engineering/phase-3-plan.md)).
 > Regra do projeto: ADR aceita **não é editada** (apenas o status); mudança de decisão = nova ADR que a substitui.
 
 | # | Título | Status |

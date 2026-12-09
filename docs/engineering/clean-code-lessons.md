@@ -13,4 +13,4 @@
 | L7 | Sem código especulativo: não deixar getters/métodos sem uso | Getters JPA sem uso (F7) | removidos antes do 1º commit | JaCoCo, busca de referências |
 | L8 | Verificar o **log de subida**, não só testes verdes | Avisos `BeanPostProcessorChecker` (F5); `instance` ausente (F6) | `@Lazy` no gerenciador de transação; `setInstance` | smoke + inspeção do log |
 | L9 | Antes de mergear: `gh pr checks` e conferir o gate do SonarCloud | Gate reprovado só descoberto ao preparar o merge (O-18) | — | `gh pr checks <n>` |
-| L10 | Commit, push, tag, PR e merge **só sob instrução explícita** | Push/PR/tag por inferência (AI_USAGE §3.1) | regra vigente | `AI_USAGE.md` §3.1 |
+| L10 | Commit, push, tag, PR e merge **só sob instrução explícita** | Push/PR/tag por inferência (AI_USAGE §3.1) | regra vigente, reforçada em 2026-12-08 (D3-08): **cada** operação exige instrução explícita; aprovar um plano não autoriza | `AI_USAGE.md` §3.1, [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md) |

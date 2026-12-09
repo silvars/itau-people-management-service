@@ -31,3 +31,6 @@ O kit é entregável central. Foi verificado na documentação atual (2026-12-08
 
 ## Proteção e skills
 `kit-lint` no CI; PR template exige declarar skills usadas. Skill de manutenção: `agent-kit-maintenance`.
+
+## Registro de decisão do autor (2026-12-08, aprovação do plano da Fase 3)
+*Acréscimo; o texto acima (status `Proposta`) permanece.* Antes de criar as sete skills, cada uma deve estar vinculada a ≥ 1 fundamento — **problema real observado**, **regra arquitetural estabelecida** ou **necessidade verificável do projeto** — e documentar: problema que resolve, escopo/quando aplicar, relação com outras skills, regras e exemplos concretos, como validar o uso e como evoluir/manter. O `kit-lint` valida **conteúdo, estrutura, referências e consistência** (não só existência de arquivos). `agent-kit-maintenance` orienta a revisão e manutenção do kit. **Não** se criam registros fictícios de falhas da v1; falhas reais serão registradas quando ocorrerem. Detalhe: [phase-3-plan §0.5–0.8](../engineering/phase-3-plan.md). As ADRs 0001–0017 **não** estão definitivamente aceitas: o autor revisa pessoalmente 0015, 0016 e 0017 antes da aprovação final.

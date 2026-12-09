@@ -105,6 +105,8 @@ O kit **não é documentação final**; é um entregável com o mesmo peso do so
 | KIT-07 | Verificação contínua das skills: `kit-lint` determinístico no CI + tarefas-ouro (*golden tasks*) reexecutáveis. |
 | KIT-08 | Como um(a) colega usa o kit (guia + checklist de criação/evolução de skills). |
 | KIT-09 | `AI_USAGE.md` com os 10 itens exigidos, **apenas fatos reais**. |
+| KIT-10 | *(Decisão do autor, 2026-12-08)* Nenhuma skill é criada sem estar vinculada a ≥ 1 fundamento: problema real observado, regra arquitetural estabelecida ou necessidade verificável; cada skill documenta problema, escopo/quando aplicar, relação com outras skills, regras e exemplos concretos, como validar o uso e como evoluir/manter ([phase-3-plan §0.5–0.6](engineering/phase-3-plan.md)). |
+| KIT-11 | *(Decisão do autor, 2026-12-08)* O `kit-lint` valida **conteúdo, estrutura, referências e consistência**, não só a existência de arquivos, e é provado por fixtures inválidas que falham; `agent-kit-maintenance` orienta a manutenção; **nenhum** registro de falha da v1 sem evidência real ([phase-3-plan §0.7–0.8](engineering/phase-3-plan.md)). |
 
 ## 7A. Critérios de aceite de execução local (bloqueantes)
 
@@ -122,10 +124,12 @@ A facilidade de execução é **critério de aceite**, não detalhe de documenta
 | EXE-08 | **README** com setup, execução dos dois modos, troubleshooting e limpeza | revisão + comandos executados a partir do README |
 | EXE-09 | **Clean start validado a partir de clone novo** (Maven local vazio), no repositório real após o 1º commit e no CI | `scripts/verify-clean-start.sh <repo> --fresh-m2 --with-tests` |
 | EXE-10 | **H2 e mensageria em processo nunca apresentados como prova** de concorrência, Outbox, falhas, idempotência ou Kafka; esses cenários só em PostgreSQL e Kafka reais | aviso no log, `/actuator/info`, README; testes de correção em Testcontainers |
-| EXE-11 | **Kafka no Compose** com healthcheck, tópico criado e fluxo de evento verificado no smoke | fatia 4.5/Fase 6 — **pendente** |
+| EXE-11 | **Kafka no Compose** com healthcheck, tópico criado e fluxo de evento verificado no smoke. **Confirmado como obrigatório pelo autor (2026-12-08)**: o Compose completo mantém PostgreSQL e Kafka; o H2/local é só demonstração | fatia 4.5/Fase 6 — **pendente** |
 | EXE-12 | **Tempo até a API responder** ≤ 10 min a partir do clone, com internet | medido pelo script de clean start |
 
 Estado atual (2026-12-08): EXE-01…EXE-08 e EXE-10 implementados e verificados; **EXE-09** verificado em clone de um repositório Git temporário com Maven local vazio (**repetir no repositório real após o commit e no CI**); **EXE-12 medido só em parte** (Compose a frio: 3 min 9 s; script completo com 2 modos + testes: 6 min 29 s; modo A não foi cronometrado isoladamente); **EXE-11 pendente** (Fase 4.5). Evidência: [sessão Fase 2b](ai-sessions/2026-12-08-phase-2b-local-run.md).
+
+**Atualização (2026-12-08, posterior):** EXE-09 também foi verificado no **repositório real** (agente: `main@b33eb28` e commit da revisão, OK 10/10) e **validado pelo autor** no GitHub com clone limpo e Java 21 (relato do autor). O texto do estado acima é o original. EXE-11 segue pendente e **obrigatório**; EXE-12 segue parcial.
 
 ## 8. Métricas de sucesso
 

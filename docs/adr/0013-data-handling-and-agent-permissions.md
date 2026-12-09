@@ -19,7 +19,7 @@ O serviço lida, por natureza, com dados pessoais de colaboradores de um banco, 
 | | Regra |
 |---|---|
 | **Permitido** | Ler/editar arquivos do repo; `./mvnw …`; `docker compose` local; `git` local (status, diff, add, commit em branch); `gh pr create` **somente com autorização do humano**. |
-| **Pergunta (`ask`)** | `git push`, `gh pr create`, `docker` fora do compose do projeto, instalação de dependências novas. |
+| **Pergunta (`ask`)** | `git push`, `gh pr create`, `docker` fora do compose do projeto, instalação de dependências novas. *(Ampliado pelo registro de 2026-12-08 abaixo: também `git commit`, `git tag` e `gh pr merge`.)* |
 | **Negado (`deny`)** | Ler `.env*`, `**/secrets/**`, `~/.ssh`, `~/.aws`; `git push --force`, `git reset --hard` fora de branch própria; `rm -rf` fora do repo; `curl`/`wget` externos; merge de PR; qualquer deploy. |
 | **Proibido sem autorização explícita** | Sistemas corporativos/produção; dados reais; publicar dados do projeto em serviços externos. |
 
@@ -35,3 +35,6 @@ O serviço lida, por natureza, com dados pessoais de colaboradores de um banco, 
 
 ## Proteção e skills
 `gitleaks`, teste que garante ausência de e-mail/nome nos eventos e logs, `settings.json` versionado. Skill: `secure-data-handling`.
+
+## Registro de decisão do autor (2026-12-08, D3-08)
+*Acréscimo; o texto acima permanece, e a linha "Permitido" que citava `git … commit em branch` fica **superada** por esta regra.* A autorização é por fatia, mas **cada operação Git/GitHub — commit, push, tag, criação de PR e merge — exige instrução explícita do autor para aquela operação**. A aprovação de um plano não é autorização retroativa nem automática. O agente pode preparar alterações, rodar testes, apresentar diffs e reunir evidências. Motivo observado: push/PR/tag feitos por inferência ([AI_USAGE §3.1](../../AI_USAGE.md)). Na 3.3 isso vira `ask` em `.claude/settings.json`; o `kit-lint` verifica a presença.
