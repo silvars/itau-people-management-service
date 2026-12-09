@@ -1,0 +1,161 @@
+# Matriz de rastreabilidade de requisitos
+
+> **Consolidada v0.2 (Fase 1).** Liga cada requisito a PRD → SPEC → ADR → artefato → verificação → fase → status. Ao final do projeto vira a matriz `Requisito | Artefato | Evidência | Status` (AGENT_EXECUTION §13).
+> **Vocabulário de status** (honesto): `Especificado` = PRD/SPEC/ADR definem o requisito e a verificação · `Validado (spike)` = parte tecnicamente comprovada no [spike](spikes/boot-4.2-spike.md) · `Implementado (baseline F2)` = existe código **e** testes executados, com evidência linkada, **mas a revisão humana do baseline está pendente** · `Concluído` = **ainda não usado** (só com evidência verificável e revisão).
+> Fonte: **D** desafio · **A** AGENT_EXECUTION · **P** proposta aprovada (D-xx). Verificação "real" = PostgreSQL e Kafka reais (Testcontainers), nunca H2/in-process.
+
+## A. Entidades e API
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| ENT-01 | D | `Employee` (id, name, email, departmentId, positionId, createdAt, status) | RF-01, RN-01…04 | §4.2 | 0002 | `domain.employee.Employee` + VOs | Unitários + G1 + PIT (relatório) | 4 | Especificado |
+| ENT-02 | D | `Department` (id, name, costCenterCode) | RF-05, RN-06 | §4.2 | 0002 | `domain.organization.Department` | Unitários + G1 | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentTest`, `DepartmentNameTest`, `CostCenterCodeTest` (20 testes), domínio 100% linhas / 95% ramos; PIT 21/22 ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+| ENT-03 | D | `Position` (id, title, level) | RF-06, RN-07 | §4.2 | 0002 | `domain.organization.Position` | Unitários + G1 | 4 | Especificado |
+| API-01 | D | `GET /employees` | RF-02 | §8.1 | 0009 | `EmployeeController` | Contrato HTTP + IT PG | 4 | Especificado |
+| API-02 | D | `POST /employees` | RF-01, RN-01…04 | §5.1, §8.1 | 0009, 0015 | + `CreateEmployee` | Contrato HTTP + IT PG + evento real | 4 | Especificado |
+| API-03 | D | `DELETE /employees/{id}` (inativação lógica; 404 se inexistente) | RF-03, RN-05 | §4.2, §8.1, §8.3 | 0009 | + `DeactivateEmployee` | Contrato HTTP + IT PG + evento real | 4 | Especificado (404 validado no spike) |
+| API-04 | D | `GET /employees/search?department=RH` | RF-04, RN-10 | §8.1 | 0009 | `SearchEmployeesByDepartment` | Contrato HTTP + IT PG | 4 | Especificado |
+| API-05 | D | `POST /departments` | RF-05, RN-06 | §8.1 | 0009 | `DepartmentController` | Contrato HTTP + IT PG | 2 | **Implementado (baseline F2, revisão humana pendente)** — `DepartmentApiIT` (11 testes, PostgreSQL real) + smoke com `curl` ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+| API-06 | D | `POST /positions` | RF-06, RN-07 | §8.1 | 0009 | `PositionController` | Contrato HTTP + IT PG | 4 | Especificado |
+| API-07 | P (D-07) | `GET /departments`, `GET /positions` (*Could*) | RF-11 | §8.1 | 0009 | Controllers | Contrato HTTP | 4 | Especificado |
+| API-08 | D | Swagger / OpenAPI | RNF-10 | §8.4 | 0009 | springdoc + `docs/api/openapi.json` | Teste de contrato OpenAPI | 2b/4 | **Swagger acessível (2b)**, verificado; teste de contrato do `openapi.json` na Fase 4 |
+| API-09 | D/P | Versionamento por header `API-Version`, caminhos literais (D-03) | RNF-10 | §8.2 | 0009 | `spring.mvc.apiversion.*` + `version="1"` | Teste: sem header / v1 / v2 → 400 | 4 | **Validado (spike) e verificado em `POST /departments`** (`DepartmentApiIT`: sem header, `API-Version: 1` e `2` → 400); demais endpoints na Fase 4 |
+| API-10 | P (D-08) | Catálogo de erros RFC 9457 com `code` | RN-12 | §8.3 | 0009 | `ApiExceptionHandler` | Teste por código | 4 | **Parcial (F2)**: catálogo implementado para `POST /departments` e erros genéricos (400, 404, 405, 409, 415, 500, versão) com `type`, `code`, `instance`; demais códigos na Fase 4 |
+| RN-* | A | Validação de regras de negócio; histórico de alterações | §5 (RN-01…RN-12) | §4, §5 | 0002 | Domínio + casos de uso | Unitários (domínio/aplicação) | 2–4 | Especificado |
+
+## B. Mensageria e Outbox
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada (real) | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| MSG-01 | D | `EmployeeCreatedEvent` ao criar | RF-07 | §4.4, §7.2 | 0007 | Evento + envelope v1 | IT publicação + consumo (Kafka real) | 4 | Especificado |
+| MSG-02 | D | `EmployeeStatusChangedEvent` ao inativar | RF-08, RN-05 | §4.4, §7.2 | 0007 | idem | IT (Kafka real) | 4 | Especificado |
+| MSG-03 | D | Mecanismo assíncrono (Kafka preferido) | RNF-04 | §7.3 | 0007 | `KafkaMessagePublisher` | IT Testcontainers Kafka | 4 | Validado em parte (spike: round-trip, chave, header, `acks=all`, idempotência) |
+| MSG-04 | D | Consumidor: **log customizado** | RF-09 | §7.1, §10 | 0008, 0014 | `RecordEmployeeHistory` (log JSON) | IT com captura de log | 4 | Especificado (logs ECS validados no spike) |
+| MSG-05 | D | Consumidor atualiza `employee_events` | RF-10 | §6.1, §7.1 | 0008 | tabela + repositório | IT PG | 4 | Especificado |
+| MSG-06 | A/D | **Transactional Outbox** | RN-08 | §2.3, §7.1 | 0006, 0015 | `outbox_events` + relay | IT atomicidade, broker fora, crash, concorrência (PG+Kafka reais) | 4 | Validado em parte (spike: rollback atômico agregado+outbox; `SKIP LOCKED` em PG) |
+| MSG-07 | D | Mensageria desacoplada por interfaces | RNF-04 | §5.2, §7.4 | 0007 | Porta `MessagePublisher` | ArchUnit + testes do adaptador | 4 | Especificado |
+| MSG-08 | P | Consumidor idempotente por `eventId` | RN-09 | §7.1, §7.5 | 0008 | UNIQUE `event_id` | IT reentrega (real) | 4 | Especificado |
+| MSG-09 | P (D-02) | Mensageria em processo **só** no perfil `local`; não substitui testes reais | RNF-04 | §7.4, §9, §11 | 0005, 0007 | `InProcessMessagePublisher` | Testes próprios; **não** contam como evidência de MSG-03/06/08 | 4 | Especificado |
+| MSG-10 | P | DLT explícito `people.employee-events.v1.dlt` | — | §7.3 | 0007 | Error handler + resolver | IT DLT (Kafka real) | 4 | **Validado (spike)**: padrão do Spring Kafka 4 é `-dlt` → explícito |
+| MSG-11 | P (D-09) | Eventos sem nome/e-mail | RN-11 | §4.4, §7.2 | 0007, 0013 | Envelope | Teste de ausência de PII | 4 | Especificado |
+
+## C. Arquitetura
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| ARQ-01 | D | DDD real (entidades ricas, agregados, VOs, serviços de domínio) | RNF-02 | §4 | 0002 | `domain/` | Revisão + G1 + PIT (relatório) | 2–4 | Especificado |
+| ARQ-02 | D | Hexagonal; camadas `domain/application/infrastructure/interfaces` | RNF-02 | §2.1 | 0002, 0003 | Módulos Maven homônimos | Build + ArchUnit | 2–3 | **Parcial (F2)**: 5 módulos Maven homônimos às camadas; ArchUnit na Fase 3; `interfaces → domain` transitivo **não impedido** pelo Maven (achado F11) |
+| ARQ-03 | D | Domínio sem frameworks | RNF-02 | §2.1 | 0003 | `domain` sem dependências | Compilação + enforcer + ArchUnit | 2–3 | **Verificado (F2)**: `bannedDependencies` em `domain` falha ao injetar `spring-core` (violação injetada e revertida); ArchUnit na Fase 3 ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+| ARQ-04 | A | Modular monolith; tecnologia nova só com ADR | RNF-02 | §2.2 | 0002 | `organization`/`employee`/`shared` | ArchUnit slices | 3 | Especificado |
+| ARQ-05 | P (D-06) | `application` sem Spring; transação por marcadores | RNF-02, RN-08 | §5.4 | **0015** | `CommandUseCase`/`QueryUseCase` + advisors | ArchUnit + IT de rollback | 2–3 | **Implementado e verificado (F2) para rollback JPA**: `TransactionBoundaryIT` 5/5; eficácia comprovada por mutação manual (2/5 falham com advisor quebrado); `bannedDependencies` em `application`. **Pendente**: atomicidade agregado + outbox (4.4) e ArchUnit (3). [ADR-0015 §6.2](../adr/0015-transaction-boundary-without-spring-in-application.md) |
+| ARQ-06 | A | Diagramas e exemplos de fluxo | — | §2 | — | `docs/architecture/` | Revisão | 6 | Rascunho no SPEC §2 |
+
+## D. Persistência
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| PER-01 | D | JPA | RNF-01 | §6 | 0002, 0004 | `infrastructure.persistence` | IT PG | 2 | **Implementado (F2) para `Department`**: JPA + `ddl-auto=validate` verde em PostgreSQL 17 (`DepartmentPersistenceIT`) |
+| PER-02 | D | PostgreSQL (padrão) / H2 (local) | RNF-03 | §9 | 0005 | Perfis | IT PG + smoke H2 | 2/6 | Validado em parte; **divergência H2 evidenciada** |
+| PER-03 | D | Migrations Flyway em `resources/db/migration` | RNF-01 | §6.1–6.2 | 0005 | `V1…V5` | Migrate em banco vazio + `validate`; imutabilidade (CI) | 2–4 | **Parcial (F2)**: `V1__create_departments.sql` aplicada em banco vazio + `validate`; numeração revista V1…V5 (spec §6.1); imutabilidade em CI na Fase 3 |
+| PER-04 | A | Histórico de alterações | RF-10 | §6.1 | 0008 | `employee_events` | IT PG | 4 | Especificado |
+
+## E. Testes e qualidade
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| TST-01 | D | Unitários de alta cobertura (domínio e aplicação) | RNF-05 | §11 | 0010 | Testes `domain`/`application` | **G1/G2 ≥ 90%** linhas / ≥ 80% ramos (unitários do módulo) | 2–4 | **Medido (F2)**: `domain` 100%/95%, `application` 100%/100% (linhas/ramos, unitários); gates G1/G2 só bloqueiam a partir da Fase 3 |
+| TST-02 | D | Integração com banco real (Testcontainers) | RNF-05 | §11 | 0010, 0005 | ITs PG | CI | 2–4 | **Executado (F2)**: 22 ITs contra PostgreSQL 17 real (Testcontainers 2.0.5); Kafka na Fase 4 |
+| TST-03 | D | Testes de eventos (publicação e consumo) | RNF-04 | §7.5, §11 | 0007, 0010 | ITs Kafka real | CI | 4 | Validado em parte (spike) |
+| TST-04 | D | Cobertura mínima 80% | RNF-05 | §11 | 0010 | **G3 ≥ 80%** agregado | `mvn verify` falha abaixo | 3 | **Medido (F2)**: agregado unit + IT **99,5%** (187/188 linhas); gate G3 na Fase 3 |
+| TST-05 | A | Outbox/idempotência/migrations testados | RNF-04 | §7.5 | 0006, 0008 | ITs | CI | 4 | Especificado |
+| TST-06 | P (D-12) | PIT só no `domain`; não bloqueante até a Fase 5 | RNF-05 | §11 | 0010, 0012 | Plugin PIT | Relatório; limiar na Fase 5 | 2–5 | **Executado (F2)**: PIT no `domain` 21/22 mortos (95,5%), relatório não bloqueante; 1 sobrevivente registrado ([sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md)) |
+
+## F. Containerização, CI, observabilidade
+
+| ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| DOC-01 | D | `Dockerfile` funcional | RNF-08 | §13 | 0016 | `Dockerfile` | Build CI + smoke | 6 | **Implementado (2b)**: build multi-stage, usuário não-root, HEALTHCHECK; verificado em compose e clean start |
+| DOC-02 | D | `docker-compose.yml` com PostgreSQL (+ Kafka) | RNF-08 | §13 | 0007, 0016 | compose | Smoke ponta a ponta | 2b/4.5 | **Implementado com PostgreSQL (2b)**; Kafka pendente (EXE-11) |
+| DOC-03 | D | Rodar com ou sem container | RNF-08 | §9 | 0005, 0016 | Perfil `local` | Smoke H2 | 2b | **Implementado e verificado (2b)** |
+| DIF-01 | D | Actuator + logs estruturados | RNF-06 | §10 | 0014 | Config + filtro | Teste de health/log | 4–5 | Validado (spike: health, prometheus, logs ECS) |
+| DIF-03 | D | CI (GitHub Actions) | RNF-07 | §13 | 0012 | `.github/workflows/` | PR verde | 3 | Especificado |
+| DIF-04 | D | Diagrama de arquitetura | — | §2 | — | `docs/architecture/` | Revisão | 6 | Rascunho no SPEC §2 |
+| DIF-05 | D | Verificar que skills continuam corretas | KIT-07 | — | 0011, 0012 | `kit-lint` + golden tasks | CI + execução registrada | 5 | Especificado |
+
+## G. Documentação
+
+| ID | Fonte | Requisito | Artefato | Fase | Status |
+|---|---|---|---|---|---|
+| DOC-04 | D/A | `docs/prd.md`, `docs/spec.md`, `docs/adr/` | PRD v0.2, SPEC v0.2, ADR 0001–0015 | 1 | **Consolidado v0.2 + ajustes pré-Fase 2 (ADR-0015 detalhada, SPEC §15 resolvido); aguarda revisão final da ADR-0015** |
+| DOC-05 | D | README completo (arquitetura, build/testes, Docker, exemplos, Swagger, eventos, banco padrão, kit, link `AI_USAGE.md`) | `README.md` | 2b→6 | **Versão inicial (2b)** com seções honestas sobre o que falta (eventos, kit); completo na Fase 6 |
+| DOC-06 | A | `docs/architecture/`, `docs/engineering/`, `docs/ai-sessions/` | Pastas | 1–6 | `engineering/` e `ai-sessions/` criadas; `architecture/` vazia |
+
+## H. Agent Engineering Kit e IA
+
+| ID | Fonte | Requisito | PRD | ADR / Plano | Artefato planejado | Verificação planejada | Fase | Status |
+|---|---|---|---|---|---|---|---|---|
+| KIT-01 | D/A | Skills específicas do projeto | KIT-01 | 0011 · [agent-kit-plan](agent-kit-plan.md) | `.claude/skills/*` (9 skills) | `kit-lint` + uso real | 3–4 | Especificado (**nenhuma skill existe ainda**) |
+| KIT-02 | D/A | Por skill: problema, recorte, conexões, evolução (14 itens) | KIT-02 | 0011 | `docs/agent-kit/<skill>.md` | Revisão + `kit-lint` | 3–5 | Especificado |
+| KIT-03 | D/A | Skills consideradas e **não** criadas | KIT-03 | agent-kit-plan §3 | `docs/agent-kit/README.md` | Revisão | 3 | Especificado |
+| KIT-04 | D/A | Como o time usa o kit | KIT-08 | agent-kit-plan §4 | `docs/agent-kit/README.md` | Revisão | 3/6 | Especificado |
+| KIT-05 | D/A | Dados que nunca chegam ao modelo + permissões | KIT-04 | 0013 | `AGENTS.md` + `.claude/settings.json` | Revisão + `deny` verificado por `kit-lint` | 3 | Especificado |
+| KIT-06 | D/A | Prova de uso (PRs, commits, sessões em `docs/ai-sessions/`) | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md) | Índice verificável | Links existem; revisão humana | 2–6 | Especificado; índice com 1 sessão real |
+| KIT-07 | D | Registrar o que deu errado na v1 das skills | KIT-09 | ai-proof-of-use §2 | CHANGELOG por skill + `AI_USAGE.md` §5 | Commits datados | 3–5 | Planejado (sem registros) |
+| KIT-08 | D/A | Salvaguardas automáticas e justificativa | KIT-06 | 0012 · [safeguards](safeguards-strategy.md) | CI + *violation injection* | Execuções de CI como evidência | 3/5 | Especificado |
+| KIT-09 | D/A | `AI_USAGE.md` (10 seções, fatos reais) | KIT-09 | — | `AI_USAGE.md` | Revisão humana | 1–6 | Esqueleto com fatos reais até o momento |
+| KIT-10 | A | Checklist de criação/evolução + exemplos de uso | KIT-08 | agent-kit-plan §5–6 | `agent-kit-maintenance` | Revisão | 3 | Especificado |
+
+## I. Entrega
+
+| ID | Fonte | Requisito | Verificação | Status |
+|---|---|---|---|---|
+| ENT-ENTREGA-01 | D | Repositório público com histórico de commits e **PRs preservados** | Fluxo branch+PR por fase (D-13), merge humano | Planejado (repositório sem commits) |
+| ENT-ENTREGA-02 | D | Sem segredos/dados sensíveis | gitleaks + revisão | Planejado |
+
+## J. Rastreabilidade das decisões (Fase 0 → documentos)
+
+| Decisão | Resultado | Documentos |
+|---|---|---|
+| D-01 … D-05, D-07, D-09, D-11, D-13 | Aprovadas | ADR-0011, execution-plan, ai-proof-of-use, PRD RF-11, ADR-0007/0013, agent-kit-plan |
+| D-02 | Ajustada: H2 só `local`; mensageria em processo não substitui testes reais | ADR-0005/0006/0007, SPEC §7.4/§9/§11, spike §3.1 |
+| D-03 | Ajustada: header `API-Version`, caminhos literais | ADR-0009, SPEC §8.2, spike |
+| D-06 | Revisada | **ADR-0015**, SPEC §5.4, spike §4 |
+| D-08 | Ajustada: `DELETE` inexistente → 404; catálogo de erros | PRD RN-05/RN-12, SPEC §8.3, ADR-0009 |
+| D-10 | Ajustada: spike antes de fixar versão | [spike](spikes/boot-4.2-spike.md), ADR-0004 |
+| D-12 | Ajustada: gates G1–G3 separados; PIT só `domain`, não bloqueante | ADR-0010/0012, SPEC §11 |
+
+
+## K. Ambiente, build e decisões de resolução (Fase 1→2)
+
+| ID | Fonte | Requisito | PRD | SPEC / ADR / doc | Artefato | Verificação | Fase | Status |
+|---|---|---|---|---|---|---|---|---|
+| ENV-01 | P (autor) | Build verifica **Java 21** com Java padrão da máquina = 17 | RNF-01 | ADR-0004 · [development-environment](development-environment.md) | `maven-enforcer` `requireJavaVersion [21,22)` + `maven.compiler.release=21` + `.sdkmanrc` | Teste negativo: build com JDK 17 falha em `validate` com mensagem clara; com JDK 21 passa | 2 | **Implementado e verificado (F2)**; achado F4 (mensagem enganosa) corrigido |
+| ENV-02 | P (autor) | Documentar como executar o projeto com Java 21 | RNF-01 | [development-environment](development-environment.md) | Doc (`sdk env`, `sdk use`, `JAVA_HOME`, IDE, armadilhas) | `sdk env` validado em shell limpo; comandos de build/execução executados | 2 | **Implementado (F2)** |
+| ERR-01 | P (autor) | Formato do campo `type` dos erros | RN-12 | SPEC §8.3, ADR-0009 | `<base>/<slug>`, base configurável, slug imutável | `DepartmentApiIT` asserta `type` por código | 2 (4 para o restante) | **Resolvido e implementado (F2) para os erros atuais** |
+| ERR-02 | P (autor) | Status/formato de `UNSUPPORTED_API_VERSION` | RN-12 | SPEC §8.3, ADR-0009 | HTTP 400, `code`, `supportedVersions`, sem eco do valor | Spike + `DepartmentApiIT` | 2 | **Resolvido e verificado (F2)** |
+| RET-01 | P (autor) | Política de retenção das tabelas | RNF-04 | SPEC §7.6, ADR-0006, ADR-0008 | `outbox_events`: remover `PUBLISHED` > 7 dias em lotes; `PENDING`/`FAILED` nunca; `employee_events` sem expurgo; tópico 7 dias | SQL de purga **validado em PostgreSQL 17 no spike** (`RetentionSqlTest`); job só na Fase 4 | 4 | **Decidido; SQL validado (spike); job pendente** |
+| KIT-11 | P (autor) | Baseline `Department` **sem skills** como etapa controlada; registrar sessão e resultados antes de criar/aplicar skills | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md), [execution-plan](execution-plan.md) | [sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md), [achados](../ai-sessions/baseline-findings.md) | Skills ausentes no repositório (verificável); resultados reais registrados | 2 | **Executado**; revisão humana pendente; **Fase 3 bloqueada até a revisão** |
+| KIT-12 | P (autor) | Intervenções reais continuam sendo registradas na implementação; as 2 documentais **não** cumprem o mínimo de 5 | KIT-09 | AI_USAGE §4 | `AI_USAGE.md` | Contagem separada: documentais vs. de implementação | 2–6 | **Em andamento**: 2 documentais; **0 de implementação** |
+
+## M. Execução local (critérios de aceite EXE — [PRD §7A](../prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md))
+
+> Evidência única: [sessão Fase 2b](../ai-sessions/2026-12-08-phase-2b-local-run.md). Clone "novo" = repositório Git **temporário** em `/tmp` com a árvore a commitar; repetir no repositório real após o 1º commit (o repositório real não tem commits).
+
+| ID | Critério | Artefato | Verificação executada | Status |
+|---|---|---|---|---|
+| EXE-01 | Modo local sem Docker (Java 21 + H2) | perfil `local`, `make local`, `application-local.yml` | `LocalModeSmokeTest` (4); `verify-clean-start` com `DOCKER_HOST` inválido; `make local` + `make smoke` | **Verificado** |
+| EXE-02 | Modo completo com 1 comando (API + PostgreSQL; Kafka na 4.5) | `docker-compose.yml`, `Dockerfile`, `make up` | `up --wait` → ambos healthy; smoke; `make up`/`down` | **Verificado (sem Kafka)** — ver EXE-11 |
+| EXE-03 | Healthchecks e ordem de subida | `pg_isready`, `/actuator/health`, `depends_on: service_healthy`, `HEALTHCHECK` | `docker compose ps` (healthy); app só inicia após postgres healthy | **Verificado** |
+| EXE-04 | Migrations automáticas | Flyway na subida | `flyway_schema_history` conferido (`psql`) em compose; H2 no `LocalModeSmokeTest` | **Verificado** |
+| EXE-05 | Seed sintético em `local`/`docker`, ausente no padrão | `db/seed/R__seed_departments.sql` | Smoke "seed carregado" (409); IT `syntheticSeedIsNotLoaded…`; **teste negativo**: clone sem o seed → validador **falha** | **Verificado** |
+| EXE-06 | Swagger acessível nos dois modos | springdoc 3.2.1, `/swagger-ui.html` | Smoke (UI 200 e OpenAPI 200) em compose e local; `LocalModeSmokeTest` | **Verificado** |
+| EXE-07 | Comandos simples de teste | `make test-fast`, `make test` | `make test-fast` e `mvnw verify` (27 ITs) executados | **Verificado** |
+| EXE-08 | README (setup, execução, troubleshooting, limpeza) | [README.md](../../README.md) | Comandos do README executados no clean start; troubleshooting derivado de falhas reais é parcial | **Implementado; revisão humana pendente** |
+| EXE-09 | Clean start a partir de clone novo | `scripts/verify-clean-start.sh` | Clone temporário + `--fresh-m2 --with-tests`: **tudo OK em 6 min 29 s**; negativo: falha como esperado | **Verificado em clone temporário; pendente no repo real/CI** |
+| EXE-10 | H2/in-process nunca como prova | aviso `WARN`, `/actuator/info`, README, ADR-0016 | `LocalModeSmokeTest` asserta o texto; log verificado no clean start | **Verificado** |
+| EXE-11 | Kafka no Compose, healthcheck, tópico, fluxo de evento no smoke | compose + adaptador | — | **Pendente (fatia 4.5/Fase 6)** |
+| EXE-12 | ≤ 10 min do clone até a API responder | script | Compose a frio 3 min 9 s; script completo (2 modos + testes) 6 min 29 s; modo A não cronometrado isolado | **Parcial (medido em parte)** |
+
+## L. Resumo (2026-12-08, pós-Fase 2b)
+
+Todos os requisitos **M** do desafio têm linha na matriz com PRD/SPEC/ADR e verificação planejada. **Nada está `Concluído`.** Implementados no baseline da Fase 2 (revisão humana pendente): `Department` (ENT-02), `POST /departments` (API-05), esqueleto e verificações de arquitetura básicas, ambiente Java 21. **Fase 2b**: critérios de execução local EXE-01…EXE-10 verificados (EXE-11 pendente, EXE-09 a repetir no repositório real, EXE-12 parcial). Itens `Validado (spike)` provam a *viabilidade técnica* da decisão, não a entrega do requisito. O que **não** foi feito: nenhuma skill, Position/Employee, outbox, Kafka (no app e no Compose), CI, ArchUnit, commits.
