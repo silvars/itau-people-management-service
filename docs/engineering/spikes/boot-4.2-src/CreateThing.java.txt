@@ -1,0 +1,24 @@
+package br.com.itau.people.spike.application;
+
+import br.com.itau.people.spike.domain.Thing;
+import java.util.UUID;
+
+public class CreateThing implements CommandUseCase {
+  private final ThingRepository repository;
+  private final EventRecorder events;
+
+  public CreateThing(ThingRepository repository, EventRecorder events) {
+    this.repository = repository;
+    this.events = events;
+  }
+
+  public UUID execute(String name, boolean failAfterWrite) {
+    Thing thing = Thing.named(UUID.randomUUID(), name);
+    repository.save(thing);
+    events.record("ThingCreated", thing.id(), "{}");
+    if (failAfterWrite) {
+      throw new IllegalStateException("boom after write");
+    }
+    return thing.id();
+  }
+}

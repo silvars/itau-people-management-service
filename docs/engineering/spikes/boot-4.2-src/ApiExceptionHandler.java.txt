@@ -1,0 +1,35 @@
+package br.com.itau.people.spike.interfaces;
+
+import br.com.itau.people.spike.application.ThingNotFoundException;
+import java.net.URI;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.accept.InvalidApiVersionException;
+import org.springframework.web.accept.MissingApiVersionException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+  @ExceptionHandler(ThingNotFoundException.class)
+  ProblemDetail notFound(ThingNotFoundException ex) {
+    ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Resource not found");
+    pd.setProperty("code", "EMPLOYEE_NOT_FOUND");
+    return pd;
+  }
+
+  @Value("${spring.mvc.apiversion.supported}")
+  private java.util.List<String> supported;
+
+  @ExceptionHandler({InvalidApiVersionException.class, MissingApiVersionException.class})
+  ProblemDetail unsupportedVersion(org.springframework.web.server.ResponseStatusException ex) {
+    ProblemDetail pd = ProblemDetail.forStatus(ex.getStatusCode());
+    pd.setType(URI.create("https://people-management.example/problems/unsupported-api-version"));
+    pd.setTitle("Versão de API não suportada");
+    pd.setDetail("A versão solicitada em API-Version não é suportada.");
+    pd.setProperty("code", "UNSUPPORTED_API_VERSION");
+    pd.setProperty("supportedVersions", supported);
+    return pd;
+  }
+}

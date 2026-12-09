@@ -1,0 +1,485 @@
+# SPEC — People Management Service
+
+> Status: **Consolidada v0.2 — aguardando revisão final** · Fase 1
+> Pré-requisito: [prd.md](prd.md). Decisões: [adr/](adr/README.md). Rastreabilidade: [engineering/requirements-matrix.md](engineering/requirements-matrix.md).
+> Versões de bibliotecas **validadas no [spike de 2026-12-08](engineering/spikes/boot-4.2-spike.md)** (Java 21 + Boot 4.2.0).
+
+## 1. Escopo
+
+Serviço backend (modular monolith) com:
+
+- API REST para colaboradores, departamentos e cargos.
+- Eventos de domínio `EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` publicados via **Transactional Outbox**, com broker Kafka (padrão) e adaptador em processo **apenas para o perfil `local`**.
+- Consumidores internos: log estruturado + histórico `employee_events`.
+
+Fora de escopo: ver PRD §2.
+
+## 2. Arquitetura
+
+### 2.1 Visão de camadas e módulos Maven
+
+```mermaid
+flowchart LR
+  subgraph app["app (Spring Boot, composição)"]
+    direction LR
+    subgraph interfaces["interfaces (REST)"]
+    end
+    subgraph infrastructure["infrastructure (JPA, Flyway, Outbox, Kafka)"]
+    end
+    subgraph application["application (casos de uso, portas)"]
+    end
+    subgraph domain["domain (puro Java)"]
+    end
+  end
+  interfaces --> application
+  infrastructure --> application
+  infrastructure --> domain
+  application --> domain
+```
+
+Regra única: **dependências apontam para dentro**. `domain` não depende de nada além do JDK. `interfaces` e `infrastructure` não se conhecem; só `app` os conhece e os compõe.
+
+| Módulo Maven | Pode depender de | Não pode depender de | Conteúdo |
+|---|---|---|---|
+| `domain` | JDK | tudo mais (Spring, JPA, Jackson, Kafka, SLF4J) | Agregados, VOs, eventos de domínio, serviços de domínio, **portas de repositório** (interfaces) |
+| `application` | `domain` (**nada de Spring/Jakarta**) | JPA, Kafka, web, Spring, `infrastructure`, `interfaces` | Casos de uso (marcadores `CommandUseCase`/`QueryUseCase`), comandos/views, `PageQuery`/`PageResult`, portas de saída não-repositório |
+| `infrastructure` | `application`, `domain`, Spring Data JPA, Flyway, Kafka, Jackson | `interfaces` | Adaptadores de persistência, outbox, relay, publicadores, consumidores |
+| `interfaces` | `application` | `domain` (direto), `infrastructure`, JPA | Controllers, DTOs, validação, mapeamento de erros, OpenAPI |
+| `app` | todos | — | `@SpringBootApplication`, configuração/wiring, perfis, testes de arquitetura e de integração fim a fim, `Dockerfile` |
+
+> Fronteira transacional: **sem Spring em `application`** — a transação é aplicada pela infraestrutura sobre os marcadores `CommandUseCase`/`QueryUseCase` ([ADR-0015](adr/0015-transaction-boundary-without-spring-in-application.md), validado no [spike §4](engineering/spikes/boot-4.2-spike.md)). Ver §5.4.
+
+### 2.2 Módulos de negócio (modular monolith)
+
+Dentro de cada camada, o código é separado por **módulo de negócio** (pacote):
+
+| Módulo | Agregados | Depende de |
+|---|---|---|
+| `organization` | `Department`, `Position` | `shared` |
+| `employee` | `Employee` | `organization` (somente IDs/VOs e portas de leitura), `shared` |
+| `shared` | `DomainEvent`, `AggregateRoot`, utilitários de VO | — |
+
+Regras (ArchUnit `slices`): sem ciclos; `organization` nunca importa `employee`.
+
+Pacote base: `br.com.itau.people.<camada>.<módulo>` — ex.: `...domain.employee`, `...application.employee`, `...infrastructure.persistence.employee`, `...interfaces.rest.employee`.
+
+### 2.3 Fluxo principal — `POST /employees`
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Cliente
+  participant API as interfaces.rest
+  participant UC as application: CreateEmployee
+  participant D as domain: Employee
+  participant DB as PostgreSQL
+  participant R as Outbox Relay
+  participant K as Kafka (people.employee-events.v1)
+  participant H as Consumidor (histórico + log)
+
+  C->>API: POST /employees
+  API->>UC: CreateEmployeeCommand
+  UC->>D: Employee.hire(...) (valida invariantes)
+  Note over UC,DB: Uma única transação
+  UC->>DB: INSERT employees
+  UC->>DB: INSERT outbox_events (PENDING)
+  UC-->>API: EmployeeView
+  API-->>C: 201
+  loop a cada poll
+    R->>DB: SELECT PENDING ... FOR UPDATE SKIP LOCKED
+    R->>K: send(key=employeeId) + aguarda ack
+    R->>DB: UPDATE status=PUBLISHED
+  end
+  K-->>H: EmployeeCreatedEvent
+  H->>DB: INSERT employee_events (event_id UNIQUE)
+  H->>H: log estruturado
+```
+
+Se o broker estiver indisponível, o evento **permanece `PENDING`** e é reentregue; nada se perde.
+
+## 3. Estrutura do repositório
+
+Ver [engineering/repository-structure.md](engineering/repository-structure.md).
+
+## 4. Modelo de domínio
+
+### 4.1 Linguagem ubíqua
+
+| Termo | Significado |
+|---|---|
+| Colaborador (`Employee`) | Pessoa vinculada a um departamento e a um cargo. |
+| Departamento (`Department`) | Unidade organizacional com centro de custo. |
+| Cargo (`Position`) | Título + nível de senioridade. |
+| Inativar | Mudar status de `ACTIVE` para `INACTIVE` (lógico). |
+
+### 4.2 Agregados e invariantes
+
+**`Employee` (raiz)** — `EmployeeId` (UUID), `PersonName`, `Email`, `DepartmentId`, `PositionId`, `EmployeeStatus {ACTIVE, INACTIVE}`, `createdAt: Instant`.
+
+| Operação | Invariantes / efeitos |
+|---|---|
+| `Employee.hire(id, name, email, departmentId, positionId, now)` | Status `ACTIVE`; valida VOs; registra `EmployeeCreatedEvent`. |
+| `deactivate(now)` | `ACTIVE → INACTIVE` registra `EmployeeStatusChangedEvent(previous=ACTIVE, current=INACTIVE)`; se já `INACTIVE`, **não altera nem registra** (RN-05). |
+| `pullDomainEvents()` | Entrega e limpa eventos acumulados (padrão *collect-and-publish*). |
+
+Nenhum *setter* público. `Employee` não conhece Spring, JPA, relógio do sistema nem UUID aleatório: recebe `now` e `id` por parâmetro (porta `Clock`/`IdGenerator` na camada `application`).
+
+**`Department`** — `DepartmentId`, `DepartmentName` (2–100), `CostCenterCode` (`^[A-Z0-9]{4,12}$`).
+**`Position`** — `PositionId`, `PositionTitle` (2–100), `SeniorityLevel {JUNIOR, PLENO, SENIOR}`.
+
+**Value Objects**: `EmployeeId`, `DepartmentId`, `PositionId`, `PersonName`, `Email`, `DepartmentName`, `CostCenterCode`, `PositionTitle` — `record`s imutáveis com validação no construtor. IDs são UUID v4 gerados na aplicação (permite emitir evento antes do `INSERT` e evita dependência de sequência do banco).
+
+Erros de domínio: `DomainException` (sem dependência de framework) com subclasses semânticas (ex.: `InvalidEmailException`). Inativar um colaborador já inativo não é erro: a operação é idempotente (RN-05).
+
+### 4.3 Serviço de domínio
+
+`EmployeeHiringService` — regra que **cruza agregados** e não pertence a nenhum deles: garantir que (a) `Department` existe, (b) `Position` existe, (c) e-mail não está em uso, e então chamar `Employee.hire`. Usa as portas `DepartmentRepository`, `PositionRepository`, `EmployeeRepository` (definidas em `domain`). A unicidade também é garantida por **constraint única no banco** (defesa em profundidade; violação concorrente é traduzida para o mesmo erro de domínio).
+
+> Justificativa de existir (e de não criar outros): AGENT_EXECUTION §5 — serviço de domínio só quando a regra não pertence naturalmente a uma entidade.
+
+### 4.4 Eventos de domínio
+
+| Evento (domínio) | Disparado por | Campos |
+|---|---|---|
+| `EmployeeCreatedEvent` | `Employee.hire` | `eventId`, `occurredAt`, `employeeId`, `departmentId`, `positionId`, `status` |
+| `EmployeeStatusChangedEvent` | `Employee.deactivate` | `eventId`, `occurredAt`, `employeeId`, `previousStatus`, `newStatus` |
+
+Sem nome/e-mail (RN-11). O contrato **externo** (JSON) é definido na infraestrutura, desacoplado da classe de domínio (§7.2).
+
+## 5. Camada de aplicação
+
+### 5.1 Casos de uso
+
+| Caso de uso | Entrada | Saída | Transação | Eventos |
+|---|---|---|---|---|
+| `CreateDepartment` | name, costCenterCode | `DepartmentView` | sim | — |
+| `CreatePosition` | title, level | `PositionView` | sim | — |
+| `CreateEmployee` | name, email, departmentId, positionId | `EmployeeView` | sim | `EmployeeCreatedEvent` → outbox |
+| `DeactivateEmployee` | employeeId | — | sim | `EmployeeStatusChangedEvent` → outbox (se mudou) |
+| `ListEmployees` | status?, page | `Page<EmployeeView>` | somente leitura | — |
+| `SearchEmployeesByDepartment` | departmentName, page | `Page<EmployeeView>` | somente leitura | — |
+| `RecordEmployeeHistory` | `EmployeeEventEnvelope` | — | sim | — (idempotente por `eventId`) |
+| *(C)* `ListDepartments`, `ListPositions` | page | `Page<…View>` | leitura | — |
+
+Cada caso de uso é uma classe **Java pura** com um método público (`execute`) que implementa `CommandUseCase` ou `QueryUseCase` (§5.4). Comandos e views são `record`s da camada `application` (não vazam `domain` para `interfaces`); paginação usa `PageQuery`/`PageResult` próprios.
+
+### 5.2 Portas
+
+| Porta | Camada | Implementação |
+|---|---|---|
+| `EmployeeRepository`, `DepartmentRepository`, `PositionRepository` | `domain` | `infrastructure.persistence` (JPA) |
+| `DomainEventPublisher` | `application` | `infrastructure.outbox.OutboxDomainEventPublisher` (INSERT na mesma tx) |
+| `EmployeeQueries` (leitura/paginação/busca) | `application` | JPA (projeções) |
+| `EmployeeHistoryRepository` | `application` | JPA |
+| `Clock`, `IdGenerator` | `application` | `java.time.Clock`, UUID v4 |
+
+Portas **internas da infraestrutura** (não são vistas por `application`): `MessagePublisher` (relay → broker) com adaptadores `KafkaMessagePublisher` e `InProcessMessagePublisher`; consumidores chamam o caso de uso `RecordEmployeeHistory`.
+
+### 5.3 Modelo de erro
+
+`DomainException`/`ApplicationException` → mapeados em `interfaces` para RFC 9457 (`application/problem+json`). Catálogo de códigos em §8.3.
+
+### 5.4 Fronteira transacional
+
+Decisão e alternativas: [ADR-0015](adr/0015-transaction-boundary-without-spring-in-application.md).
+
+- Todo caso de uso (pacote `..application.<módulo>.usecase`) é uma **classe Java pura, não-`final`**, que implementa exatamente um marcador: `CommandUseCase` (transação de escrita) ou `QueryUseCase` (somente leitura). Sem anotações de Spring.
+- A `infrastructure` (`TransactionalUseCaseConfig`) declara os casos de uso como `@Bean` e aplica dois *advisors* de transação por filtro de classe (proxy CGLIB).
+- A gravação do agregado, a gravação no outbox (`DomainEventPublisher`) e o histórico do consumidor (`RecordEmployeeHistory`, também `CommandUseCase`) participam da **mesma** transação.
+- Casos de uso **não** chamam outros casos de uso (a chamada interna não passa pelo proxy) — imposto por ArchUnit.
+- Controllers e consumidores **não** abrem transação.
+
+## 6. Persistência
+
+JPA/Hibernate com **entidades de persistência separadas** das de domínio (mapeadores explícitos na `infrastructure`). Motivo: manter o domínio puro (ADR-0002) e evitar vazamento de anotações/proxy lazy. Custo aceito: código de mapeamento.
+
+### 6.1 Esquema (Flyway, `resources/db/migration`)
+
+```sql
+-- V1__create_departments.sql   (✅ implementado na Fase 2)
+departments(id uuid pk, name varchar(100) not null, name_key varchar(100) not null,
+            cost_center_code varchar(12) not null, created_at timestamptz not null,
+            constraint uk_departments_name_key unique (name_key),
+            constraint uk_departments_cost_center_code unique (cost_center_code))
+
+-- V2__create_positions.sql
+positions  (id uuid pk, title varchar(100) not null, title_key varchar(100) not null,
+            level varchar(10) not null, created_at timestamptz not null,
+            unique (title_key, level))
+
+-- V3__create_employees.sql
+employees(id uuid pk, name varchar(120) not null, email varchar(254) not null unique,
+          department_id uuid not null references departments(id),
+          position_id uuid not null references positions(id),
+          status varchar(10) not null, created_at timestamptz not null,
+          version bigint not null)
+index employees(department_id, status)
+
+-- V4__create_outbox_events.sql
+outbox_events(id uuid pk, seq bigint generated by default as identity unique,
+              aggregate_type varchar(50) not null, aggregate_id uuid not null,
+              event_type varchar(100) not null, schema_version int not null,
+              payload text not null, occurred_at timestamptz not null,
+              status varchar(10) not null, attempts int not null default 0,
+              last_error varchar(500), published_at timestamptz)
+index outbox_events(status, seq)
+index outbox_events(status, published_at)   -- apoio à retenção (§7.6)
+
+-- V5__create_employee_events.sql   (histórico, consumidor)
+employee_events(id uuid pk, event_id uuid not null unique, employee_id uuid not null,
+                event_type varchar(100) not null, schema_version int not null,
+                payload text not null, occurred_at timestamptz not null, recorded_at timestamptz not null)
+index employee_events(employee_id, occurred_at)
+```
+
+**Ajustes feitos na Fase 2 (observados no baseline, ver [baseline findings](ai-sessions/baseline-findings.md))**: (i) uma migration por tabela, criada **quando a tabela passa a ser usada** (V1 só `departments`; `positions` desloca para V2 e a numeração seguinte avança), porque migrations são imutáveis; (ii) colunas de instante são `timestamp with time zone`, o mapeamento que o Hibernate 7 espera para `Instant` com `ddl-auto=validate` e que o H2 também aceita; (iii) as constraints UNIQUE têm nome explícito (`uk_<tabela>_<coluna>`), pois o adaptador traduz a violação pelo nome.
+
+`*_key` = valor normalizado (minúsculas/sem acentos) para unicidade *case-insensitive* portável entre PostgreSQL e H2.
+
+### 6.2 Regras de migration
+
+1. Versionadas e **imutáveis** após merge em `main` (CI falha se arquivo existente for alterado).
+2. Somente *forward*; correção = nova migration.
+3. SQL no **subconjunto portável** PostgreSQL/H2 (sem `jsonb`, `serial`, extensões); `payload` é `text` contendo JSON.
+4. Hibernate `ddl-auto=validate` em todos os perfis; schema só nasce via Flyway.
+5. Dados de exemplo ficam em `db/seed` e só são carregados nos perfis `local`/`docker` (RF-12).
+
+## 7. Mensageria
+
+### 7.1 Visão
+
+1. **Escrita**: `OutboxDomainEventPublisher` serializa o envelope e faz `INSERT` em `outbox_events` **na mesma transação** do caso de uso.
+2. **Relay** (`@Scheduled`, `fixedDelay` configurável, padrão 500 ms): em transação, `SELECT … WHERE status='PENDING' ORDER BY seq LIMIT :batch FOR UPDATE SKIP LOCKED`; para cada linha chama `MessagePublisher.publish` e aguarda *ack*; marca `PUBLISHED` + `published_at`. Falha → `attempts++`, `last_error`; após `max-attempts` → `FAILED` (métrica + alerta) sem bloquear os demais.
+3. **Consumo**: adaptador (Kafka listener ou `@Async` `@EventListener`) → `RecordEmployeeHistory` → `INSERT` em `employee_events`; violação de `event_id UNIQUE` = duplicata ignorada (log `event.duplicate_ignored`).
+
+Garantia: **at-least-once** + consumidor idempotente ⇒ efeito *exactly-once* no histórico.
+
+### 7.2 Contrato do evento (envelope JSON, `schemaVersion = 1`)
+
+```json
+{
+  "eventId": "7b0f3c1e-5e0a-4f0e-9a43-0b7e9d0c1a11",
+  "eventType": "EmployeeCreatedEvent",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-08T22:10:00Z",
+  "aggregateType": "Employee",
+  "aggregateId": "d2a1b0f4-0f0f-4a60-8e0b-6a3d9b1c2e33",
+  "payload": {
+    "employeeId": "d2a1b0f4-0f0f-4a60-8e0b-6a3d9b1c2e33",
+    "departmentId": "…", "positionId": "…", "status": "ACTIVE"
+  }
+}
+```
+
+`EmployeeStatusChangedEvent.payload`: `{ "employeeId", "previousStatus", "newStatus" }`.
+
+Evolução: campos novos **opcionais** mantêm a versão; mudança incompatível → `schemaVersion` novo + tópico/tipo novo; consumidor ignora campos desconhecidos.
+
+### 7.3 Kafka
+
+| Item | Valor |
+|---|---|
+| Tópico | `people.employee-events.v1` (3 partições) |
+| DLT | `people.employee-events.v1.dlt` — destino **declarado explicitamente** (o padrão do Spring Kafka 4.x é `-dlt`, achado do spike); nome fixado em teste |
+| Chave | `employeeId` (ordem por colaborador) |
+| Headers | `event-id`, `event-type`, `schema-version`, `correlation-id` |
+| Producer | `acks=all`, `enable.idempotence=true` (verificado no spike) |
+| Consumer | grupo `people-history`, *manual ack* após `RecordEmployeeHistory`, `DefaultErrorHandler` com *backoff* + DLT |
+| Perfil | `kafka` (padrão em `docker` e nos testes de correção); o adaptador em processo só existe para o perfil `local` |
+
+### 7.4 Perfis de mensageria
+
+| Perfil | `MessagePublisher` | Consumidor | Uso |
+|---|---|---|---|
+| `kafka` | `KafkaMessagePublisher` | `@KafkaListener` | Padrão (`docker`), testes de correção |
+| `inprocess` | `InProcessMessagePublisher` → `ApplicationEventPublisher` | `@Async @EventListener` | **Somente `local`** (demonstração sem Docker, instância única) |
+
+Ambos usam o **mesmo** outbox e o **mesmo** caso de uso de consumo — só o transporte muda. **Regra (ajuste D-02)**: o adaptador em processo **não substitui** testes reais de Kafka, Outbox, falhas ou idempotência; ele tem testes próprios, que não contam como evidência desses requisitos.
+
+### 7.5 Modos de falha
+
+Todos os testes abaixo executam contra **PostgreSQL e Kafka reais** (Testcontainers).
+
+| Falha | Comportamento esperado | Teste |
+|---|---|---|
+| Rollback do caso de uso | Nenhuma linha em `outbox_events` | IT de atomicidade |
+| Broker fora do ar | Eventos `PENDING`; relay tenta de novo | IT com Kafka parado |
+| Crash após publicar, antes de marcar `PUBLISHED` | Reenvio → consumidor ignora duplicata | IT de idempotência |
+| Mensagem inválida | DLT; não bloqueia partição | IT consumidor |
+| Duas instâncias do relay | `SKIP LOCKED` evita processamento duplo simultâneo (**provado em PostgreSQL; H2 diverge**, [spike §3.1](engineering/spikes/boot-4.2-spike.md)) | IT concorrência |
+
+Limitação documentada: com mais de uma instância, a ordem global não é garantida; a ordem por `employeeId` é garantida pela chave de partição **desde que** o relay publique em ordem de `seq` (single-flight por lote).
+
+### 7.6 Retenção de dados
+
+| Dado | Política | Configuração | Por quê |
+|---|---|---|---|
+| `outbox_events` com `status = PUBLISHED` | **Removidos após 7 dias** da publicação, por job agendado (`@Scheduled`, a cada hora) em **lotes** (padrão 500) até esgotar | `people.outbox.retention.published-days=7`, `…batch-size=500`, `…cron` | A tabela é transitória; o histórico durável é `employee_events` e o replay vem do Kafka, não do outbox |
+| `outbox_events` com `PENDING` | **Nunca** removidos automaticamente | — | Ainda não entregues |
+| `outbox_events` com `FAILED` | **Nunca** removidos automaticamente; métrica `outbox.failed` > 0 exige ação humana | — | Perda silenciosa seria pior que acúmulo |
+| `employee_events` | **Sem expurgo automático**; apenas identificadores e dados de transição (RN-11) | — | Histórico/auditoria; qualquer prazo é decisão de negócio/jurídica, fora do escopo — extensão via ADR (arquivamento/particionamento) |
+| Tópico Kafka `people.employee-events.v1` | Retenção **7 dias** (explícita na criação do tópico) | `retention.ms=604800000` | Janela de reprocessamento e de recuperação de consumidor |
+
+SQL do job (idempotente e seguro com várias instâncias; **validado em PostgreSQL 17** no spike, `RetentionSqlTest`: lotes de 3 removem 3, 2 e 0 e preservam `PENDING`, `FAILED` e `PUBLISHED` recentes):
+
+```sql
+delete from outbox_events where id in (
+  select id from outbox_events
+  where status = 'PUBLISHED' and published_at < :cutoff
+  order by published_at fetch first :batch rows only)
+```
+
+Índice de apoio `outbox_events(status, published_at)`. A remoção de `PUBLISHED` **não** afeta a idempotência: ela é garantida por `employee_events.event_id UNIQUE` (ADR-0008).
+
+## 8. API REST
+
+### 8.1 Endpoints (v1)
+
+| Método | Caminho | Sucesso | Erros |
+|---|---|---|---|
+| `POST` | `/departments` | 201 `DepartmentResponse` | 400, 409, 415 |
+| `POST` | `/positions` | 201 `PositionResponse` | 400, 409, 415 |
+| `POST` | `/employees` | 201 `EmployeeResponse` | 400, 409 (e-mail), 415, 422 (departamento/cargo inexistente) |
+| `GET` | `/employees?status=&page=&size=` | 200 `PageResponse<EmployeeResponse>` | 400 |
+| `GET` | `/employees/search?department=RH&page=&size=` | 200 `PageResponse<EmployeeResponse>` (vazia se o departamento não existe) | 400 (`department` ausente/em branco) |
+| `DELETE` | `/employees/{id}` | 204 — inativação lógica; idempotente se já inativo | 400 (UUID inválido), **404 (colaborador inexistente)** |
+| *(C)* `GET` | `/departments`, `/positions` | 200 página | — |
+
+Paginação: `page` (0-based, padrão 0), `size` (padrão 20, máx. 100); ordenação estável por `createdAt, id`.
+
+Exemplo:
+
+```http
+POST /employees
+Content-Type: application/json
+
+{ "name": "Ana Souza (sintético)", "email": "ana.souza@example.test",
+  "departmentId": "…", "positionId": "…" }
+```
+
+### 8.2 Versionamento
+
+Versionamento **nativo do Spring Framework 7 por cabeçalho `API-Version`**, versão padrão `1`, **mantendo os caminhos literais do desafio** (`/employees`, `/departments`, `/positions`):
+
+| Requisição | Resultado |
+|---|---|
+| Sem `API-Version` | v1 |
+| `API-Version: 1` | v1 |
+| `API-Version: 2` (não suportada) | **400** `application/problem+json` |
+
+Configuração validada no spike: `spring.mvc.apiversion.use.header=API-Version`, `spring.mvc.apiversion.default=1`, `spring.mvc.apiversion.supported=1`, `spring.mvc.problemdetails.enabled=true`; mapeamentos `@XxxMapping(path=…, version="1")`. springdoc 3.2.1 gera os caminhos literais. Uma futura v2 coexiste sem quebrar v1 ([ADR-0009](adr/0009-rest-api-contract-and-versioning.md)).
+
+### 8.3 Erros (RFC 9457)
+
+```json
+{ "type": "https://people-management.example/problems/employee-email-already-registered",
+  "title": "E-mail já cadastrado", "status": 409,
+  "detail": "Já existe colaborador com este e-mail.",
+  "instance": "/employees",
+  "code": "EMPLOYEE_EMAIL_ALREADY_REGISTERED", "correlationId": "…" }
+```
+
+**Formato de `type`** ([ADR-0009](adr/0009-rest-api-contract-and-versioning.md)): `<people.api.problem-type-base-uri>/<slug>`, base padrão `https://people-management.example/problems/` (não resolvível por desenho), `slug` = `code` em minúsculas com hífens; o slug é contrato e imutável; `title` fixo por tipo; `instance` = caminho; nenhuma resposta de erro sai com `about:blank`. Documentação de cada tipo: `docs/api/problems.md` (Fase 4). `correlationId` entra na Fase 4.6 (filtro de correlação).
+
+O `detail` **nunca** ecoa o e-mail enviado (RN-11). Erros de validação listam `errors[{field, message}]`.
+
+**Regra de status** (ADR-0009): `404` = o recurso do *caminho* não existe · `422` = uma *referência dentro do corpo* não existe · `409` = conflito de unicidade · `400` = requisição inválida (corpo, parâmetro ou versão).
+
+**Catálogo de erros** (fonte única; `code` é estável e faz parte do contrato):
+
+| HTTP | `code` | Quando |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Corpo viola regra (nome em branco/fora de 2–120, e-mail inválido, `costCenterCode` fora do padrão, `level` inválido, campo obrigatório ausente); inclui `errors[]` |
+| 400 | `MALFORMED_REQUEST` | JSON malformado ou tipo incompatível |
+| 400 | `INVALID_PARAMETER` | `id` não-UUID; `page`/`size` fora do intervalo; `status` desconhecido; `department` ausente ou em branco em `/employees/search` |
+| 400 | `UNSUPPORTED_API_VERSION` | `API-Version` não suportada; corpo inclui `supportedVersions`; `detail` não ecoa o valor enviado (validado no spike) |
+| 404 | `EMPLOYEE_NOT_FOUND` | `DELETE /employees/{id}` com colaborador inexistente |
+| 404 | `RESOURCE_NOT_FOUND` | Rota inexistente |
+| 405 | `METHOD_NOT_ALLOWED` | Método não suportado na rota |
+| 409 | `EMPLOYEE_EMAIL_ALREADY_REGISTERED` | E-mail já usado (RN-01), inclusive por colaborador inativo |
+| 409 | `DEPARTMENT_NAME_ALREADY_REGISTERED` | Nome de departamento duplicado (RN-06) |
+| 409 | `DEPARTMENT_COST_CENTER_ALREADY_REGISTERED` | `costCenterCode` duplicado (RN-06) |
+| 409 | `POSITION_ALREADY_REGISTERED` | Par (`title`, `level`) duplicado (RN-07) |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` diferente de `application/json` |
+| 422 | `DEPARTMENT_NOT_FOUND` | `departmentId` do corpo não existe (RN-03) |
+| 422 | `POSITION_NOT_FOUND` | `positionId` do corpo não existe (RN-03) |
+| 500 | `INTERNAL_ERROR` | Falha inesperada; sem *stack trace* nem PII, com `correlationId` |
+
+Casos sem erro: `DELETE` de colaborador **já inativo** → `204` sem novo evento (RN-05); busca por departamento inexistente → `200` com página vazia (RN-10). Concorrência: violação de UNIQUE no banco é traduzida para o mesmo `409` correspondente.
+
+### 8.4 OpenAPI
+
+springdoc gera `/v3/api-docs` e Swagger UI em `/swagger-ui.html`. O JSON é versionado em `docs/api/openapi.json` e um teste falha se o contrato gerado divergir (mudança deve ser intencional).
+
+## 9. Configuração e perfis
+
+| Perfil | Banco | Mensageria | Uso |
+|---|---|---|---|
+| *(default)* / `docker` | PostgreSQL | Kafka | Padrão; `docker compose`; produção-like |
+| `local` | H2 em memória (modo PostgreSQL) | in-process | **Somente demonstração/desenvolvimento simplificado, instância única, sem Docker** |
+| testes de integração e de correção | PostgreSQL + Kafka (Testcontainers) | Kafka real | Provas de persistência, outbox, falhas, idempotência |
+
+H2 e mensageria em processo **nunca** são usados como evidência de correção (ADR-0005/0007/0016).
+
+**Perfis e arquivos**: `application.yml` (padrão, PostgreSQL por `DB_URL`/`DB_USER`/`DB_PASSWORD`), `application-local.yml` (H2, seed) e `application-docker.yml` (seed). O seed é `db/seed/R__*.sql` (repetível, idempotente, sintético), incluído por `spring.flyway.locations` apenas em `local` e `docker` (RF-12). `GET /actuator/info` expõe `people.mode`; o perfil `local` registra um `WARN` na subida informando o que **não** prova.
+
+### 9.1 Execução local (critérios EXE-01…EXE-12, [PRD §7A](prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes))
+
+| Modo | Comando | O que sobe |
+|---|---|---|
+| A. Local | `make local` | API (Java 21) com H2 em memória, seed, Swagger |
+| B. Completo | `make up` (`docker compose up -d --build --wait`) | API + PostgreSQL, com healthchecks e `depends_on: service_healthy`; **Kafka com a fatia 4.5** |
+
+Swagger: `/swagger-ui.html` e `/v3/api-docs`. Smoke: `scripts/smoke.sh`. Clone novo: `scripts/verify-clean-start.sh` ([ADR-0016](adr/0016-execution-modes-local-and-compose.md)).
+
+Configuração por variáveis de ambiente (`SPRING_DATASOURCE_URL`, …); **nenhuma credencial real** versionada (valores de exemplo do compose são sintéticos).
+
+## 10. Observabilidade
+
+- Actuator: `health` (liveness/readiness + db + kafka), `info`, `metrics`, `prometheus`.
+- Logs JSON (suporte nativo de logging estruturado do Spring Boot) com `correlationId`, `eventId`, `eventType`, `employeeId`.
+- Métricas: `outbox.pending` (gauge), `outbox.published`/`outbox.failed` (counters), `outbox.purged` (counter, retenção §7.6), `history.duplicate_ignored`.
+- Filtro HTTP propaga/gera `X-Correlation-Id`.
+
+## 11. Estratégia de testes
+
+| Nível | O quê | Ferramentas | Camada |
+|---|---|---|---|
+| Unitário de domínio | Invariantes, VOs, eventos, serviço de domínio | JUnit, AssertJ | `domain` |
+| Unitário de aplicação | Casos de uso com **fakes em memória** (não mocks de tudo) | JUnit, AssertJ | `application` |
+| Arquitetura | Camadas, ciclos, proibições, regras de caso de uso (ADR-0015) | ArchUnit | `app` |
+| Integração de persistência | Mapeamento, constraints, migrations em banco vazio | Testcontainers PostgreSQL | `infrastructure` |
+| Integração de eventos (**real**) | Atomicidade, relay, Kafka, falhas, idempotência, DLT, concorrência | Testcontainers PostgreSQL + Kafka | `infrastructure`/`app` |
+| Adaptador em processo | Entrega e consumo no perfil `local` (não conta como evidência de MSG-03/06/08) | JUnit | `infrastructure` |
+| Contrato HTTP | Status, corpo, códigos de erro (§8.3), versionamento, OpenAPI | MockMvc/`RestTestClient` | `interfaces`/`app` |
+| Mutação (domínio) | Qualidade dos testes, não só cobertura; **não bloqueante até a Fase 5** | PIT | `domain` |
+| Smoke | `docker compose up` + fluxo ponta a ponta; smoke do perfil `local` (H2) | script | `app` |
+
+Cobertura (JaCoCo), com escopo e gates separados ([ADR-0010](adr/0010-testing-strategy-and-coverage.md)): **G1** `domain` ≥90% linhas/≥80% ramos e **G2** `application` ≥90%/≥80%, medidos só por testes unitários do próprio módulo; **G3** agregado ≥80% linhas (requisito do desafio). Exclusões em lista fechada na ADR; nenhuma em `domain`/`application`. Fase 2 mede; gates bloqueiam a partir do fim da Fase 3.
+
+## 12. Salvaguardas
+
+Resumo em [engineering/safeguards-strategy.md](engineering/safeguards-strategy.md); decisão em [ADR-0012](adr/0012-automated-safeguards.md).
+
+## 13. Build, Docker, CI
+
+- Comandos canônicos: `make test` (= `./mvnw verify`), `make test-fast`, `make local`, `make up`/`make down`, `make smoke` (wrappers dos comandos reais listados no README).
+- `Dockerfile` multi-stage (JDK 21 → JRE 21, usuário não-root, camadas do Spring Boot).
+- `docker-compose.yml`: `postgres` e `app` com *healthchecks* e `depends_on: service_healthy` (✅ Fase 2b); `kafka` (KRaft, 1 nó, healthcheck, tópico criado) entra na fatia 4.5.
+- GitHub Actions: `build-test` (verify + JaCoCo G1–G3), `quality` (Spotless, gitleaks, migration-immutability, kit-lint), `mutation` (PIT só no `domain`, **não bloqueante** até a decisão da Fase 5), `security` (Trivy, dependency-review), `docker` (build + smoke), `clean-start` (`scripts/verify-clean-start.sh` em checkout limpo, EXE-09), PR com *checks* obrigatórios.
+
+## 14. Rastreabilidade
+
+Matriz completa em [engineering/requirements-matrix.md](engineering/requirements-matrix.md). Ao final do projeto ela é convertida em matriz *Requisito → Artefato → Evidência → Status*.
+
+## 15. Questões em aberto
+
+Decisões D-01…D-13 **aprovadas** (com os ajustes incorporados) em [engineering/phase-0-report.md](engineering/phase-0-report.md) §5. Os três pontos que estavam abertos foram **resolvidos** (2026-12-08):
+
+| Ponto | Resolução | Onde |
+|---|---|---|
+| Status/formato de `UNSUPPORTED_API_VERSION` | HTTP **400**, `code` `UNSUPPORTED_API_VERSION`, `supportedVersions`, sem eco do valor; validado no spike | §8.3, [ADR-0009](adr/0009-rest-api-contract-and-versioning.md) |
+| Formato do campo `type` | URI absoluta `<base>/<slug>`, base configurável (padrão não resolvível), slug = `code` em kebab-case, imutável | §8.3, ADR-0009 |
+| Retenção das tabelas | `outbox_events`: remover `PUBLISHED` com mais de **7 dias**, em lotes; `PENDING`/`FAILED` nunca removidos automaticamente. `employee_events`: **sem expurgo automático** (histórico auditável, sem PII). Tópico Kafka: 7 dias | §7.6, [ADR-0006](adr/0006-transactional-outbox.md), [ADR-0008](adr/0008-idempotent-consumers-and-history.md) |
+
+Remanescente (não bloqueia a Fase 2): nenhuma.

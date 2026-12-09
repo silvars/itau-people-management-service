@@ -1,0 +1,4 @@
+package br.com.itau.people.spike.application;
+
+/** Marker: infrastructure wraps implementations in a read-only transaction. */
+public interface QueryUseCase {}

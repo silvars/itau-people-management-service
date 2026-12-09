@@ -1,0 +1,32 @@
+# ADR-0012 — Salvaguardas automáticas
+
+- Status: Proposta
+- Data: 2026-12-08
+- Requisitos: KIT-06, RNF-05, RNF-07, RNF-09
+
+## Contexto
+Skills orientam; não impedem. É preciso que nem pessoas nem agentes consigam quebrar padrões sem que algo **falhe automaticamente**, local e no CI, com os mesmos comandos.
+
+## Decisão
+Adotar o conjunto em camadas descrito em [engineering/safeguards-strategy.md](../engineering/safeguards-strategy.md). Princípios:
+
+1. **Prevenir > detectar > orientar**: classpath/módulos (impede) → ArchUnit/testes (detecta no build) → CI/branch protection (bloqueia merge) → skills (orienta).
+2. **Mesmo comando local e CI** (`./mvnw verify` + scripts em `scripts/`); CI não tem lógica própria.
+3. **Hook de pre-commit tool-neutral** (git) com checagens rápidas: Spotless, gitleaks, ArchUnit rápido. Vale para humanos e qualquer agente; nenhum hook depende de uma ferramenta de IA.
+4. **Branch protection**: PR obrigatório, checks verdes, **revisão humana** (agentes não fazem merge).
+5. Cada salvaguarda documenta: padrão protegido, violação detectada, motivo, **o que não garante**, evolução.
+6. **Regra de ouro**: um erro real de agente/pessoa vira **teste ou regra automática primeiro**; só depois, se necessário, texto na skill.
+7. **Provar que funcionam**: na Fase 5, *violation injection* — commits descartáveis que violam cada regra e evidenciam a falha do CI (registrado em `docs/ai-sessions/`).
+
+## Alternativas consideradas
+- Checkstyle + PMD + SpotBugs completos: sobreposição com ArchUnit/Spotless e ruído; avaliar SpotBugs depois, sob demanda.
+- OWASP Dependency-Check: lento e dependente de chave NVD; preferidos **Dependabot + dependency-review-action + Trivy** (FS e imagem). Reavaliar.
+- Só hooks do Claude Code: não protegem contra humanos nem outras ferramentas.
+- **Mutation testing de toda a aplicação como gate inicial**: caro e ruidoso; PIT fica restrito ao `domain` e começa não bloqueante (ADR-0010).
+
+## Consequências
+- (+) Quebra de padrão = build vermelho com mensagem clara.
+- (−) Manutenção do conjunto; falsos positivos precisam de processo de exceção (comentário + ADR/issue).
+
+## Proteção e skills
+É a camada de proteção. Skills: `testing-and-verification`, `architecture-boundaries`, `agent-kit-maintenance`.

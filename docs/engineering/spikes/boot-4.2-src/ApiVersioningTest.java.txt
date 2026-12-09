@@ -1,0 +1,55 @@
+package br.com.itau.people.spike;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ApiVersioningTest {
+  @Autowired MockMvc mvc;
+
+  @Test
+  void literalPathWithoutHeaderUsesDefaultVersion() throws Exception {
+    mvc.perform(get("/employees")).andExpect(status().isOk());
+  }
+
+  @Test
+  void explicitVersionHeader() throws Exception {
+    mvc.perform(get("/employees").header("API-Version", "1")).andExpect(status().isOk());
+  }
+
+  @Test
+  void unsupportedVersionIsRejected() throws Exception {
+    mvc.perform(get("/employees").header("API-Version", "2"))
+        .andDo(print())
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("UNSUPPORTED_API_VERSION"))
+        .andExpect(jsonPath("$.type").value("https://people-management.example/problems/unsupported-api-version"))
+        .andExpect(jsonPath("$.supportedVersions[0]").value("1"))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentTypeCompatibleWith("application/problem+json"));
+  }
+
+  @Test
+  void deleteUnknownReturns404ProblemDetail() throws Exception {
+    mvc.perform(delete("/employees/" + UUID.randomUUID()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EMPLOYEE_NOT_FOUND"));
+  }
+
+  @Test
+  void openApiExposesLiteralPaths() throws Exception {
+    mvc.perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths['/employees']").exists());
+  }
+}
