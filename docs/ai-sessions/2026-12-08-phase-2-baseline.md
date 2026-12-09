@@ -12,7 +12,7 @@
 | Tarefa / requisitos | RF-05, ENT-02, API-05 (`POST /departments`); evidências da [ADR-0015](../adr/0015-transaction-boundary-without-spring-in-application.md); ajustes pré-Fase 2 pedidos pelo autor (ADR-0015 detalhada, SPEC §15, Java 21) |
 | **Skills usadas** | **Nenhuma.** Nenhuma skill do projeto existe (não há `.claude/skills/` nem `.github/skills/` no repositório) e nenhuma skill externa foi invocada. Isto é deliberado (D-05): baseline sem skills |
 | Insumos do agente | PRD v0.2, SPEC v0.2, ADRs 0001–0015, `AGENT_EXECUTION.md`, instruções da conversa |
-| Commits / PR | Durante a sessão: nenhum (sem autorização). **Depois**, com autorização do autor: commit `77edd11` ("feat: fase 2 …", trailer `Skills: none`), PR [#2](https://github.com/silvars/itau-people-management-service/pull/2) (base: #1; não mergeado). Verificado em worktree isolado do commit: 47 testes, 0 falhas |
+| Commits / PR | Durante a sessão: nenhum (sem autorização). **Depois**, com autorização do autor: commit `77edd11` ("feat: fase 2 …", trailer `Skills: none`), PR [#2](https://github.com/silvars/itau-people-management-service/pull/2) (base: #1; **mergeado** em 2026-12-08, após correção do Sonar S2068 — ver AI_USAGE O-18). Verificado em worktree isolado do commit: 47 testes, 0 falhas |
 | Export da sessão | **Pendente** (exportação e sanitização ainda não feitas) |
 
 ## Confundidores declarados (limites do baseline)

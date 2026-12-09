@@ -10,7 +10,7 @@
 | Tarefa | Tornar a execução local um **critério de aceite** (PRD §7A, EXE-01…EXE-12) e entregar dois caminhos documentados e testados: modo local (Java 21 + H2, sem Docker) e modo completo (Docker Compose) |
 | Pedido do autor | Healthchecks e ordem de subida; migrations automáticas; seed sintético; Swagger; comandos simples de teste; README (setup, execução, troubleshooting, limpeza); validação de clean start; H2/Kafka-em-processo **não** podem ser apresentados como prova |
 | **Skills usadas** | **Nenhuma** (não existem; baseline sem skills continua valendo) |
-| Commits / PR | Durante a sessão: nenhum (sem autorização). **Depois**, com autorização do autor: commit `1120197` ("feat: fase 2b …", trailer `Skills: none`), PR [#3](https://github.com/silvars/itau-people-management-service/pull/3) (base: #2; não mergeado) |
+| Commits / PR | Durante a sessão: nenhum (sem autorização). **Depois**, com autorização do autor: commit `1120197` ("feat: fase 2b …", trailer `Skills: none`), PR [#3](https://github.com/silvars/itau-people-management-service/pull/3) (base: #2; **mergeado** em 2026-12-08, após correção do Sonar S2068 — ver AI_USAGE O-18) |
 | Export da sessão | **Pendente** |
 
 ## Decisões do agente que o autor precisa confirmar
