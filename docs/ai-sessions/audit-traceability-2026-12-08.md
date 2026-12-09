@@ -122,7 +122,18 @@ Observações (não são lacunas de registro): a branch local `feat/phase-3-1-ar
 8. Deseja exportar e sanitizar as sessões, ou arquivar os logs de teste? (G-15, G-21)
 9. A revisão do código do baseline continua pendente? (G-16)
 
-## 7. O que esta auditoria **não** provou
+## 7. Atualização de 23:58 (rodada de ajustes da 3.3)
+
+Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementação da fatia 3.3, mas ainda há pendências antes da aprovação."):
+
+- **Nota dedicada da 3.3** criada ([2026-12-08-phase-3-3-agent-config](2026-12-08-phase-3-3-agent-config.md)) e índice atualizado. Segue **sem** exportação/sanitização de transcrição.
+- **Taxonomia de estado** (implementado, validado por schema, validado por CI, validado em execução real, revisado, aprovado, mergeado) aplicada a plano, README, matriz, plano do kit e documento de permissões. 3.3: schema ✔, CI de build ✔, **execução real no Claude Code pendente**, revisão do autor **em andamento**, aprovação **não**.
+- **G-20 (permissões):** agora documentado em [data-and-permissions](../agent-kit/data-and-permissions.md) §2.1 (D3-08 posterior à ADR-0013; `ask` ≠ autorização) e §3 c, f, j–m (deploy não é bloqueio universal; `rm -rf /*` casa qualquer caminho absoluto; sobreposição `Edit(/**)`/`Edit(pom.xml)`; `.env`; `JAVA_HOME=*`; alcance de `Edit(/**)`). **Decisões continuam do autor**; `settings.json` e ADR-0013 **não** foram alterados.
+- **Claude Code:** sem acesso nesta sessão (CLI ausente; verificado em 23:55:58). Validação **pendente**; procedimento em §5.3 do documento. Nenhum resultado simulado.
+- **Novos registros:** Intervenção 7 (candidata), O-25, decisões 44–45, lição L15.
+- **Continua pendente [A]:** G-01 a G-04, G-09, G-14 a G-23 (ver §5); a descrição do PR #11 **não** foi alterada.
+
+## 8. O que esta auditoria **não** provou
 
 - Não reexecutou testes, clean starts ou o spike das fases anteriores.
 - Não releu o conteúdo de PRD, SPEC e ADRs.

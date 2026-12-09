@@ -157,7 +157,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Agent Engineering Kit
 
-**Ainda não criado.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Mergeadas as fatias 3.1 (ArchUnit) e 3.2 ([quality gates](docs/engineering/quality-gates.md)); a 3.3 (`AGENTS.md`, `CLAUDE.md`, [permissões](docs/agent-kit/data-and-permissions.md)) está **só na branch do PR #11, em revisão**; nenhuma skill existe; cada skill só será criada depois de vinculada a um fundamento revisado pelo autor. Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md) (auditoria de rastreabilidade: [audit-traceability-2026-12-08](docs/ai-sessions/audit-traceability-2026-12-08.md)). Diário: [AI_USAGE.md](AI_USAGE.md).
+**Ainda não criado.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Mergeadas as fatias 3.1 (ArchUnit) e 3.2 ([quality gates](docs/engineering/quality-gates.md)); a 3.3 (`AGENTS.md`, `CLAUDE.md`, [permissões](docs/agent-kit/data-and-permissions.md)) está **implementada e submetida à revisão no PR #11** (não aprovada nem mergeada; efeito das permissões no Claude Code ainda não testado); nenhuma skill existe; cada skill só será criada depois de vinculada a um fundamento revisado pelo autor. Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md) (auditoria de rastreabilidade: [audit-traceability-2026-12-08](docs/ai-sessions/audit-traceability-2026-12-08.md)). Diário: [AI_USAGE.md](AI_USAGE.md).
 
 ## Estado do projeto
 
@@ -169,7 +169,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | Kafka no Compose (**obrigatório** no Compose completo), Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
 | Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
-| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **implementado e validado só na branch** (PR #11 **aberto**, sem revisão do autor, **não mergeado**; [permissões](docs/agent-kit/data-and-permissions.md)); efeito das regras no Claude Code **não verificado** |
+| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **implementado e submetido à revisão** (PR #11 **aberto**; revisão do autor em andamento, com pendências; **não aprovado, não mergeado**; [permissões](docs/agent-kit/data-and-permissions.md)). Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |
 | Skills e `kit-lint` (3.4–3.5) | ⏳ Fase 3 aprovada por fatias; **não iniciadas** |
 
 Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md).
