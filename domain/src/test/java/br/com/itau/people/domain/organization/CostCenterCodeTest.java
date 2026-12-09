@@ -26,12 +26,14 @@ class CostCenterCodeTest {
   void rejectsInvalidFormats(String code) {
     assertThatThrownBy(() -> new CostCenterCode(code))
         .isInstanceOfSatisfying(
-            DomainValidationException.class, e -> assertThat(e.field()).isEqualTo("costCenterCode"));
+            DomainValidationException.class,
+            e -> assertThat(e.field()).isEqualTo("costCenterCode"));
   }
 
   @Test
   void rejectsNullAndBlank() {
-    assertThatThrownBy(() -> new CostCenterCode(null)).isInstanceOf(DomainValidationException.class);
+    assertThatThrownBy(() -> new CostCenterCode(null))
+        .isInstanceOf(DomainValidationException.class);
     assertThatThrownBy(() -> new CostCenterCode(" ")).isInstanceOf(DomainValidationException.class);
   }
 }

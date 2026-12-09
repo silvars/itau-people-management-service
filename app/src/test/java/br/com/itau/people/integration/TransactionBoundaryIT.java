@@ -25,8 +25,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Evidência da ADR-0015 no projeto real (JPA + PostgreSQL): proxy, rollback, política de rollback
- * e transação somente leitura dos QueryUseCase. A atomicidade agregado + outbox é provada na Fase 4.
+ * Evidência da ADR-0015 no projeto real (JPA + PostgreSQL): proxy, rollback, política de rollback e
+ * transação somente leitura dos QueryUseCase. A atomicidade agregado + outbox é provada na Fase 4.
  */
 @SpringBootTest
 @Import(TransactionBoundaryIT.TestUseCases.class)

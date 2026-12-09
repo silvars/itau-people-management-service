@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Pre-commit local (feedback rápido). NÃO substitui o CI: --no-verify pula este hook, o CI não.
+#   - formatação (Spotless) quando há .java no commit
+#   - imutabilidade de migrations quando há V*.sql no commit
+# Se a ferramenta local não estiver disponível, avisa e segue (o CI é obrigatório).
+set -uo pipefail
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+STAGED="$(git diff --cached --no-renames --name-only --diff-filter=ACMRD)"
+status=0
+
+if echo "$STAGED" | grep -q '\.java$'; then
+  if command -v java >/dev/null 2>&1; then
+    echo "[pre-commit] Spotless (formatação)..."
+    if ! ./mvnw -q -B spotless:check; then
+      echo "[pre-commit] formatação fora do padrão. Corrija com 'make format', adicione os arquivos e tente de novo." >&2
+      status=1
+    fi
+  else
+    echo "[pre-commit] AVISO: java não encontrado; Spotless não executado (o CI executa)." >&2
+  fi
+fi
+
+if echo "$STAGED" | grep -qE 'db/migration/V[0-9]+__.*\.sql$'; then
+  echo "[pre-commit] migrations imutáveis..."
+  scripts/check-migrations-immutable.sh
+  rc=$?
+  if [[ "$rc" -eq 1 ]]; then
+    status=1
+  elif [[ "$rc" -ne 0 ]]; then
+    echo "[pre-commit] AVISO: não foi possível comparar migrations (o CI compara)." >&2
+  fi
+fi
+
+exit "$status"

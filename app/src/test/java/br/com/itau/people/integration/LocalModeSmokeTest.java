@@ -27,10 +27,13 @@ class LocalModeSmokeTest {
 
   @Test
   void healthIsUpAndModeIsAnnouncedAsDemoOnly() throws Exception {
-    mvc.perform(get("/actuator/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+    mvc.perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("UP"));
     mvc.perform(get("/actuator/info"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.people.mode").value(org.hamcrest.Matchers.containsString("NÃO prova")));
+        .andExpect(
+            jsonPath("$.people.mode").value(org.hamcrest.Matchers.containsString("NÃO prova")));
   }
 
   @Test

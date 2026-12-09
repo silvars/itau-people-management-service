@@ -1,0 +1,93 @@
+# Quality gates (fatia 3.2)
+
+> Implementa, no build e no CI, as salvaguardas S5 (cobertura), S12 (formatação), S8 (migrations imutáveis) e S18 (pre-commit) de [safeguards-strategy](safeguards-strategy.md). Os mesmos comandos rodam localmente e no CI; **o CI é a verdade** (o hook local pode ser pulado com `--no-verify`).
+> Regras arquiteturais (ArchUnit, fatia 3.1) **não** foram alteradas por esta fatia.
+
+## 1. O que bloqueia e onde
+
+| Gate | Critério | Comando | Roda em |
+|---|---|---|---|
+| **Spotless** (google-java-format 2.0.0, estilo GOOGLE, remove imports não usados) | qualquer arquivo Java fora do padrão | `./mvnw spotless:check` (corrige: `./mvnw spotless:apply` / `make format`) | `./mvnw verify`; CI jobs `build-test` e `quality`; pre-commit |
+| **JaCoCo G1** (`domain`) | linhas ≥ 90% **e** ramos ≥ 80%, só testes unitários do módulo | `./mvnw verify` | `build-test` |
+| **JaCoCo G2** (`application`) | idem G1 | `./mvnw verify` | `build-test` |
+| **JaCoCo G3** (agregado, unit + IT) | linhas ≥ 80% | `./mvnw verify` (módulo `app`) | `build-test` |
+| **Migrations imutáveis** | `V*.sql` já existente na base alterada, removida ou renomeada, em commit **ou** staged (compara o índice) | `scripts/check-migrations-immutable.sh [base]` (`make check-migrations`); testes: `scripts/test-check-migrations-immutable.sh` | `quality`; pre-commit (quando há `V*.sql` no commit) |
+| **ShellCheck** | achado de nível *warning* ou pior em `scripts/*.sh` e `.githooks/pre-commit` | `shellcheck --severity=warning scripts/*.sh .githooks/pre-commit` | `quality` |
+
+Valores e exclusões de cobertura vêm da [ADR-0010](../adr/0010-testing-strategy-and-coverage.md): **nenhuma exclusão**; `infrastructure` e `interfaces` não têm gate próprio e contam em G3. Os limites ficam em propriedades do `pom.xml` (`coverage.module.line.min`, `coverage.module.branch.min`, `coverage.aggregate.line.min`). Se a cobertura cair, corrigem-se os **testes**, não os limites.
+
+**Como o G3 é verificado:** o JaCoCo tem `check` por módulo, mas não para o relatório agregado. O módulo `app` executa, na fase `verify` (depois de `report-aggregate`), [scripts/CheckAggregateCoverage.java](../../scripts/CheckAggregateCoverage.java) (`java` do próprio build, via `exec-maven-plugin`), que lê `app/target/site/jacoco-aggregate/jacoco.xml` e **falha se o relatório não existir ou não tiver o contador LINE**.
+
+**Por que `append=false` no agente JaCoCo:** por padrão o `jacoco.exec` acumula execuções anteriores. Na validação desta fatia um teste removido **não** derrubou o gate porque os dados da execução anterior ainda estavam no arquivo; com `append=false` cada execução parte de dados novos.
+
+## 2. Pipeline ([.github/workflows/ci.yml](../../.github/workflows/ci.yml))
+
+Dispara em `pull_request` para `main` e em `push` na `main`. Temurin 21, `./mvnw -B`.
+
+| Job (nome do check) | Conteúdo | Bloqueia |
+|---|---|---|
+| `build-test` | `./mvnw -B verify`: unitários, ArchUnit, ITs (Testcontainers), Spotless, G1/G2/G3; publica os relatórios JaCoCo como artefato | Sim |
+| `quality` | `spotless:check` (feedback sem Docker), testes do script de migrations, migrations imutáveis (base = base do PR, ou `before` do push), ShellCheck | Sim |
+
+Os nomes `build-test` e `quality` são os que devem ser marcados como obrigatórios na proteção da `main` (feita pelo autor na UI; o agente não altera a proteção). Sem isso, um check vermelho não impede o merge.
+
+## 3. Pre-commit local (opcional)
+
+```bash
+make hooks                       # = scripts/install-hooks.sh  (core.hooksPath=.githooks)
+scripts/install-hooks.sh --remove
+```
+
+O hook [.githooks/pre-commit](../../.githooks/pre-commit) roda o Spotless se houver `.java` no commit e a checagem de migrations se houver `V*.sql`. Se `java` não existir ou a base `origin/main` não puder ser resolvida, **avisa e segue** (o CI executa). Não inclui testes, JaCoCo, gitleaks nem ShellCheck: seriam lentos ou dependem de ferramentas ausentes localmente.
+
+## 4. Fluxo do desenvolvedor
+
+```bash
+make format        # antes de commitar (ou deixe o hook acusar)
+make test-fast     # ciclo rápido, sem Docker (não roda os gates)
+make test          # = ./mvnw verify: tudo, inclusive gates (exige Docker)
+```
+
+## 5. Limitações (o que isto não garante)
+
+- **`-DskipTests` desliga os gates de cobertura por módulo:** sem `jacoco.exec` o `check` do JaCoCo é pulado ("Skipping JaCoCo execution due to missing execution data file", verificado). O CI não usa skip.
+- Cobertura mede execução, não qualidade dos asserts (PIT, informativo até a Fase 5, cobre isso no `domain`).
+- Spotless cobre **apenas Java**; SQL, YAML e Markdown não são formatados.
+- O estilo adotado reformatou 25 arquivos num commit `style:` isolado. Se o PR for integrado por *squash*, esse commit deixa de existir no histórico da `main` (o isolamento só se preserva com *merge commit* ou *rebase*). Não foi criado `.git-blame-ignore-revs` (o hash não é estável sob squash).
+- O check de migrations compara o **índice** (commitado + staged) com o ancestral comum da base. Alterações só no disco, sem `git add`, não são avaliadas (não entram no commit). Migrations já em `main` são imutáveis, mas uma migration nova ruim só é pega na revisão.
+- As actions usam tags de versão principal (`@v7`, `@v6`), não SHA fixado.
+
+## 6. Validação executada (local, violações **não commitadas** e revertidas)
+
+Java 21.0.13.1, Maven 3.9.9. Baseline antes: `./mvnw -pl app -am test` verde (24 + 11 + 3 + 46 testes). Depois da formatação: mesmo resultado. `./mvnw clean verify`: BUILD SUCCESS, G3 = 99,53% (211/212 linhas); `domain` 100% linhas / 95,8% ramos (53/53; 23/24); `application` 100% / 100%.
+
+| Gate | Violação controlada | Resultado observado |
+|---|---|---|
+| G1 | mantido só `DepartmentNameTest` (3 arquivos de teste do `domain` removidos) | `BUILD FAILURE`: linhas 0,28 < 0,90; ramos 0,33 < 0,80 |
+| G2 | `CreateDepartmentTest` removido | `BUILD FAILURE`: linhas 0,40 < 0,90; ramos 0,75 < 0,80 |
+| G1 sem `clean` (com `append=false`) | idem G1 | `BUILD FAILURE` (mesmos valores) |
+| G3 | `-Dcoverage.aggregate.line.min=0.999` | `[G3] FALHOU: 99.53% (211/212), mínimo 99.90%`; `people-app` FAILURE |
+| G3 (relatório ausente) | `java scripts/CheckAggregateCoverage.java /tmp/nao-existe.xml 0.8` | exit 1 (falha fechada) |
+| Spotless | classe mal formatada acrescentada ao `domain` | `format violations`, `BUILD FAILURE` |
+| Migrations (script) | `scripts/test-check-migrations-immutable.sh`: 15 casos em repositório Git temporário (edição, remoção e renomeação staged; staged com o arquivo restaurado no disco; remoção só do índice; migration nova staged e em commit; edição e remoção em commit; edição só no disco; base inexistente; base zero) | 15 passaram, 0 falharam |
+| Pre-commit | commit com Java mal formatado; commit com `V1` editada; `V1` editada e staged com o arquivo restaurado no disco; `V1` renomeada para um nome que não é migration | os quatro bloqueados (exit 1); `HEAD` inalterado |
+
+Uma primeira tentativa de G1/G2 (remover **um** teste) **passou**: não derrubou os limites (e, sem `clean`, os dados antigos do `jacoco.exec` mascaravam a queda); por isso não foi tomada como prova. A prova válida é a das linhas acima.
+
+Os testes do script reproduziram duas falhas da primeira versão, que comparava a **árvore de trabalho** com a base: (a) uma edição staged passava se o arquivo fosse restaurado no disco; (b) uma edição só no disco, sem `git add`, bloqueava. A versão atual compara o **índice** (commitado + staged), que é o conteúdo do commit.
+
+### 6.1 Execução real do CI (PR #10)
+
+Registro **separado** da validação local acima: é a primeira execução dos workflows no GitHub Actions, evento `pull_request`, commit `2172814` (cabeça do PR naquele momento), [run 48212263171](https://github.com/silvars/itau-people-management-service/actions/runs/48212263171).
+
+| Check | Resultado |
+|---|---|
+| `build-test` | ✅ passou: `./mvnw -B verify` com 24 + 11 + 3 + 46 testes, G1/G2 atendidos, G3 = 99,53% (211/212), relatórios JaCoCo publicados como artefato |
+| `quality` | ✅ passou: Spotless, migrations imutáveis (base = base do PR) e ShellCheck |
+| SonarCloud Code Analysis (informativo) | ✅ passou |
+
+Isto vale **apenas** para o commit `2172814`. Os commits posteriores do PR (incluindo a correção do check de migrations e o passo de testes do script no `quality`) têm execuções próprias, não registradas aqui.
+
+## 7. Fora desta fatia (pendente)
+
+Segurança no CI (gitleaks, dependency-review, Trivy; verificação do [plano §0.11](phase-3-plan.md)), `clean-start` no CI, job de PIT (informativo), Dependabot, PR template e `CODEOWNERS`.

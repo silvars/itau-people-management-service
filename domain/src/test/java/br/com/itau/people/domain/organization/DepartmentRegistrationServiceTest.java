@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 class DepartmentRegistrationServiceTest {
 
   private final InMemoryDepartmentRepository repository = new InMemoryDepartmentRepository();
-  private final DepartmentRegistrationService service = new DepartmentRegistrationService(repository);
+  private final DepartmentRegistrationService service =
+      new DepartmentRegistrationService(repository);
 
   private static Department department(String name, String code) {
     return Department.create(
@@ -32,7 +33,8 @@ class DepartmentRegistrationServiceTest {
   void rejectsDuplicateNameIgnoringCaseAndAccents() {
     repository.save(department("Tecnologia da Informação", "TI001"));
 
-    assertThatThrownBy(() -> service.ensureCanRegister(department("TECNOLOGIA DA INFORMACAO", "TI002")))
+    assertThatThrownBy(
+            () -> service.ensureCanRegister(department("TECNOLOGIA DA INFORMACAO", "TI002")))
         .isInstanceOf(DepartmentNameAlreadyRegisteredException.class);
   }
 

@@ -59,7 +59,8 @@ Se esquecer, o build avisa e para:
 | Docker em execução (`docker info` responde) | Testes de integração (PostgreSQL via Testcontainers) e `docker compose` |
 
 ```bash
-./mvnw verify                       # tudo: unitários + integração (exige Docker) + JaCoCo
+./mvnw verify                       # tudo: unitários + integração (exige Docker) + Spotless + JaCoCo (gates G1–G3)
+./mvnw spotless:apply               # aplica a formatação (google-java-format); `spotless:check` só verifica
 ./mvnw -pl domain,application test  # rápido, sem Docker (unitários do núcleo)
 ./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage   # relatório PIT do domínio (não bloqueante)
 ```
@@ -86,4 +87,4 @@ A configuração vem de variáveis (`DB_URL`, `DB_USER`, `DB_PASSWORD`); os padr
 - **`mvn install` grava no `~/.m2`** artefatos `br.com.itau.people:*`. Use `verify`; `install` não é necessário neste projeto.
 - Executores que abrem um shell novo por comando (agentes, CI) **não herdam** o `sdk env`: use a opção C ou configure o `JAVA_HOME` no passo.
 - Sem Docker ligado, `./mvnw verify` falha nos ITs (Testcontainers) — use `-pl domain,application test` para o ciclo rápido.
-- CI (Fase 3) usará `actions/setup-java` com Temurin 21 e os **mesmos** comandos.
+- CI usa `actions/setup-java` com Temurin 21 e os **mesmos** comandos ([quality-gates](quality-gates.md)).

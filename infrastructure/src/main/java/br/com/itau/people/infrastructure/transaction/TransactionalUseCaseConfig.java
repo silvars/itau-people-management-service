@@ -3,11 +3,11 @@ package br.com.itau.people.infrastructure.transaction;
 import br.com.itau.people.application.shared.CommandUseCase;
 import br.com.itau.people.application.shared.QueryUseCase;
 import java.lang.reflect.Method;
+import org.springframework.aop.Advisor;
 import org.springframework.aop.ClassFilter;
 import org.springframework.aop.support.ComposablePointcut;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.aop.support.StaticMethodMatcher;
-import org.springframework.aop.Advisor;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,7 +59,9 @@ class TransactionalUseCaseConfig {
             return !ReflectionUtils.isObjectMethod(method);
           }
         };
-    ComposablePointcut pointcut = new ComposablePointcut(implementsMarker).intersection(notObjectMethod);
-    return new DefaultPointcutAdvisor(pointcut, new TransactionInterceptor(transactionManager, source));
+    ComposablePointcut pointcut =
+        new ComposablePointcut(implementsMarker).intersection(notObjectMethod);
+    return new DefaultPointcutAdvisor(
+        pointcut, new TransactionInterceptor(transactionManager, source));
   }
 }

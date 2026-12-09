@@ -22,7 +22,8 @@ class ProblemCodeTest {
     assertThat(ProblemCode.valueOf(ErrorCode.DEPARTMENT_NAME_ALREADY_REGISTERED.name()).status())
         .isEqualTo(HttpStatus.CONFLICT);
     assertThat(
-            ProblemCode.valueOf(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED.name()).status())
+            ProblemCode.valueOf(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED.name())
+                .status())
         .isEqualTo(HttpStatus.CONFLICT);
   }
 

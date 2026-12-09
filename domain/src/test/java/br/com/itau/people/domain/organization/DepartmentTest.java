@@ -48,7 +48,8 @@ class DepartmentTest {
 
   @Test
   void rejectsMissingParts() {
-    assertThatThrownBy(() -> Department.create(null, new DepartmentName("RH"), new CostCenterCode("RH01"), NOW))
+    assertThatThrownBy(() ->
+            Department.create(null, new DepartmentName("RH"), new CostCenterCode("RH01"), NOW))
         .isInstanceOf(NullPointerException.class);
     assertThatThrownBy(() -> new DepartmentId(null))
         .isInstanceOf(br.com.itau.people.domain.shared.DomainValidationException.class);

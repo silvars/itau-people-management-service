@@ -1,6 +1,8 @@
 package br.com.itau.people.architecture;
 
-/** Identificadores de pacote usados pelas regras de arquitetura (convenção: README e ADR-0015/0017). */
+/**
+ * Identificadores de pacote usados pelas regras de arquitetura (convenção: README e ADR-0015/0017).
+ */
 final class Packages {
 
   static final String BASE = "br.com.itau.people";

@@ -26,7 +26,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Único advice de erros: toda resposta de erro sai como RFC 9457 com {@code type} e {@code code}
- * (ADR-0009). Não habilitar spring.mvc.problemdetails.enabled: o advice do Boot competiria com este.
+ * (ADR-0009). Não habilitar spring.mvc.problemdetails.enabled: o advice do Boot competiria com
+ * este.
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -47,8 +48,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ProblemDetail invalidRequest(InvalidRequestException e) {
     ProblemDetail problem = problem(ProblemCode.VALIDATION_ERROR);
     problem.setProperty(
-        "errors",
-        e.errors().stream().map(f -> new FieldProblem(f.field(), f.message())).toList());
+        "errors", e.errors().stream().map(f -> new FieldProblem(f.field(), f.message())).toList());
     return problem;
   }
 
@@ -107,7 +107,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return respond(ProblemCode.RESOURCE_NOT_FOUND, headers, request);
   }
 
-  private ResponseEntity<Object> respond(ProblemCode code, HttpHeaders headers, WebRequest request) {
+  private ResponseEntity<Object> respond(
+      ProblemCode code, HttpHeaders headers, WebRequest request) {
     return handleExceptionInternal(
         new IllegalStateException(code.name()), problem(code), headers, code.status(), request);
   }

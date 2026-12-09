@@ -27,7 +27,8 @@ class OrganizationErrorsTest {
         .isInstanceOfSatisfying(
             ConflictException.class,
             e ->
-                assertThat(e.code()).isEqualTo(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED));
+                assertThat(e.code())
+                    .isEqualTo(ErrorCode.DEPARTMENT_COST_CENTER_ALREADY_REGISTERED));
   }
 
   @Test
