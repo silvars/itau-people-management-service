@@ -32,7 +32,7 @@ Detalhes e critérios: [quality-gates](docs/engineering/quality-gates.md), [deve
 
 ## Regras absolutas
 1. **Dados**: só sintéticos (domínio `example.test`). Nunca dados reais, PII, segredos, `.env`, dumps ([ADR-0013](docs/adr/0013-data-handling-and-agent-permissions.md), [permissões](docs/agent-kit/data-and-permissions.md)).
-2. **Git/GitHub**: `commit`, `push`, `tag`, criação de PR e `merge` **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza. Nunca force push. A proteção da `main` é do autor (UI).
+2. **Git/GitHub**: `commit`, `push`, `tag` e criação de PR **só sob instrução explícita do autor para aquela operação**; aprovar um plano não autoriza. **O agente não executa `merge`, nem de PR nem local (negado em `.claude/settings.json`): só o autor.** Nunca force push nem `git add -f`. A proteção da `main` é do autor (UI).
 3. **Afirmar exige evidência**: "não usado", "passa", "funciona" só após busca de referências ou execução real, com comando e saída. Afirmação sobre biblioteca ou banco exige teste executável. Versões só entram em arquivos depois de verificadas na fonte.
 4. **Não enfraqueça gates**: não baixe limites de cobertura, não use `-DskipTests` como evidência, não suprima regra ArchUnit/Spotless sem exceção justificada + revisão humana. Se a cobertura cair, corrija os testes.
 5. **Erro real vira teste/regra automática antes de virar texto** (ADR-0012).

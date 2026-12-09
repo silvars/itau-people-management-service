@@ -85,8 +85,8 @@ Consequência da linha de rollback: **nenhum caso de uso, nem exceção de domí
 |---|---|---|
 | **Rollback atômico agregado + outbox** | `TransactionBoundaryTest.failureAfterWritesRollsBackAggregateAndOutboxTogether` | `CreateThing` grava o agregado e a linha de outbox e **lança depois**; as duas contagens ficam **inalteradas** |
 | **Commit atômico agregado + outbox** | `TransactionBoundaryTest.successCommitsAggregateAndOutboxTogether` | Sucesso persiste os dois |
-| `application` é proxiado sem Spring | `TransactionBoundaryTest.useCaseIsProxiedWithoutAnySpringAnnotationInApplication` | proxy CGLIB; ArchUnit `applicationHasNoSpring` verde |
-| `application` sem Spring/Jakarta | `ArchitectureTest.applicationHasNoSpring` | import proibido detectado |
+| `application` é proxiado sem Spring | `TransactionBoundaryTest.useCaseIsProxiedWithoutAnySpringAnnotationInApplication` | proxy CGLIB; ArchUnit `FrameworkIsolationRulesTest.applicationIsFrameworkFree` verde |
+| `application` sem Spring/Jakarta | `FrameworkIsolationRulesTest.applicationIsFrameworkFree` (módulo `app`) | import proibido detectado (violação controlada na fatia 3.1; ver [3.1–3.3](../ai-sessions/2026-12-08-phase-3-slices-3-1-to-3-3.md)) |
 | Limites L2, L3, L4 e Object-methods | `TxLimitsTest` (6 testes) | §5 |
 
 Código: [`boot-4.2-src/`](../engineering/spikes/boot-4.2-src/README.md). **O spike usa `JdbcClient`**; os testes do projeto real usarão JPA, então são **reexecutados** abaixo (o spike prova o mecanismo, não o projeto).
@@ -99,13 +99,15 @@ Código: [`boot-4.2-src/`](../engineering/spikes/boot-4.2-src/README.md). **O sp
 | 2 | **Verificação de eficácia** (mutação manual) | Trocar o marcador do advisor de comandos por outro tipo e rodar `TransactionBoundaryIT` | ✅ **falha 2/5** (proxy e rollback) — o teste detecta a quebra da decisão; código restaurado em seguida |
 | 2 | `DepartmentPersistenceIT` | violação de UNIQUE traduzida via `saveAndFlush` (L6), por nome e por centro de custo | ✅ 5/5 |
 | **4.4** | `OutboxAtomicityIT` | **`CreateEmployee` grava `Employee` + `outbox_events` e falha depois ⇒ nenhuma linha em ambas; sucesso ⇒ ambas**, contra PostgreSQL real | ⏳ **pendente** (o outbox ainda não existe; só o spike prova agregado + outbox, §6.1) |
-| 3 | `ArchitectureTest` | regras §7 | ⏳ pendente |
+| 3 | `LayerRulesTest`, `FrameworkIsolationRulesTest`, `DesignConventionsRulesTest`, `ModuleIsolationRulesTest` (módulo `app`, `app/src/test/java/br/com/itau/people/architecture/`) | regras §7 | ✅ implementadas na fatia 3.1 (PR #9) e verdes em `./mvnw -pl app -am test` (18 testes de arquitetura, 4 + 5 + 7 + 2) |
 
 > Honestidade: a prova de **atomicidade agregado + outbox no projeto real** só existirá na Fase 4.4. Até lá, a evidência dessa combinação é o spike (§6.1) e a de rollback JPA é a `TransactionBoundaryIT`.
 
-## 7. Regras ArchUnit (Fase 3; até lá, impostas por Maven e revisão)
+## 7. Regras ArchUnit (implementadas na fatia 3.1; antes, impostas por Maven e revisão)
 
 (a) `application` não depende de `org.springframework..`/`jakarta..`; (b) toda classe em `..application..usecase..` implementa **exatamente um** marcador e é não-`final`; (c) caso de uso não depende de outro caso de uso; (d) `execute` não declara exceção verificada e exceções em `domain`/`application` estendem `RuntimeException`; (e) `@Transactional` só em `infrastructure`.
+
+Implementação (atualizado em 2026-12-09 por pedido do autor; **só os nomes de teste**, o texto da decisão não foi alterado): (a) `FrameworkIsolationRulesTest.applicationIsFrameworkFree`; (b) `DesignConventionsRulesTest.useCasesImplementExactlyOneMarker` e `useCasesAreConcreteAndNotFinal`; (c) `DesignConventionsRulesTest.useCasesDoNotDependOnEachOther`; (d) `DesignConventionsRulesTest.executeDoesNotDeclareCheckedExceptions`, `domainThrowablesAreUnchecked` e `applicationThrowablesAreUnchecked`; (e) `FrameworkIsolationRulesTest.transactionalClassesOnlyInInfrastructure` e `transactionalMethodsOnlyInInfrastructure`. Além disso, `bannedDependencies` do Maven em `application` (ADR-0003).
 
 ## 8. Alternativas consideradas
 

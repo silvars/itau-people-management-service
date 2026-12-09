@@ -18,7 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * Smoke do modo `local` (H2, sem Docker). Prova que o modo de demonstração sobe, migra, carrega o
  * seed sintético e expõe a API e o Swagger. NÃO prova concorrência, Outbox nem Kafka (ADR-0016).
  */
-@SpringBootTest
+@SpringBootTest(properties = "info.probe.synthetic=valor-sintetico-de-teste")
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class LocalModeSmokeTest {
@@ -34,6 +34,15 @@ class LocalModeSmokeTest {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.people.mode").value(org.hamcrest.Matchers.containsString("NÃO prova")));
+  }
+
+  /** Só o modo é publicado: nenhuma outra propriedade `info.*` (nem variável `INFO_*`) vaza. */
+  @Test
+  void infoEndpointPublishesOnlyTheExecutionMode() throws Exception {
+    mvc.perform(get("/actuator/info"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.probe").doesNotExist())
+        .andExpect(jsonPath("$.people.mode").exists());
   }
 
   @Test

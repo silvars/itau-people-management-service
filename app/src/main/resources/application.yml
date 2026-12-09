@@ -31,8 +31,10 @@ management:
       exposure:
         include: health,info
   info:
+    # Desligado de propósito: publicaria toda propriedade info.* e toda variável INFO_*. O modo de
+    # execução sai por ExecutionModeInfo.
     env:
-      enabled: true
+      enabled: false
 
 info:
   people:
