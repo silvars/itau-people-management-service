@@ -169,7 +169,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | Kafka no Compose (**obrigatório** no Compose completo), Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
 | Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
-| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **implementado e submetido à revisão** (PR #11 **aberto**; revisão do autor em andamento, com pendências; **não aprovado, não mergeado**; [permissões](docs/agent-kit/data-and-permissions.md)). Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |
+| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **implementado e submetido à revisão** (PR #11 **aberto**; revisão do autor em andamento, com pendências; **não aprovado, não mergeado**; [permissões](docs/agent-kit/data-and-permissions.md)). Regras de permissão ajustadas por decisão do autor em 2026-12-09. Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |
 | Skills e `kit-lint` (3.4–3.5) | ⏳ Fase 3 aprovada por fatias; **não iniciadas** |
 
 Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md).

@@ -4,7 +4,9 @@
 
 > **Atualização (2026-12-08, 23:50; histórico, superada pela de 23:58 no que toca à 3.3):** a fatia 3.3 criou, **na branch do PR #11 (aberto, não revisado, não mergeado)**, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json` e [docs/agent-kit/data-and-permissions.md](../agent-kit/data-and-permissions.md) (ver §7). **Nenhuma skill existe**: `docs/agent-kit/foundations.md` (gate de fundamentação), `docs/agent-kit/README.md`, as sete skills (3.4), `agent-kit-maintenance` e `kit-lint` (3.5) e as *golden tasks* continuam **futuros**. O efeito das permissões no Claude Code **não foi verificado**.
 
-> **Atualização (2026-12-08, 23:58):** a 3.3 está **implementada e submetida à revisão** (PR #11 aberto; revisão do autor em andamento, com pendências; não aprovada, não mergeada). Validada **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** (sem acesso nesta sessão). Skills (3.4) e `kit-lint` (3.5) **não** foram iniciados. Registro: [nota da 3.3](../ai-sessions/2026-12-08-phase-3-3-agent-config.md).
+> **Atualização (2026-12-09, 00:25):** as regras de `.claude/settings.json` da 3.3 foram ajustadas por decisão do autor (JAVA_HOME exata, guardas de edição, `*.env`; remoção R0 mantido). A 3.3 segue **submetida à revisão**; validação em execução real no Claude Code **PENDENTE**. Skills (3.4) e `kit-lint` (3.5) **não** iniciados. Registro: [nota da 3.3](../ai-sessions/2026-12-08-phase-3-3-agent-config.md).
+
+> **Atualização (2026-12-08, 23:58; histórico):** a 3.3 está **implementada e submetida à revisão** (PR #11 aberto; revisão do autor em andamento, com pendências; não aprovada, não mergeada). Validada **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** (sem acesso nesta sessão). Skills (3.4) e `kit-lint` (3.5) **não** foram iniciados. Registro: [nota da 3.3](../ai-sessions/2026-12-08-phase-3-3-agent-config.md).
 
 ## 1. Princípios
 

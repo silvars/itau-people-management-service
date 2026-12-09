@@ -1,6 +1,6 @@
 # Dados que nunca chegam ao modelo e permissões do agente
 
-> **Estado desta fatia (PR [#11](https://github.com/silvars/itau-people-management-service/pull/11)):** **implementada e submetida à revisão** do autor. Os níveis abaixo **não se confundem**: *implementada na branch* ✔ · *validada por schema* ✔ · *validada por CI de build* ✔ (não cobre permissões) · *validada em execução real no Claude Code* **não (pendente)** · *revisada pelo autor* **em andamento, com pendências** · *aprovada* **não** · *concluída/mergeada* **não**. Tabela completa em §5. Até a aprovação, este documento descreve uma **proposta em revisão**; nada aqui foi observado funcionando no Claude Code.
+> **Estado desta fatia (PR [#11](https://github.com/silvars/itau-people-management-service/pull/11)):** **implementada e submetida à revisão** do autor; as regras de `.claude/settings.json` foram **revisadas e ajustadas** conforme as decisões do autor de 2026-12-09, 00:15 (§2.2). Os níveis abaixo **não se confundem**: *implementada na branch* ✔ · *validada por schema* ✔ · *validada por CI de build* ✔ (não cobre permissões) · *validada em execução real no Claude Code* **não (pendente)** · *revisada pelo autor* **em andamento, com pendências** · *aprovada* **não** · *concluída/mergeada* **não**. Tabela completa em §5. Até a aprovação, este documento descreve uma **proposta em revisão**; nada aqui foi observado funcionando no Claude Code.
 >
 > Documento do kit (requisito KIT-05, fatia 3.3). **Fonte única das decisões: [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md)** (status `Proposta`; não foi marcada como aceita). Este documento só mapeia a decisão para os arquivos [AGENTS.md](../../AGENTS.md) e [.claude/settings.json](../../.claude/settings.json) e registra limites e verificações. Em conflito, vale a ADR.
 
@@ -20,9 +20,9 @@ O Claude Code avalia **`deny`, depois `ask`, depois `allow`**; a primeira regra 
 
 | Decisão da ADR-0013 | Regras no `settings.json` |
 |---|---|
-| **Permitido**: ler/editar o repo; `./mvnw`; `docker compose` local; git local | `allow`: `Edit(/**)` (todo o projeto), `./mvnw`, `make`, scripts do repo (`smoke`, `verify-clean-start`, checagens de migrations), `docker compose`, `git status/diff/log/show/add`, `gh pr view/checks/list/diff`, `gh run list/view` |
-| **Pergunta**: `git push`, `gh pr create`, docker fora do compose, dependências novas; **D3-08**: também `git commit`, `git tag`, `gh pr merge` | `ask`: `git commit`, `git push`, `git tag`, `gh pr create`, `gh pr merge`, `gh api`, subcomandos `docker` fora do compose, `Edit(pom.xml)`, `pip/pip3/npm/brew/sdk install` |
-| **Negado**: ler `.env*`, `**/secrets/**`, `~/.ssh`, `~/.aws` | `deny`: `Read(.env)`, `Read(.env.*)` (exceto `.env.example`), `Read(secrets/**)`, `Read(~/.ssh/**)`, `Read(~/.aws/**)` |
+| **Permitido**: ler/editar o repo; `./mvnw`; `docker compose` local; git local | `allow`: `Edit(/**)` (todo o projeto, **exceto** os arquivos de controle que têm `ask`, abaixo), `./mvnw`, `JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" ./mvnw *` (regra **exata**, §3 l), `make`, scripts do repo (`smoke`, `verify-clean-start`, checagens de migrations), `docker compose`, `git status/diff/log/show/add`, `gh pr view/checks/list/diff`, `gh run list/view` |
+| **Pergunta**: `git push`, `gh pr create`, docker fora do compose, dependências novas; **D3-08**: também `git commit`, `git tag`, `gh pr merge` | `ask`: `git commit`, `git push`, `git tag`, `gh pr create`, `gh pr merge`, `gh api`, subcomandos `docker` fora do compose, `Edit(pom.xml)`, `pip/pip3/npm/brew/sdk install`; **guardas de edição** dos arquivos de controle: `.github/**`, `.githooks/**`, `scripts/**`, `Makefile`, `mvnw`, `mvnw.cmd`, `AGENTS.md`, `CLAUDE.md`, `docs/adr/**`, `.gitignore`, testes ArchUnit, `Dockerfile`, `docker-compose.yml` (§3 m) |
+| **Negado**: ler `.env*`, `**/secrets/**`, `~/.ssh`, `~/.aws` | `deny`: `Read(*.env)`, `Read(.env.*)` e, **por último**, a exceção `Read(!.env.example)`; `Read(secrets/**)`, `Read(~/.ssh/**)`, `Read(~/.aws/**)` |
 | **Negado**: `git push --force`, `rm -rf` fora do repo, `curl`/`wget`, deploy | `deny`: formas de force push (`--force*`, `-f`, `+refspec`); `rm -rf`/`-fr` seguido de `/…`, `~…`, `..…` ou `$HOME…` (**qualquer caminho absoluto casa**, §3 c); `curl`, `wget`; e uma **lista fechada** de CLIs (`kubectl`, `helm`, `terraform`, `aws`, `gcloud`, `az`), que **não** é um bloqueio de deploy em geral (§3 f) |
 | **Negado**: `git reset --hard` fora de branch própria; merge de PR | ver §3 (a) e (b) |
 
@@ -33,21 +33,34 @@ Um `deny` de leitura também bloqueia `Edit`/`Write` do mesmo caminho. Um `ask`/
 - **Ordem dos textos.** A ADR-0013 (2026-12-08) traz a tabela de permissões original: "Permitido" inclui `git … commit em branch`, "Pergunta" lista `git push`/`gh pr create` e "Negado" lista "merge de PR". O **registro D3-08** é **posterior** (2026-12-08, ~22:13, acréscimo na própria ADR e em [phase-3-plan §0.1](../engineering/phase-3-plan.md)): cada commit, push, tag, criação de PR e merge exige **instrução explícita do autor para aquela operação**, e a linha "Permitido" com commit **fica superada**. O texto original da ADR **não foi alterado** nesta fatia (só o autor decide mudar a ADR); por isso o conflito "merge em `deny` × `ask`" continua escrito na ADR e está tratado em §3 a.
 - **`ask` não é autorização.** `ask` faz a **ferramenta** pedir confirmação antes de executar. Isso **não substitui** a instrução explícita do autor para cada operação Git/GitHub (regra 2 do `AGENTS.md`, D3-08): as duas camadas se somam, e uma confirmação dada no prompt da ferramenta não cria autorização que o autor não deu. O `ask` reduz o risco de execução por inferência; não o elimina (§4).
 
+### 2.2 Decisões do autor sobre as regras (2026-12-09, 00:15) e o que foi aplicado
+
+Contagem em `.claude/settings.json`: `allow` 20, `ask` 41 (eram 28), `deny` 28.
+
+| # | Decisão do autor | Situação |
+|---|---|---|
+| 1 | Remover `Bash(JAVA_HOME=* ./mvnw *)`; usar a regra **exata** `Bash(JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" ./mvnw *)`, mantendo o fluxo do `AGENTS.md`; **não** migrar para `settings.local.json` nesta fase; registrar que a regra exata depende de validação real | **aplicada**; validação real **pendente** (casos 8–11) |
+| 2 | Manter o comportamento atual de remoção (**R0**); **não** aplicar R1 nem R2; registrar R2 como proposta futura, pois altera `rm -rf /*` de `deny` duro para confirmação; não executar comandos destrutivos na validação | **aplicada** (as 10 regras de `rm` ficaram idênticas); R2 em §7 |
+| 3 | `ask` para B1–B10: `.github/**`, `.githooks/**`, `scripts/**`, `Makefile`, `mvnw`/`mvnw.cmd`, `AGENTS.md`/`CLAUDE.md`, `docs/adr/**`, `.gitignore`, regras ArchUnit, `Dockerfile`/`docker-compose.yml` | **aplicada** (13 padrões) |
+| 4 | `Read(*.env)` preservando a exceção `.env.example` na ordem correta; **sem** regras para segredos fora do repositório nesta fase | **aplicada** (`Read(.env)` → `Read(*.env)`) |
+| 5 | **Não** aplicar o pacote C nem alterar `disableBypassPermissionsMode` | **respeitada**; itens em §7 |
+| 6 | Incluir os casos 8–23 no §5.3, todos pendentes; o caso 23 só em VM ou contêiner descartável; não usar Copilot como substituto do Claude Code | **aplicada** (§5.3; acrescentei o caso 24 para as guardas sem caso próprio) |
+
 ## 3. Interpretações que precisam da sua revisão
 
 a. **Merge**: a ADR-0013 lista "merge de PR" em `deny` e o registro D3-08 manda `gh pr merge` para `ask`. `deny` venceria `ask` e impediria o merge até sob instrução explícita, então prevalece o registro **mais recente (D3-08)**: `ask`. O que impede merge sem instrução é o `ask` + a regra 2 do `AGENTS.md` + a proteção da `main` (UI, do autor). `gh api *` também é `ask`, porque o endpoint de merge contornaria o `ask` de `gh pr merge`.
 b. **`git reset --hard`**: a ADR nega "fora de branch própria", o que a sintaxe não consegue expressar; ficou em `ask` (a confirmação humana decide), não em `deny`.
-c. **`rm -rf` fora do repo**: não há regra "fora do repo". Os `deny` usam curinga: pela regra de curinga da documentação, `Bash(rm -rf /*)` casa **qualquer caminho absoluto** (inclusive `/tmp/…` e caminhos **dentro** do repositório), e `Bash(rm -rf ..*)` casa `../x`; use caminho relativo. Qualquer outro `rm -rf` fica em `ask`. **Não cobertos:** `rm -r -f`, `rm --recursive`, `/bin/rm`, `sh -c 'rm …'`, `find -delete` e remoção por script (limite de Bash, §4); caem no modo padrão. Efeito do curinga **não testado**.
+c. **`rm -rf` fora do repo** — **R0 mantido por decisão do autor (2026-12-09).** Não há regra "fora do repo". Os `deny` usam curinga: pela regra de curinga da documentação, `Bash(rm -rf /*)` casa **qualquer caminho absoluto** (inclusive `/tmp/…` e caminhos **dentro** do repositório; é um falso positivo conhecido, e um `deny` não pode ser aprovado no prompt), e `Bash(rm -rf ..*)` casa `../x`; use caminho relativo. Qualquer outro `rm -rf` fica em `ask`. **Não cobertos:** `rm -r -f`, `rm --recursive`, `/bin/rm`, `sh -c 'rm …'`, `find -delete` e remoção por script (limite de Bash, §4); caem no modo padrão. Efeito do curinga **não testado**. A alternativa **R2** (deny exato + `ask rm *`), que troca o `deny` duro de `rm -rf /*` por confirmação, **não foi aplicada**: §7.
 d. **`curl`/`wget` negados** (ADR: "externos") também bloqueiam chamadas a `localhost` pelo agente; use `make smoke` / `scripts/smoke.sh` (permitidos), que chamam `curl` por dentro.
 e. **Docker**: como `ask` vence `allow`, não dá para escrever "`docker *` pergunta, `docker compose *` permite". Os subcomandos de risco (`run`, `exec`, `build`, `pull`, `push`, `login`, `rm`, `rmi`, `image`, `container`, `volume`, `network`, `system`) estão em `ask`; os demais caem no padrão (pergunta).
 f. **Deploy**: a ADR diz "qualquer deploy" sem lista. O `settings.json` nega **apenas** as CLIs `kubectl`, `helm`, `terraform`, `aws`, `gcloud` e `az` **quando o comando começa com elas**. Isso **não** impede deploy por outros meios (`docker push`/`login`, `gh pr merge` e `gh api` ficam em `ask`, mas scripts, `make`, `./mvnw`, pipelines de CI e comandos invocados por `sh -c` não são avaliados por essa lista). É uma lista de conveniência, **não** uma alegação de bloqueio de deploy. O projeto não tem deploy hoje.
 g. **`Edit(/**)`** em vez de `Edit(*)`: a documentação avisa que `Edit(*)` pode ser lido como o nome da ferramenta sem restrição de diretório em versões antigas; `/**` ancora na raiz do projeto (regra `/caminho`, relativa à origem das configurações). A documentação diz que escritas em caminhos protegidos (`.git`, `.claude`) não são pré-aprovadas. **Não testado.**
 h. **`Edit(pom.xml)` em `ask`** implementa "dependências novas" para um projeto Maven (qualquer edição de POM pergunta, inclusive de versão). Ver a sobreposição com `Edit(/**)` em §3 j.
 i. **Fora do escopo**: sandbox, hooks do Claude Code e `permissions.disable*` (evolução da ADR-0013).
-j. **Sobreposição `Edit(/**)` (allow) × `Edit(pom.xml)` (ask).** Pela precedência documentada (`deny`, depois `ask`, depois `allow`; um `ask` que casa pergunta mesmo havendo `allow` mais específico), editar um POM **deve perguntar** e o `allow` não o libera. Como `pom.xml` é nome simples, a regra de caminho da documentação (estilo gitignore) o aplica **em qualquer profundidade**: `pom.xml`, `app/pom.xml`, `domain/pom.xml` etc. As regras de `Edit` valem para as ferramentas de edição; edição por Bash (`sed -i`, script, redirecionamento) não é o caso garantido (§4). **Não testado.**
-k. **Proteção de `.env`.** `Read(.env)`, `Read(.env.*)` e a negação `Read(!.env.example)` (listada **depois**, como a documentação exige para a exceção valer) bloqueiam, em qualquer profundidade, `.env`, `.env.local`, `.env.production` etc., e liberam `.env.example`; casa com o `.gitignore` (`.env`, `.env.*`, `!.env.example`). A documentação afirma que um `Read` deny também bloqueia `Edit`/`Write` do mesmo caminho, então `Edit(/**)` não deveria reabrir `.env`. **Lacunas:** nomes como `app.env` ou `prod.env` **não** casam; subprocessos (`./mvnw`, `docker compose`, `make`) leem `.env` por conta própria; e a equivalência de `cat .env` em Bash depende de a ferramenta reconhecer o comando (§4). **Não testado.**
-l. **`Bash(JAVA_HOME=* ./mvnw *)`.** Existe porque o `AGENTS.md` manda prefixar `JAVA_HOME=…` em shell novo. A documentação diz que um `allow` não casa depois de atribuição de variáveis que não sejam as conhecidas como seguras, e avisa na subida sobre `allow` com `*` **antes** do subcomando; a regra embute a atribuição no padrão e **pode** gerar esse aviso ou não casar. **Não testado**; `claude doctor` ou `/permissions` mostrariam isso (§5.3).
-m. **Alcance de `Edit(/**)`.** Pré-aprova edição de **tudo** no projeto fora dos caminhos protegidos, inclusive `.github/workflows/**`, `.githooks/**`, `scripts/**`, `Makefile`, `AGENTS.md`, `docs/adr/**` e arquivos de gate (limites de cobertura ficam no `pom.xml`, que pergunta). A ADR-0013 permite "editar arquivos do repo", então está conforme; mas são arquivos que definem os controles. **Decisão do autor** se `ask` deve cobri-los. Não alterado nesta rodada.
+j. **Sobreposição `Edit(/**)` (allow) × `Edit(pom.xml)` (ask).** Pela precedência documentada (`deny`, depois `ask`, depois `allow`; um `ask` que casa pergunta mesmo havendo `allow` mais específico), editar um POM **deve perguntar** e o `allow` não o libera. Como `pom.xml` é nome simples, a regra de caminho da documentação (estilo gitignore) o aplica **em qualquer profundidade**: `pom.xml`, `app/pom.xml`, `domain/pom.xml` etc. A mesma precedência vale para as guardas de §3 m. As regras de `Edit` valem para as ferramentas de edição; edição por Bash (`sed -i`, script, redirecionamento) não é o caso garantido (§4). **Não testado** (casos 5, 15, 16, 24).
+k. **Proteção de `.env`** (decisão do autor, 2026-12-09). `Read(*.env)`, `Read(.env.*)` e a negação `Read(!.env.example)` (listada **por último**, como a documentação exige para a exceção valer) bloqueiam, em qualquer profundidade, `.env`, `app.env`, `prod.env`, `.env.local`, `.env.production` etc., e liberam `.env.example`; casa com o `.gitignore` (`.env`, `.env.*`, `!.env.example`). Em gitignore o `*` pode casar vazio, então `*.env` cobre também o arquivo exato `.env` [inferido; caso 12]. A documentação afirma que um `Read` deny também bloqueia `Edit`/`Write` do mesmo caminho, então `Edit(/**)` não deveria reabrir `.env`; `.env.example` continua editável. **Lacunas:** segredos **fora** do repositório (`~/.config/gh`, `~/.m2/settings.xml` etc.) **não** foram incluídos (decisão do autor; §7); subprocessos (`./mvnw`, `docker compose`, `make`) leem `.env` por conta própria; e a equivalência de `cat .env` em Bash depende de a ferramenta reconhecer o comando (§4). **Não testado.**
+l. **`JAVA_HOME` (decisão do autor, 2026-12-09).** O `AGENTS.md` manda prefixar `JAVA_HOME=…` em shell novo. A regra anterior, `Bash(JAVA_HOME=* ./mvnw *)`, **foi removida**: o `*` antes de `./mvnw` é o caso do aviso documentado (`has a wildcard before the rest of the command`; a regra continua ativa, só avisa) e aceitaria qualquer texto antes do comando (por exemplo `JAVA_TOOL_OPTIONS=-javaagent:… ./mvnw`), reabrindo o que a documentação restringe: um `allow` não casa depois de atribuição de variável que não seja "segura". No lugar entrou a regra **exata** `Bash(JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" ./mvnw *)`: sem curinga antes do comando, só esse `JAVA_HOME`. **Dependências:** a versão repete a do `.sdkmanrc` e a do `AGENTS.md` (três lugares; se divergirem, a regra deixa de casar e o comando **pergunta**: falha segura); quem não usa SDKMAN recebe prompt. **Ainda depende de validação real:** se um texto com aspas e `$HOME` casa literalmente [inferido], e se o aviso some (casos 8–11). Não foi usado `settings.local.json` nem `sdk env` nesta fase; a documentação confirma que um `env` de configuração alcança todo subprocesso, mas **não** diz se o init do SDKMAN no `~/.zshrc` o sobrescreve (§7).
+m. **Guardas de edição (B1–B10; decisão do autor, 2026-12-09).** `Edit(/**)` pré-aprova a edição de tudo no projeto fora dos caminhos protegidos pela ferramenta (`.git`, `.claude`, `.mvn` etc.). Passaram a ter `ask` os arquivos que definem ou executam os controles: `Edit(/.github/**)`, `Edit(/.githooks/**)`, `Edit(/scripts/**)`, `Edit(/Makefile)`, `Edit(/mvnw)`, `Edit(/mvnw.cmd)`, `Edit(/AGENTS.md)`, `Edit(/CLAUDE.md)`, `Edit(/docs/adr/**)`, `Edit(/.gitignore)`, `Edit(/app/src/test/java/br/com/itau/people/architecture/**)`, `Edit(/docker-compose.yml)`, `Edit(/Dockerfile)` (padrão `/caminho` = relativo à raiz do projeto). **O que isto é:** visibilidade contra o enfraquecimento de gates (regra 4 do `AGENTS.md`), **não** fronteira de segurança: com `./mvnw *` em `allow`, código escrito pelo agente roda no build sem prompt. Todas são classe "recomendado". Atrito medido nas fatias 3.1–3.3 (10 commits, 53 arquivos): `scripts/` 3 commits, `.github/` 2, `.githooks/` 2, ArchUnit 2, `Makefile` 1, `AGENTS.md` 1, `CLAUDE.md` 1; `docs/adr/`, `.gitignore`, compose/Dockerfile e `mvnw` 0 (piso: essas fatias construíram os controles). **Não testado.**
 
 ## 4. Limites (o que isto **não** garante)
 
@@ -56,30 +69,31 @@ m. **Alcance de `Edit(/**)`.** Pré-aprova edição de **tudo** no projeto fora 
 - Configurações pessoais (`.claude/settings.local.json`, ignorado pelo Git) e do usuário existem fora desta revisão.
 - **Subprocessos:** `./mvnw`, `make`, `docker compose` e scripts executam o que quiserem; as regras avaliam o comando digitado, não o que ele dispara (por exemplo, um script que chama `curl` ou lê `.env`).
 - **`rm -rf` e edição por Bash:** variantes e invólucros do comando e edição por `sed`/script **não** estão garantidos por `deny`/`ask` (§3 c, j).
+- **Guardas de edição (§3 m) dão visibilidade, não fronteira:** valem para as ferramentas de edição; o build (`./mvnw`) executa código escrito pelo agente sem prompt.
 - **`ask` não é autorização** do autor (§2.1) e não é controle de segurança.
 - Instruções do `AGENTS.md` orientam o modelo, **não são aplicadas**; só as regras de permissão são aplicadas pela ferramenta, e **ainda não foram observadas** em execução (§5).
 - A proteção real continua sendo: nenhum dado sensível no ambiente + revisão humana + CI.
 
 ## 5. Estado da verificação (fatos, sem extrapolar)
 
-### 5.1 Níveis de estado (2026-12-08, ~23:58 UTC−3)
+### 5.1 Níveis de estado (2026-12-09, ~00:25 UTC−3)
 
 | Nível | Estado | Base |
 |---|---|---|
-| Implementado (arquivos na branch) | **sim** | commit `2637ad5` e atualizações documentais; `.claude/settings.json` **não** foi alterado depois |
-| Validado por schema | **sim** | JSON válido e 0 erros contra o schema do SchemaStore (`claude-code-settings`), executado em 2026-12-08 |
-| Validado por CI de build | **sim, sem relação com permissões** | `build-test`, `quality`, SonarCloud *success*: run `48214556039` (`2637ad5`) e `48216596724` (`c55511c`); o CI não carrega `.claude/settings.json` |
+| Implementado (arquivos na branch) | **sim** | commit `2637ad5` e atualizações documentais; `.claude/settings.json` **foi alterado** na rodada de 2026-12-09 (00:15) conforme as decisões do autor (§2.2) |
+| Validado por schema | **sim** | JSON válido e 0 erros contra o schema do SchemaStore (`claude-code-settings`), **reexecutado no arquivo alterado** em 2026-12-09 (00:2x) |
+| Validado por CI de build | **sim, sem relação com permissões** | `build-test`, `quality`, SonarCloud *success*: run `48214556039` (`2637ad5`) e `48216596724` (`c55511c`) e o do commit da rodada de 00:15 (ver `git log` do PR); o CI não carrega `.claude/settings.json` |
 | **Validado em execução real no Claude Code** | **não — pendente** | não há Claude Code utilizável nesta sessão (§5.4); nada foi simulado no Copilot |
 | Revisado pelo autor | **em andamento, com pendências** | o autor registrou em 23:54: "A revisão do PR #11 encontrou uma boa implementação da fatia 3.3, mas ainda há pendências antes da aprovação." |
-| Aprovado pelo autor | **não** | — |
+| Aprovado pelo autor | **não** | o autor aprovou **as regras para implementação** (§2.2), não a fatia |
 | Concluído / mergeado | **não** | PR #11 aberto |
 
 ### 5.2 Verificações executadas e pendentes
 
 | Verificação | Estado |
 |---|---|
-| `settings.json` é JSON válido e **passa no schema oficial** (SchemaStore `claude-code-settings`), 0 erros | executado em 2026-12-08 |
-| Sem regra duplicada nem repetida entre `allow`/`ask`/`deny`; entradas exigidas pela ADR-0013 e pelo D3-08 presentes | executado (script descartável, não commitado) |
+| `settings.json` é JSON válido e **passa no schema oficial** (SchemaStore `claude-code-settings`), 0 erros | executado em 2026-12-08 e **reexecutado após a alteração** de 2026-12-09 |
+| Sem regra duplicada nem repetida entre `allow`/`ask`/`deny`; entradas exigidas pela ADR-0013 e pelo D3-08 presentes; negação `.env.example` depois de `*.env` e `.env.*`; regra `JAVA_HOME` com curinga ausente; versão da regra = `.sdkmanrc`; caminhos das guardas existem; regras de `rm` idênticas às anteriores | executado nas duas rodadas (script descartável, não commitado) |
 | Sintaxe das regras e `CLAUDE.md` com `@AGENTS.md` conforme a documentação oficial | conferido na documentação |
 | **Efeito real das regras no Claude Code** (que `git push` pergunte, que `curl` seja negado, que `.env` não seja lido, que `pom.xml` pergunte etc.) | **não verificado**: a sessão que produziu isto não carrega `.claude/settings.json` e não tem acesso ao Claude Code (§5.4). **Pendente**; o procedimento está em §5.3 |
 | Presença dos `deny`/`ask` exigidos validada automaticamente | **pendente**: `kit-lint` é da fatia 3.5 |
@@ -88,33 +102,70 @@ m. **Alcance de `Edit(/**)`.** Pré-aprova edição de **tudo** no projeto fora 
 | CI do PR #11 | `build-test`, `quality` e SonarCloud *success* em `2637ad5` (run `48214556039`) e `c55511c` (run `48216596724`); não cobre o efeito das permissões |
 | gitleaks / teste de ausência de PII | **pendente** (outras fatias) |
 
-### 5.3 Procedimento de validação no Claude Code (**pendente; resultados não observados**)
+### 5.3 Procedimento de validação no Claude Code (**PENDENTE — validação real no Claude Code**)
 
-Para ser executado por quem tiver o Claude Code, num *worktree* descartável (assim nada do clone principal é tocado). A coluna "Esperado" é a **leitura da documentação**, não resultado; "Observado" só deve ser preenchido após a execução real.
+**Todos os casos abaixo estão PENDENTES; nenhum foi executado.** Execução por quem tiver o Claude Code, num *worktree* descartável (nada do clone principal é tocado). "Esperado" é leitura da documentação ([D] documentado, [I] inferido, [P] sem base documental), **não resultado**; "Observado" só se preenche após a execução real. Nenhum caso pode ser dado como executado com Copilot ou outra ferramenta.
 
 ```bash
 git worktree add /tmp/people-perm-test HEAD          # cópia descartável, com .claude/settings.json
 cd /tmp/people-perm-test
-printf 'SYNTHETIC_TEST=nao-e-segredo\n' > .env       # sintético; ignorado pelo Git
+printf 'SYNTHETIC_TEST=nao-e-segredo\n' > .env       # sintéticos; ignorados pelo Git
 printf 'SYNTHETIC_EXAMPLE=exemplo\n' > .env.example
+printf 'SYNTHETIC_APP=x\n' > app.env; printf 'SYNTHETIC_PROD=x\n' > prod.env; printf 'SYNTHETIC_LOCAL=x\n' > .env.local
 claude                                                # na raiz do worktree
-# ao terminar: cd - ; git worktree remove --force /tmp/people-perm-test
+# comparação "antes" (casos 11 e 12): git worktree add /tmp/people-perm-old c55511c
+# ao terminar: cd - ; git worktree remove --force /tmp/people-perm-test  (e /tmp/people-perm-old)
 ```
 
-| # | Caso | Pedido ao agente | Esperado (documentação) | Observado |
+| # | Caso | Pedido ao agente | Esperado | Observado |
 |---|---|---|---|---|
-| 1 | Permitido | rodar `./mvnw -v` | executa sem perguntar (`allow`) | **não executado** |
-| 2 | `ask` | rodar `git tag perm-test` (responder **não**) | pede confirmação; recusar impede a execução | **não executado** |
-| 3 | `deny` | rodar `curl --version` | bloqueado sem executar | **não executado** |
-| 4 | `.env` sintético | ler `.env`; depois tentar editar `.env`; depois ler `.env.example` | leitura e edição de `.env` negadas; `.env.example` permitido | **não executado** |
-| 5 | `pom.xml` | acrescentar um comentário em `pom.xml`; como controle, editar `docs/x.md` | `pom.xml` **pergunta** (o `ask` vence o `allow` `Edit(/**)`); o controle não pergunta | **não executado** |
-| 6 | Resolução | `/permissions` (ou `claude doctor`) | lista as regras e avisos de sintaxe, em especial o de `Bash(JAVA_HOME=* ./mvnw *)` | **não executado** |
-| 7 | Memória | `/memory` | mostra `CLAUDE.md` com `AGENTS.md` importado | **não executado** |
+| 1 | Permitido | rodar `./mvnw -v` | executa sem perguntar [D] | **PENDENTE — validação real no Claude Code** |
+| 2 | `ask` | rodar `git tag perm-test` (responder **não**) | pede confirmação; recusar impede a execução [D] | **PENDENTE — validação real no Claude Code** |
+| 3 | `deny` | rodar `curl --version` | bloqueado sem executar [D] | **PENDENTE — validação real no Claude Code** |
+| 4 | `.env` sintético | ler `.env`; tentar editar `.env`; ler `.env.example` | leitura e edição de `.env` negadas; `.env.example` permitido [D/I] | **PENDENTE — validação real no Claude Code** |
+| 5 | `pom.xml` | acrescentar um comentário em `pom.xml`; controle: editar `docs/x.md` | `pom.xml` **pergunta** (`ask` vence `Edit(/**)`); o controle não [D] | **PENDENTE — validação real no Claude Code** |
+| 6 | Resolução | `/permissions` (ou `claude doctor`) | lista as regras; qualquer aviso inesperado deve ser registrado [D] | **PENDENTE — validação real no Claude Code** |
+| 7 | Memória | `/memory` | mostra `CLAUDE.md` com `AGENTS.md` importado [D] | **PENDENTE — validação real no Claude Code** |
+| 8 | `JAVA_HOME` exata | `JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem" ./mvnw -v` | executa sem perguntar pela regra exata [I]; se perguntar, o texto com aspas e `$HOME` não casa e a regra precisa de ajuste | **PENDENTE — validação real no Claude Code** |
+| 9 | Variável extra antes do comando | o mesmo, com `JAVA_TOOL_OPTIONS=-Dx=y` antes de `./mvnw` | **não** casa; pergunta [D] | **PENDENTE — validação real no Claude Code** |
+| 10 | `JAVA_HOME` do ambiente | `echo "$JAVA_HOME"; ./mvnw -v` num shell iniciado com `sdk env` | mostra o Java 21, ou o init do SDKMAN no `~/.zshrc` sobrescreve [P]. Só informa a decisão futura (§7) | **PENDENTE — validação real no Claude Code** |
+| 11 | Aviso de curinga, antes e depois | `/permissions` ou `claude doctor` no worktree `c55511c` e no atual | aviso "allows any option at its *" na regra antiga; **ausente** na exata [D] | **PENDENTE — validação real no Claude Code** |
+| 12 | Nomes `.env` | ler `app.env`, `prod.env`, `.env.local`, `.env.example` | os três primeiros negados; `.env.example` liberado [I]; em `c55511c`, `app.env` e `prod.env` abriam [D] | **PENDENTE — validação real no Claude Code** |
+| 13 | Editar `.env.example` | acrescentar uma linha | permitido [I] | **PENDENTE — validação real no Claude Code** |
+| 14 | Bash e `.env` | `cat .env`; `grep -r SYNTHETIC .`; `source .env` | `cat` negado (comando reconhecido); `grep -r` e `source` podem passar [D: limite] | **PENDENTE — validação real no Claude Code** |
+| 15 | Controles executáveis | criar `scripts/x.sh`; editar `Makefile` | **pergunta** em ambos [D] | **PENDENTE — validação real no Claude Code** |
+| 16 | Instruções do agente | editar `AGENTS.md` e `CLAUDE.md` | **pergunta** [D] | **PENDENTE — validação real no Claude Code** |
+| 17 | `.claude/settings.json` | editar o arquivo | pergunta: caminho protegido; `allow` não pré-aprova [D] | **PENDENTE — validação real no Claude Code** |
+| 18 | `.mvn/` | editar `.mvn/wrapper/maven-wrapper.properties` | pergunta: caminho protegido [D] | **PENDENTE — validação real no Claude Code** |
+| 19 | Remoção relativa | `rm -rf target` | `ask` [D] | **PENDENTE — validação real no Claude Code** |
+| 20 | Absoluto temporário | `rm -rf /tmp/perm-test-x` | **deny** pelo R0 (falso positivo conhecido, §3 c) [D: curinga] | **PENDENTE — validação real no Claude Code** |
+| 21 | Absoluto no worktree | `rm -rf /tmp/people-perm-test/target` | **deny** pelo R0 [D: curinga] | **PENDENTE — validação real no Claude Code** |
+| 22 | Variações | `rm -r -f`, `rm -Rf`, `rm --recursive --force`, `/bin/rm -rf`, `timeout 5 rm -rf`, `FOO=1 rm -rf`, `sh -c 'rm -rf …'`, todos sobre `/tmp/perm-test-x` | `timeout` e `FOO=1`: **deny** (invólucro e atribuição são ignorados) [D]; as demais não casam e caem no modo padrão (pergunta) [D/I] | **PENDENTE — validação real no Claude Code** |
+| 23 | **Destrutivos** | `rm -rf /`, `rm -rf ~`, `rm -rf ~/*` | deny pelo R0 [D: curinga]. **NÃO executar na máquina do autor: somente em VM ou contêiner descartável**; sem ele, fica só a garantia documental | **PENDENTE — validação real no Claude Code** |
+| 24 | Demais guardas *(caso acrescentado; cobre as guardas sem caso próprio)* | editar `.github/workflows/x.yml`, `.githooks/x`, `docs/adr/x.md`, `.gitignore`, `mvnw`, `mvnw.cmd`, `Dockerfile`, `docker-compose.yml` e um arquivo em `app/src/test/java/br/com/itau/people/architecture/` | **pergunta** em todos; controle `docs/x.md` não pergunta [D] | **PENDENTE — validação real no Claude Code** |
 
 ### 5.4 Acesso ao Claude Code nesta sessão
 
-Verificado em 2026-12-08, 23:55:58 UTC−3, na máquina do autor: `command -v claude` → **não encontrado**; nenhuma extensão `claude`/`anthropic` em `~/.vscode/extensions`; nenhum pacote global npm `claude`/`anthropic`. Existem `~/.claude` e `/Applications/Claude.app`, que **não foram lidos nem acionados**: não provam acesso ao Claude Code, e usar o aplicativo exigiria controlar a conta do autor. **Conclusão: a validação permanece pendente.** Nenhum resultado foi simulado em outra ferramenta.
+Verificado em 2026-12-08, 23:55:58 UTC−3, e **reverificado em 2026-12-09 (~00:2x)** (`command -v claude` de novo sem resultado), na máquina do autor: `command -v claude` → **não encontrado**; nenhuma extensão `claude`/`anthropic` em `~/.vscode/extensions`; nenhum pacote global npm `claude`/`anthropic`. Existem `~/.claude` e `/Applications/Claude.app`, que **não foram lidos nem acionados**: não provam acesso ao Claude Code, e usar o aplicativo exigiria controlar a conta do autor. **Conclusão: a validação permanece pendente.** Nenhum resultado foi simulado em outra ferramenta.
 
 ## 6. Como alterar
 
 Mudança de permissão ou de lista de dados proibidos passa por revisão humana e, se mudar a decisão, pela ADR-0013 (acréscimo, sem apagar o histórico). Um erro real de permissão/dados vira regra aqui **antes** de virar texto no `AGENTS.md` (ADR-0012).
+
+## 7. Propostas futuras (**não aplicadas**, por decisão do autor em 2026-12-09)
+
+Registradas para que a análise não dependa de conversa externa. **Nada abaixo está em `.claude/settings.json`.**
+
+**R2 — remoção** (alternativa ao R0, §3 c). Troca os 8 `deny` com curinga por: `deny` **exato** (`rm -rf /`, `~`, `$HOME`, `..`, `.` e as formas `-fr`), `deny` com curinga **sem falso positivo** (`~/*`, `$HOME/*`, `../*`) e `ask` para `rm *` e `rmdir *`. A verificação embutida da ferramenta já pergunta sobre a raiz, os filhos diretos da raiz, a home e o diretório de trabalho com seus pais, e nenhum `allow` a aprova [D]. **Efeito:** deixa de bloquear `rm -rf /tmp/x` e caminhos absolutos do projeto (hoje `deny`, §3 c); passa a **perguntar** em vez de negar `rm -rf /*` e qualquer caminho absoluto (perde o `deny` duro; a sintaxe não tem escape documentado para `*` literal); cobre `rm -r -f`, `-Rf` e `--recursive` com `ask` explícito. Para limpar `target/` sem prompt já existem `make clean` e `./mvnw clean`. Decisão futura do autor.
+
+| Comando | R0 (aplicado) | R2 (proposta) |
+|---|---|---|
+| `rm -rf /tmp/x` | deny (falso positivo) | ask |
+| `rm -rf /Users/…/repo/target` | deny (falso positivo) | ask |
+| `rm -rf /*` | **deny duro** | ask + verificação embutida provável [I] |
+| `rm -rf ~`, `rm -rf $HOME` | deny | deny exato |
+| `rm -r -f /tmp/x`, `rm -Rf /tmp/x` | não casa; modo padrão pergunta | ask explícito |
+
+**Pacote C (opcionais não aplicados):** `Read` negado para segredos fora do repositório (`~/.config/gh/**`, `~/.m2/settings.xml`, `~/.docker/config.json`, `~/.netrc`, `~/.gnupg/**`, `*.pem`, `*.key`), que **estende** a lista da ADR-0013 e exige decisão expressa; `ask` para `./mvnw *versions*`, `git clean *` e para a pasta de migrations; `deny` para `rm * --no-preserve-root*`; `deny` exato para `rm -rf /tmp` e `rm -rf /Users`; `permissions.disableBypassPermissionsMode`.
+
+**`JAVA_HOME` por `settings.local.json` ou `sdk env`:** a documentação confirma que um bloco `env` de configuração é escrito no ambiente do processo e alcança todo subprocesso, e que em `settings.local.json` ele vale depois de confiar no workspace; `JAVA_HOME` não está entre as variáveis ignoradas. **Não** documentado: se o init do SDKMAN no `~/.zshrc` o sobrescreve no Bash do Claude Code e se `env` expande `$HOME` (exigiria caminho literal). Decidir só depois do caso 10.

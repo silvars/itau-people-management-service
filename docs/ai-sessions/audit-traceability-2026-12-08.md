@@ -133,6 +133,14 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 - **Novos registros:** Intervenção 7 (candidata), O-25, decisões 44–45, lição L15.
 - **Continua pendente [A]:** G-01 a G-04, G-09, G-14 a G-23 (ver §5); a descrição do PR #11 **não** foi alterada.
 
+## 7.1 Atualização de 2026-12-09, 00:25 (decisões de permissões)
+
+- O autor decidiu o conjunto de regras (00:15) e ele foi aplicado em `.claude/settings.json`; decisões 46–51 no diário e [documento §2.2](../agent-kit/data-and-permissions.md).
+- **G-20 (permissões):** as decisões cobrem `JAVA_HOME`, remoção (R0 mantido), guardas de edição e `.env`. **Seguem sem decisão expressa** o conflito "merge em `deny` (ADR-0013) × `ask` (D3-08)" (`gh pr merge` continua em `ask`, sem aprovação explícita) e as interpretações de `reset --hard`, docker e `curl`/`wget`; a ADR-0013 **não** foi alterada.
+- **Novos registros:** Intervenção 8 (candidata, implementação), O-26, lição L16. A contagem de candidatas passa a 4; a classificação continua do autor.
+- **Validação real no Claude Code: PENDENTE** (casos 1–24; Claude Code ausente, reverificado às 00:18). A regra exata de `JAVA_HOME` depende dela.
+- Continuam pendentes [A] os demais itens do §5; a descrição do PR #11 **não** foi alterada.
+
 ## 8. O que esta auditoria **não** provou
 
 - Não reexecutou testes, clean starts ou o spike das fases anteriores.
