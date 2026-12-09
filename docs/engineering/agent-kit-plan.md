@@ -90,6 +90,7 @@ Legenda: **B** = nasce de baseline observado · **P** = derivada de política/AD
 - **Por que não dividir em `outbox` e `consumers`**: contrato do evento, escrita, relay e consumo evoluem juntos; separar quebraria a visão de ponta a ponta usada ao adicionar qualquer evento.
 - **Verificação**: ITs de atomicidade, broker fora do ar, crash pós-publish, concorrência, duplicata; teste de contrato do envelope. **ADRs**: 0006, 0007, 0008, 0014.
 - **Evolução**: novo broker/adaptador, CDC ou mudança de tópico ⇒ ADR e revisão.
+- **Implementada na 4.3** (`.claude/skills/event-driven-outbox/SKILL.md` + [doc](../agent-kit/event-driven-outbox.md)): fundamentada por um **baseline experimental descartável** (branch `experiment/phase-4-3-outbox-baseline`, não mergeada), revisado por inspeção estática, não por execução — diferente das demais skills (fundamentadas em código já mergeado). **Sem prova de uso em produção**; a 1ª aplicação real fica para a fatia 4.4. Ver [nota da sessão](../ai-sessions/2026-12-09-phase-4-3-outbox-baseline.md).
 
 ### 2.7 `testing-and-verification`
 - **Problema**: testes que espelham a implementação; mocks demais; cobertura "inflada"; agente declara "pronto" sem rodar nada.
