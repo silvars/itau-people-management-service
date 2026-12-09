@@ -52,3 +52,16 @@ Perfis `local` (H2) e `docker`, seed sintético repetível (`db/seed/R__seed_dep
 - **EXE-11 (Kafka no Compose) pendente**; EXE-12 só em parte (modo A não cronometrado isoladamente; `--fresh-m2` não limpa o cache de camadas do Docker).
 - O README **não** foi revisado por humano; a seção de troubleshooting foi escrita a partir das falhas e dos comandos executados, mas nem toda linha foi reproduzida (ex.: porta ocupada e Docker desligado **não** foram provocados).
 - Mesmo agente, mesma sessão, mesmas confundidoras do [baseline](2026-12-08-phase-2-baseline.md).
+
+## Atualização de status — resultado do clean start no repositório real (2026-12-08, posterior)
+
+> Os resultados e limites acima (clone temporário, 6 min 29 s, 52 testes) são os **originais e não foram alterados**; esta seção apenas acrescenta evidências posteriores.
+
+| Verificação posterior | Resultado |
+|---|---|
+| `scripts/verify-clean-start.sh` sobre o GitHub (`main@b33eb28`, Maven vazio, `--with-tests`), pelo agente | **OK 10/10** (testes rápidos, modo local sem Docker, Compose com healthchecks, smoke, limpeza, `verify` com 52 testes). Duração não cronometrada |
+| Mesmo script sobre o commit da revisão (`08bad75`, 66 testes), pelo agente | **OK 10/10** (clone local da branch) |
+| Clean start pelo autor no GitHub (clone limpo, Java 21), relato do autor | **OK**: testes rápidos, perfil local, startup/smoke, Compose com healthchecks, smoke do Compose, limpeza e `mvnw verify` (sem log arquivado) |
+
+- **EXE-09** deixa de ser "pendente no repositório real". **EXE-11 (Kafka no Compose)** continua pendente e **obrigatório** (decisão do autor, [ADR-0016](../adr/0016-execution-modes-local-and-compose.md)). EXE-12 segue parcial (tempos não cronometrados).
+- **Status:** Fase 2b **tecnicamente encerrada e aprovada pelo autor**, junto da Fase 2.

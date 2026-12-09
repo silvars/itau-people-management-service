@@ -126,3 +126,7 @@ Os itens acima **permanecem como foram escritos**; abaixo, o que foi decidido de
 ## E. Hipóteses para a Fase 3 (**não validadas; só entram em skill se a revisão humana as confirmar**)
 
 Apenas como insumo de discussão, a partir da Seção A: (i) agentes em shell novo precisam de `JAVA_HOME` explícito; (ii) smoke test com inspeção de log pega o que testes verdes não pegam (F5/F6); (iii) relatórios de cobertura/mutação expõem código especulativo (F7/F12); (iv) o que o Maven não impede (F11) precisa de teste de arquitetura. **Nenhuma destas é uma skill nem foi aplicada.**
+
+## F. Status de encerramento (2026-12-08, posterior)
+
+Fase 2 **tecnicamente encerrada e aprovada pelo autor**, após a revisão (§B) e o clean start validado por ele no GitHub. Os resultados originais da Seção A e do baseline (47 testes, cobertura 99,5%, PIT 21/22) **permanecem como foram registrados**. Pendências que seguem para a Fase 3/4: regra ArchUnit "interfaces sem domain" (F11), reavaliar `Department.restore` (Fase 4).

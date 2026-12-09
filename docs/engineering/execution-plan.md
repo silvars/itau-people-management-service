@@ -20,8 +20,8 @@ Vale para **toda** fase e todo PR a partir da 2b ([PRD §7A](../prd.md#7a-crité
 |---|---|---|---|
 | 0 | Inspeção e planejamento | — | Relatório, matriz, decisões ([phase-0-report](phase-0-report.md)) ✅ aprovada |
 | 1 | Especificação | — | PRD, SPEC, ADRs, planos, spike ✅ consolidada v0.2 — **aguarda revisão final** |
-| 2 | Baseline **sem skills** | nenhuma (deliberado) | Esqueleto + fatia `Department` ponta a ponta — ✅ **executada; aguarda revisão humana do baseline** |
-| 2b | **Execução local** (H2 + Compose), README, smoke e clean start | nenhuma | ✅ **executada; aguarda revisão** — [sessão](../ai-sessions/2026-12-08-phase-2b-local-run.md) |
+| 2 | Baseline **sem skills** | nenhuma (deliberado) | Esqueleto + fatia `Department` ponta a ponta — ✅ **encerrada e aprovada pelo autor** (revisão aplicada) |
+| 2b | **Execução local** (H2 + Compose), README, smoke e clean start | nenhuma | ✅ **encerrada e aprovada pelo autor** (Kafka no Compose pendente, obrigatório) — [sessão](../ai-sessions/2026-12-08-phase-2b-local-run.md) |
 | 3 | Criação do kit + guardrails essenciais | 1–7, 9 (v1) | Skills v1, `AGENTS.md`, permissões, ArchUnit/Spotless/JaCoCo/CI/gitleaks |
 | 4 | Implementação guiada pelo kit | todas | `Position`, `Employee`, outbox, Kafka, consumidores, API completa |
 | 5 | Endurecimento e prova | `agent-kit-maintenance` | PIT, supply chain, kit-lint/golden tasks, *violation injection* |
@@ -29,7 +29,7 @@ Vale para **toda** fase e todo PR a partir da 2b ([PRD §7A](../prd.md#7a-crité
 
 ## Fase 2 — Baseline sem skills
 
-> **Status (2026-12-08): executada, aguardando revisão do autor.** Evidências: [sessão](../ai-sessions/2026-12-08-phase-2-baseline.md) e [achados](../ai-sessions/baseline-findings.md). Critérios de aceite abaixo: build verde ✅, `POST /departments` contra PostgreSQL real ✅, domínio e aplicação sem framework ✅ (`bannedDependencies`), IT de rollback ✅, cobertura medida ✅, sessão registrada ✅, **lista de achados humanos ⏳ pendente**, commit com `Skills: none` ⏳ **pendente de autorização**. Nada da Fase 3 foi iniciado.
+> **Status (2026-12-08, atualizado ~22:05): Fase 2 (e 2b) tecnicamente encerradas e APROVADAS pelo autor** — revisão do baseline aplicada (PR #5), commits e PRs mergeados, clean start OK no GitHub. Texto original do status abaixo, preservado: **"executada, aguardando revisão do autor."** Evidências: [sessão](../ai-sessions/2026-12-08-phase-2-baseline.md) e [achados](../ai-sessions/baseline-findings.md). Critérios de aceite abaixo: build verde ✅, `POST /departments` contra PostgreSQL real ✅, domínio e aplicação sem framework ✅ (`bannedDependencies`), IT de rollback ✅, cobertura medida ✅, sessão registrada ✅, **lista de achados humanos ⏳ pendente**, commit com `Skills: none` ⏳ **pendente de autorização** *(estes dois itens, no texto original, foram cumpridos depois: revisão registrada em `baseline-findings` §B e commits autorizados — ver `AI_USAGE.md` §3.1)*. Nada da Fase 3 foi iniciado.
 
 - **Objetivo**: ter código real e inspecionável feito por agente *sem* skills, para observar falhas reais; criar o esqueleto mínimo.
 - **Pré-requisitos**: revisão final do autor da Fase 1 consolidada. ✅ já atendidos: Java 21 instalado (SDKMAN; padrão da máquina segue 17 — usar `sdk use java 21.0.13.1+2-tem` ou `.sdkmanrc`), Docker daemon ativo, **spike do Boot 4.2.0 concluído** ([evidência](spikes/boot-4.2-spike.md)).
@@ -44,6 +44,8 @@ Vale para **toda** fase e todo PR a partir da 2b ([PRD §7A](../prd.md#7a-crité
 - **Não faz**: ArchUnit, CI, skills, eventos.
 
 ## Fase 3 — Criação do kit + guardrails essenciais
+
+> **Plano detalhado: [phase-3-plan.md](phase-3-plan.md) — APROVADO COM AJUSTES pelo autor (2026-12-08, ~22:13); execução por fatia, cada operação Git/GitHub com instrução explícita.** *(Texto original: "proposta, aguardando liberação explícita do autor. Nada da Fase 3 foi iniciado.")* Hoje *(22:25)*: **Etapa A commitada (`14196c1`) e publicada em `docs/phase-3-plan-approval`, PR não criado; revisão aprovada em conteúdo com ajustes ainda sem commit; fatia 3.1 não iniciada.** *(Texto de ~22:13, histórico: "Etapa A em revisão".)* A seção 0 do plano prevalece sobre o texto abaixo.
 
 - **Objetivo**: transformar achados reais (e ADRs) em skills v1 e travas automáticas.
 - **Arquivos**: `.claude/skills/{architecture-boundaries,domain-modeling,application-use-cases,persistence-and-migrations,api-contract,testing-and-verification,secure-data-handling}/SKILL.md`; `docs/agent-kit/{README,<skill>}.md`; `AGENTS.md`, `CLAUDE.md`; `.claude/settings.json`; `.github/{workflows/ci.yml,PULL_REQUEST_TEMPLATE.md}`; `.githooks/pre-commit`; ArchUnit; Spotless; JaCoCo; enforcer; gitleaks; `scripts/{check-migrations-immutable,kit-lint}`; `agent-kit-maintenance` ao final.

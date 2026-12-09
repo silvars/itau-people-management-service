@@ -153,16 +153,16 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Agent Engineering Kit
 
-**Ainda não criado** (Fase 3, depois da revisão do baseline). Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
+**Ainda não criado.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Nenhuma fatia foi implementada e nenhuma skill existe; cada skill só será criada depois de vinculada a um fundamento revisado pelo autor. Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
 
 ## Estado do projeto
 
 | Item | Estado |
 |---|---|
 | Esqueleto Maven (5 módulos), Java 21 verificado pelo build | ✅ |
-| `POST /departments` (domínio, caso de uso, JPA, REST, erros RFC 9457) | ✅ baseline, **revisão humana pendente** |
+| `POST /departments` (domínio, caso de uso, JPA, REST, erros RFC 9457) | ✅ Fase 2 encerrada e aprovada (baseline revisado) |
 | Modo local (H2) e modo Compose (API + PostgreSQL), smoke e validação de clone | ✅ ([evidência](docs/ai-sessions/2026-12-08-phase-2b-local-run.md)) |
-| Kafka no Compose, Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
-| CI, ArchUnit, Spotless, skills do kit | ⏳ Fases 3 e 5 |
+| Kafka no Compose (**obrigatório** no Compose completo), Outbox, eventos, colaboradores, cargos | ⏳ Fase 4 |
+| ArchUnit, Spotless, gates de cobertura (fatia 3.1); CI, hooks (3.2); `AGENTS.md` (3.3); skills e `kit-lint` (3.4–3.5) | ⏳ Fase 3 aprovada por fatias; **nenhuma iniciada** |
 
 Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md).

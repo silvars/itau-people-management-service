@@ -1,0 +1,243 @@
+# Plano da Fase 3 — Kit de engenharia com agentes + salvaguardas essenciais
+
+> **Status (2026-12-08, ~22:13): APROVADO COM AJUSTES pelo autor; execução por fatia, com autorização explícita para **cada** operação Git/GitHub.** Nenhuma fatia foi implementada; a **Etapa A (correções documentais)** está em revisão. *(Texto de ~22:13, histórico.)*
+> **Atualização (22:25):** Etapa A commitada como `14196c1` e publicada em `docs/phase-3-plan-approval` (autorização de 22:18 para commit e push); **PR não criado**; revisão documental **aprovada em conteúdo, com ajustes** (§0.10–0.11, aplicados no working tree **sem commit**); **fatia 3.1 não iniciada**.
+> *Texto original do status, preservado:* "PROPOSTA. Nada deste plano foi iniciado. A Fase 2 está encerrada e aprovada pelo autor (2026-12-08). A implementação só começa após liberação explícita do autor."
+> **Precedência:** a seção **0** (ajustes do autor) e a **§8.1** (resolução das decisões) prevalecem sobre o texto original das demais seções, que foi **mantido** para preservar o histórico da proposta. Base: [execution-plan](execution-plan.md), [agent-kit-plan](agent-kit-plan.md), [safeguards-strategy](safeguards-strategy.md), [ADR-0011](../adr/0011-agent-engineering-kit.md), [ADR-0012](../adr/0012-automated-safeguards.md), [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md).
+
+## 0. Ajustes e condições do autor (2026-12-08) — prevalecem
+
+### 0.1 Regras de autorização (D3-08)
+- O agente **pode**: preparar alterações, executar testes e comandos locais, apresentar diffs e reunir evidências.
+- O agente **não faz**, sem instrução **explícita do autor para aquela operação**: `commit`, `push`, `tag`, criação de PR e `merge`.
+- A aprovação deste plano **não** é autorização retroativa nem automática para essas operações. Cada fatia é apresentada para revisão antes da próxima; **não há avanço automático**.
+
+### 0.2 O que mudou em relação à proposta original
+| Tema | Proposta original | Decisão do autor | Efeito |
+|---|---|---|---|
+| Aceite das ADRs (D3-01) | aceitar após ler 0015/0016/0017 | **Não** marcar como definitivamente aceitas; o autor revisa pessoalmente 0015, 0016 e 0017 antes da aprovação final | ADRs permanecem `Proposta`; skills citam ADRs sem declará-las aceitas |
+| Kafka (D3-02) | (a) fatia 4.5 | Confirmado: Kafka no Compose **e** smoke de eventos **na 4.5**; **não antecipar** | Nada de Kafka na Fase 3 |
+| Formatação (D3-03) | google-java-format, commit isolado | Aprovado; commit **isolado**, sem mudança funcional; preservar rastreabilidade do baseline | Ver 3.1 |
+| Proteção de `main` (D3-04) | agente aplica via `gh api` | **Autor** configura pela UI do GitHub; o agente **não** altera a proteção por API | O agente apenas lista os nomes dos checks quando existirem |
+| Sonar (D3-05) | informativo | Informativo; **gitleaks e verificação de dependências com critérios explícitos e bloqueantes no CI** | §0.4 |
+| Ferramenta de IA (D3-06) | registrar a real | Registrar a ferramenta **realmente usada** por sessão; **nenhuma** validação declarada no Claude Code (ou outra) sem evidência de execução | §0.6 |
+| Pre-commit (D3-07) | degradar com aviso | Aviso permitido se faltar ferramenta local; **gates obrigatórios no CI** | 3.2 |
+| PIT (D3-09) | informativo | Informativo **até a Fase 5** | sem mudança |
+| `Department.restore` (D3-10) | manter até a Fase 4 | Manter; **não alterar o baseline antecipadamente** | sem mudança |
+
+### 0.3 Sequência obrigatória
+1. **Etapa A — correções documentais** → apresentar arquivos, resumo, diff completo, validações e pendências → **aguardar autorização explícita** para commit/PR.
+2. **Etapa B — fatia 3.1 somente** (ArchUnit, Spotless/google-java-format em commit isolado, JaCoCo G1–G3) → apresentar diff, comandos e resultados, **impacto sobre o baseline**, limitações e decisões pendentes → **parar** e aguardar revisão/autorização.
+3. 3.2 (CI, hooks, templates) → 3.3 (`AGENTS.md`, `settings.json`) → 3.4 (skills e documentação) → 3.5 (`kit-lint`, `agent-kit-maintenance`). Cada fatia independente, verificável, **apresentada para revisão antes da próxima**.
+
+### 0.4 Critérios explícitos de segurança no CI (D3-05)
+A segurança **não** depende de análise informativa. Critérios (todos **bloqueantes**, jobs `quality`/`security`):
+
+| Controle | Critério de reprovação | Exceção permitida |
+|---|---|---|
+| **gitleaks** (PR: commits do PR; `main`: histórico completo) | **Qualquer** achado | Só via `.gitleaks.toml` com comentário de justificativa + issue; revisão humana |
+| **dependency-review** (PR) | Dependência nova ou alterada com vulnerabilidade de severidade **alta ou crítica** | Lista de exceções com justificativa e prazo |
+| **Trivy** (sistema de arquivos: vulnerabilidades, segredos e *misconfiguration* de `Dockerfile`/`docker-compose.yml`) | Achado **HIGH ou CRITICAL** (vulnerabilidades com correção disponível; segredo/misconfig sempre) | `.trivyignore` com justificativa + issue |
+| **Dependabot** | Informativo (abre PRs de atualização, inclusive de segurança) | — |
+| **SonarCloud** | **Informativo** (não bloqueia; falsos positivos marcados pelo autor na UI) | — |
+
+Os nomes finais dos checks (`build-test`, `quality`, `security`, `clean-start`, …) serão informados ao autor quando existirem, para que ele os marque como obrigatórios na UI.
+
+### 0.5 Condição de aceite do kit — fundamentação obrigatória (antes de criar as sete skills)
+Nenhuma skill é criada antes de o **autor revisar** `docs/agent-kit/foundations.md` (primeiro passo da 3.4), que vincula **cada** skill a ≥ 1 fundamento de, pelo menos, um destes tipos: **(P)** problema real observado no desenvolvimento · **(R)** regra arquitetural estabelecida · **(N)** necessidade verificável do projeto. Fundamentos já disponíveis (rascunho; sem skill criada):
+
+| Skill | Fundamentos (tipo → evidência no repositório) |
+|---|---|
+| `architecture-boundaries` | **R** ADR-0002/0003 · **P** F11 (Maven não impede `interfaces → domain`) |
+| `domain-modeling` | **R** ADR-0002, ADR-0017 · **P** Intervenção 4 (domínio deve lançar o conflito), F12/§B.4 (não testar o que o contrato não exige) |
+| `application-use-cases` | **R** ADR-0015, ADR-0017 · **P** F5 (`@Lazy`), O-3 (limitações verificadas por experimento) |
+| `persistence-and-migrations` | **R** ADR-0005 (imutabilidade) · **P** F9, F10 · **N** divergência H2×PostgreSQL (spike §3.1), ADR-0015 L6 (`saveAndFlush`) |
+| `api-contract` | **R** ADR-0009, ADR-0017 · **P** F6 (`instance` ausente), O-4 (advice conflitante) |
+| `testing-and-verification` | **P** F4, F5, F7, G1, Int3 · **R** ADR-0010, ADR-0016 (H2 não é prova) · **N** clean start (EXE-09) |
+| `secure-data-handling` | **P** O-18 (Sonar S2068), incidente de autorização (AI_USAGE §3.1) · **R** ADR-0013 |
+| `agent-kit-maintenance` | **N** o kit envelhece e precisa de revisão/manutenção verificável (ADR-0011 item 7). **Sem falha real observada** — registrada como "derivada de política/necessidade", não como falha |
+
+### 0.6 Condição de aceite — conteúdo de cada skill
+Cada `SKILL.md` (e seu `docs/agent-kit/<skill>.md`) documenta, com conteúdo real e não só títulos: **(1)** problema que resolve; **(2)** escopo e **quando aplicar** (e quando **não**); **(3)** relação com outras skills; **(4)** regras e **exemplos concretos** (trechos/arquivos reais do repositório); **(5)** **como validar o uso** (comandos/testes executáveis); **(6)** **como evoluir e manter**. Mantém também o bloco de **fundamentação** (§0.5) e os 14 itens do AGENT_EXECUTION §6 no documento de projeto.
+
+### 0.7 `kit-lint` valida conteúdo, não só existência (3.5)
+| Grupo | O que valida |
+|---|---|
+| **Estrutura** | frontmatter portável; `name` = pasta; seções obrigatórias presentes, **não vazias** e com tamanho mínimo; tamanho máximo; índice completo |
+| **Conteúdo** | cada regra tem exemplo; exemplos apontam para arquivos/símbolos que **existem** (busca); "como validar" cita comando que existe (alvo do `Makefile`, módulo Maven, script); bloco de fundamentação com ≥ 1 evidência de tipo P/R/N |
+| **Referências** | links, ADRs, caminhos, scripts e IDs de achados (`F#`, `O-#`, `Int#`, `L#`) **resolvem**; commits citados existem (`git cat-file`) |
+| **Consistência** | relações entre skills **simétricas**; skills listadas em `docs/agent-kit/README.md`, `AGENTS.md` e na pasta batem; `settings.json` com os `ask`/`deny` exigidos; skills não repetem versões do `pom.xml`; **todo registro de "falha da v1" no CHANGELOG exige evidência vinculada e existente** (anti-fabricação) |
+
+O `kit-lint` terá **testes com fixtures ruins** (seção vazia, referência quebrada, relação assimétrica, falha sem evidência) que **precisam falhar**; sem isso o lint não é considerado verificado.
+
+### 0.8 `agent-kit-maintenance`
+Orienta a **revisão e manutenção** do kit: quando criar/alterar/aposentar uma skill, checklist (evidência → regra automática possível? → escopo → exemplos reais → validação → CHANGELOG → `kit-lint` → registro no `AI_USAGE.md`), e como registrar uma falha **real** como evidência de evolução. **Não cria registros fictícios**: o histórico de falhas da v1 só existirá quando ocorrerem de fato (Fase 4 em diante).
+
+### 0.9 Registro de ferramenta por sessão (D3-06)
+Cada sessão registra a ferramenta e o modelo **efetivamente** usados. A carga das skills só é declarada verificada na ferramenta em que houver **evidência de execução**; do contrário, fica **pendente**. Nenhuma validação no Claude Code é afirmada sem evidência fornecida.
+
+### 0.10 Validação das regras da 3.1 × validação sistemática da Fase 5 (ajuste do autor, 22:25)
+
+São duas validações **distintas**; nenhuma está concluída (nada foi executado).
+
+**Fatia 3.1 — validação local obrigatória** (executada pelo agente, no working tree, sem CI):
+1. Cada regra arquitetural nova tem um **teste** que demonstra o comportamento esperado (passa no baseline corrigido).
+2. Quando aplicável, faz-se uma **violação controlada** da regra (ex.: `import` proibido em `domain`; `interfaces` importando `domain`; formatação fora do padrão; remoção de teste para derrubar a cobertura).
+3. A violação **faz o teste ou o build falhar** (o agente registra o comando e o trecho real da falha).
+4. A alteração é **revertida**.
+5. O baseline corrigido **volta a passar** (`./mvnw verify`, comando e resultado registrados).
+6. Comandos e resultados **reais** vão para a nota de sessão da 3.1, numa tabela *regra → violação → comando → falha esperada → resultado real*. As colunas de resultado só são preenchidas **após** a execução. A violação **não** é commitada (D3-08).
+Aceite da 3.1: tabela completa e baseline verde; **não** se declara regra "validada" antes da linha correspondente ter resultado real.
+
+**Fase 5 — validação sistemática:** incorporar essas violações controladas ao mecanismo automatizado de verificação previsto para a fase ([safeguards §4](safeguards-strategy.md), [ADR-0012](../adr/0012-automated-safeguards.md) item 7) e garantir que sejam **reproduzíveis no CI**, no escopo aprovado da Fase 5. A 3.1 **não** substitui a Fase 5, e a Fase 5 **não** dispensa a validação local da 3.1.
+
+### 0.11 Gate de segurança do Trivy verificável (ajuste do autor, 22:25; pré-requisito da 3.2)
+
+Documentar critérios não basta. Antes de declarar o gate de segurança implementado, o agente **valida a configuração e os comandos reais do CI** e registra o resultado. Itens abaixo são **requisitos de verificação**, não resultados; **nada foi executado** e o Trivy **não está instalado** localmente. Versões e sintaxe de opções só entram nos documentos depois de verificadas na documentação oficial (lição O-1).
+
+| # | O que confirmar (com execução real) | Ponto de atenção já identificado |
+|---|---|---|
+| T1 | **Scanners** executados (`vuln`, `secret`, `misconfig`) e por quê | O critério do §0.4 mistura "HIGH/CRITICAL com correção" e "segredo/misconfig sempre" |
+| T2 | **Escopo**: arquivos (`fs` na raiz, exclusões justificadas, ex.: `target/`) e **imagens** (a imagem da API construída pelo `Dockerfile`: dentro ou fora do escopo da 3.2?) | A decisão de incluir ou não a imagem é do autor; fica explícita antes da implementação |
+| T3 | O critério **HIGH/CRITICAL com correção disponível** é **realmente aplicado**: severidade, `exit code` e filtro de "sem correção" confirmados na execução | Em geral o filtro de severidade vale para todos os scanners; se o mesmo comando filtrar por HIGH/CRITICAL, um segredo ou *misconfiguration* de severidade menor **não** reprovaria, contrariando "sempre". Provável solução: **duas execuções** (vulnerabilidades com filtro; segredo/misconfig sem filtro de severidade). **A confirmar por execução**, não assumido |
+| T4 | Tratamento de **secrets** e **misconfigurations** (`Dockerfile`, `docker-compose.yml`): o que reprova e o que é só aviso | Em conflito com o Sonar (S2068 já tratado, O-18) |
+| T5 | **Exceções**: formato, local e regra de rastreabilidade | Cada exceção exige **justificativa**, **issue/ADR** e **prazo**; um verificador automatizado (script) reprova exceção sem esses campos; vale também para gitleaks (`.gitleaks.toml`) e dependency-review |
+| T6 | **Execução real do comando configurado** e registro de: versão, comando, saída resumida e *exit code*, no baseline limpo | Local via contêiner/binário **só com autorização do autor** (instalar ferramenta ou usar `docker` fora do compose é `ask`) ou no próprio CI |
+| T7 | **Prova negativa controlada**: violações **não commitadas** e revertidas (segredo sintético de padrão conhecido, `misconfig` no `Dockerfile`, dependência vulnerável conhecida) fazem o gate **falhar**; exceção com justificativa suprime; exceção **sem** justificativa é rejeitada | Só vale quando executada; o agente não afirma o resultado antes |
+
+Gitleaks e dependency-review seguem o mesmo princípio (T3, T5–T7 aplicados a cada um). **Status do gate de segurança: Especificado, não executado, não validado.**
+
+## 1. Objetivo e princípio
+
+Transformar o que **realmente aconteceu** no baseline em (a) **travas automáticas** e (b) **skills v1** que orientam o agente, com o kit tratado como entregável central.
+
+**Regra de ouro (ADR-0012): erro real vira teste/regra automática primeiro; só depois, se ainda fizer sentido, texto de skill.** Por isso as salvaguardas vêm **antes** das skills. Nenhuma skill nasce sem evidência rastreável (achado `F#`/`G#`, ocorrência `O-#`, intervenção `Int#`, ou política/ADR marcada como tal).
+
+**Honestidade sobre a prova de uso:** na Fase 3 as skills só **nascem**. O ciclo "execução com a skill → comparação com o baseline → ajuste da skill" acontece na **Fase 4** (fatia `Position` vs. baseline `Department`, tag `baseline/phase-2-department`). O registro de "o que deu errado na v1 das skills" só existirá depois de elas serem usadas. A Fase 3 **não** fabrica esse histórico.
+
+## 2. Ponto de partida (fatos)
+
+| Item | Estado |
+|---|---|
+| Baseline `Department` (tag `baseline/phase-2-department`), revisão posterior, 66 testes, cobertura 99,5% | ✅ aprovado |
+| Execução local (H2) e Compose (API + PostgreSQL), clean start OK no GitHub | ✅ aprovado |
+| ADRs 0001–0017 | todas **Proposta** (aceite formal pendente — decisão D3-01) |
+| `.github/` (CI, templates, dependabot) | **não existe** |
+| Proteção de branch em `main` | **não protegida** |
+| SonarCloud (análise automática) | ativo nos PRs; reprovou S2068 uma vez (corrigido); 3 falsos positivos `plsql` na V1 |
+| `gitleaks`, `trivy`, `shellcheck` locais | **ausentes** |
+| Formatação (Spotless/google-java-format) | não configurada; **simulação: reformataria 20 de 49 arquivos Java** (96+/42−), mudança só de estilo |
+| Skills, `AGENTS.md`, `.claude/` | **não existem** |
+
+## 3. Evidência de entrada → destino (rastreabilidade)
+
+Cada linha: o que o baseline mostrou → **trava automática** (T) e/ou **skill/instrução** (S).
+
+| Evidência real | Trava (T) | Skill / `AGENTS.md` (S) |
+|---|---|---|
+| F11 `interfaces` enxerga `domain` por transitividade | ArchUnit: `interfaces` ⊄ `domain` | `architecture-boundaries` |
+| Int4 + ADR-0017 (quem lança/traduz/converte erro) | ArchUnit; `ProblemCodeTest` (já existe) | `application-use-cases`, `api-contract`, `domain-modeling` |
+| ADR-0015 L1–L10 (transação por marcador; exceção verificada comita; nesting) | ArchUnit: marcador único, não-`final`, sem dependência entre casos de uso, `execute` sem exceção verificada | `application-use-cases` |
+| F5 avisos de subida (injeção antecipada) | *(teste de log: avaliar custo)* | `testing-and-verification` (inspecionar o log do smoke) |
+| F6 `instance` ausente (desvio spec↔código) | testes de contrato (já cobrem) | `api-contract` |
+| F9/F10 migrations (numeração, `timestamptz`), L6 `saveAndFlush`, divergência H2 | script **migrations-imutáveis** | `persistence-and-migrations` |
+| F7/F12, Int3 (afirmar "sem uso" sem buscar) | JaCoCo G1–G3; PIT informativo | `testing-and-verification`; regra em `AGENTS.md` |
+| F4 Java 21 / F1–F2 shell / F8 `~/.m2` / G1 bash 3.2 | enforcer (já existe); `shellcheck` | `AGENTS.md` (ambiente, `JAVA_HOME` em shell novo), `testing-and-verification` |
+| O-18 senha literal no compose (Sonar S2068) | **gitleaks**; Sonar; (já corrigido) | `secure-data-handling` |
+| Incidente de autorização (AI_USAGE §3.1) | `.claude/settings.json` (`ask` em push/PR); PR template | `AGENTS.md` (regra: só commit/push/PR/merge sob instrução), `secure-data-handling` |
+| Spike O-3/O-4 (afirmações sobre biblioteca sem teste) | — | `AGENTS.md`: "afirmação sobre biblioteca/banco exige teste executável" |
+| Kit envelhece | **kit-lint** | `agent-kit-maintenance` |
+
+## 4. Fatias (um PR por fatia, merge humano, em ordem)
+
+> Em nenhuma fatia a skill sendo criada é usada para construí-la. Ao fim da 3.5, `agent-kit-maintenance` é aplicada **uma vez** à revisão do próprio kit (registrada).
+
+### 3.1 — Salvaguardas no build (`./mvnw verify`)
+- **ArchUnit** (módulo `app`, regras abaixo), **Spotless** (google-java-format) com **um** commit isolado de reformatação (20/49 arquivos), **JaCoCo G1–G3** bloqueando (G1/G2 ≥ 90% linhas e ≥ 80% ramos por módulo, só testes do módulo; G3 ≥ 80% agregado; valores atuais: `domain` 100% linhas / 96% ramos, `application` 100%/100%, agregado 99,5%), PIT **informativo**.
+- **Regras ArchUnit**: (1) `domain` sem Spring/Jakarta/JPA (redundante ao Maven, como rede dupla); (2) `application` sem Spring/Jakarta; (3) **`interfaces` ⊄ `domain`**, `interfaces` ⊄ `infrastructure`, `infrastructure` ⊄ `interfaces`; (4) camadas (hexagonal); (5) casos de uso em `..usecase..`: exatamente um marcador, não-`final`, sem depender de outro caso de uso, `execute` sem exceção verificada; (6) exceções de `domain`/`application` estendem `RuntimeException`; (7) `@Transactional` e entidades JPA só em `infrastructure`; (8) sem ciclos entre módulos de negócio (`organization` ↛ `employee`); (9) portas de repositório são interfaces.
+- **Aceite**: verde no baseline atual; **cada regra provada uma vez por violação injetada e revertida** (registrado); gates reprovam se a cobertura cair (provado). *(A prova sistemática com CI é a Fase 5.)* **[Esclarecido, §0.10: validação local obrigatória na 3.1 = teste + violação controlada + falha observada + reversão + baseline verde + comandos e resultados reais; a validação sistemática reproduzível no CI é da Fase 5. Nada disso foi executado.]**
+
+### 3.2 — CI e processo **[critérios de segurança explícitos, §0.4]**
+- **Antes de declarar o gate de segurança implementado**, executar a verificação do §0.11 (Trivy, gitleaks e dependency-review com comandos reais).
+- GitHub Actions: `build-test` (Temurin 21, `./mvnw verify`), `quality` (Spotless, gitleaks, migrations-imutáveis, shellcheck), `clean-start` (`scripts/verify-clean-start.sh`, EXE-09), `security` (dependency-review; Trivy do sistema de arquivos), `mutation` (PIT, **não bloqueante**). Dependabot, PR template (skills usadas, evidência, intervenções, ADR afetada), `CODEOWNERS`.
+- Scripts: `scripts/check-migrations-immutable.sh`, `scripts/install-hooks.sh` + `.githooks/pre-commit` (Spotless, gitleaks e checagens rápidas; **degrada com aviso** se a ferramenta não estiver instalada; o CI é a verdade).
+- **Aceite**: CI verde num PR; `clean-start` roda no CI; a proteção de `main` (checks obrigatórios + 1 revisão humana + sem *force push*) **só é aplicada com autorização** (decisão D3-04). **[Ajustado, §0.2: o autor configura pela UI; o agente não altera a proteção por API.]**
+
+### 3.3 — Instruções e permissões do agente
+- `AGENTS.md` curto (comandos, mapa de módulos, ambiente Java 21, regras absolutas: dados sintéticos, "afirmar exige evidência/busca", "versões só após verificar", "commit/push/PR/merge só sob instrução") e `CLAUDE.md` com `@AGENTS.md`.
+- `.claude/settings.json` (menor privilégio, ADR-0013): `allow` build/testes locais e `git` local; `ask` para `git push`, `gh pr create`, `docker` fora do compose, dependências novas **[ampliado, §0.1: também `git commit`, `git tag` e `gh pr merge`, pois cada operação exige instrução explícita]**; `deny` leitura de `.env*`/segredos, `push --force`, `rm -rf` fora do repo, rede externa por shell, merge, deploy. Limite honesto documentado: `deny` de Bash **não é fronteira de segurança**.
+- **Aceite**: `kit-lint` verifica a presença dos `deny` obrigatórios; documento "dados que nunca chegam ao modelo / permissões" no kit.
+
+### 3.4 — Skills v1 (7) + documentação do kit **[condicionado ao gate de fundamentação, §0.5–0.6]**
+Skills: `architecture-boundaries`, `domain-modeling`, `application-use-cases`, `persistence-and-migrations`, `api-contract`, `testing-and-verification`, `secure-data-handling` (formato portável `.claude/skills/<nome>/SKILL.md`, ≤ ~150 linhas, **apontam** para ADRs/`pom.xml`/código real, não copiam).
+Para **cada** uma: `docs/agent-kit/<skill>.md` com os **14 itens** do AGENT_EXECUTION §6 e **CHANGELOG da v1 citando a evidência de origem** (tabela do §3); mais `docs/agent-kit/README.md` (como o time usa, skills **consideradas e não criadas**, checklist de criação/evolução).
+`event-driven-outbox` **não** nasce aqui (baseline controlado do outbox na fatia 4.3).
+- **Aceite**: toda skill com ≥ 1 evidência rastreável (ou marcada "derivada de política"); recorte e conexões justificados; nenhuma versão/ADR copiada em texto.
+
+### 3.5 — `kit-lint` e `agent-kit-maintenance` **[ampliado, §0.6–0.8]**
+- `scripts/kit-lint.py` (stdlib; roda no CI e no pre-commit): frontmatter portável, `name` = pasta, `description`, links/ADRs/caminhos/comandos citados existem, tamanho máximo, `settings.json` com `deny`, índice de skills completo.
+- `agent-kit-maintenance` (skill 9): como criar/alterar/aposentar skill; aplicada **uma vez** à revisão do kit.
+- **Verificação de carga**: listar as skills no **Copilot CLI** (nova sessão, registrado) e pelo autor no **Claude Code** (registrado como "verificado pelo autor"); sem isso o item fica **pendente**, não "concluído".
+- **Aceite**: `kit-lint` verde no CI; evidência de carga registrada com a ferramenta real.
+
+## 5. Critérios de aceite da fase
+
+1. `./mvnw verify` roda ArchUnit + Spotless + JaCoCo (G1–G3), verde no baseline; regras provadas por violação injetada.
+2. CI (build-test, quality, clean-start, security) verde; EXE-09 automático.
+3. `AGENTS.md`, `.claude/settings.json`, PR template, hooks e `kit-lint` presentes e verificados.
+4. 7 skills + `agent-kit-maintenance`, cada uma com doc de 14 itens e CHANGELOG com evidência de origem.
+5. `AI_USAGE.md` (§1 setup, §2 divisão, §5 evolução), matriz e `docs/ai-sessions/` atualizados **só com fatos**; autorizações de commit/push/PR/merge registradas.
+6. **Nenhuma** skill usada para gerar código de produto; fim da fase = **gate humano** (você revisa antes da Fase 4).
+7. *(Ajuste do autor)* Cada skill com fundamento P/R/N revisado pelo autor **antes** de existir, conteúdo mínimo do §0.6 e `kit-lint` de conteúdo (§0.7) provado por fixtures que falham.
+8. *(Ajuste do autor)* gitleaks, dependency-review e Trivy com critérios bloqueantes do §0.4 **e verificados por execução real (§0.11)**; Sonar informativo.
+9. *(Ajuste do autor)* Nenhuma operação Git/GitHub sem instrução explícita; evidências de sessão com a ferramenta real; sem validação declarada em ferramenta sem evidência.
+
+## 6. Fora do escopo da Fase 3
+
+`Position`/`Employee`, outbox, Kafka (app e Compose — **confirmado pelo autor: fatia 4.5, não antecipar**) e smoke de eventos, *golden tasks* e *violation injection* em CI (Fase 5), skill `event-driven-outbox` (4.3), PIT bloqueante, Dockerfile/Compose novos, qualquer reescrita do baseline.
+
+## 7. Riscos
+
+| Risco | Mitigação |
+|---|---|
+| Reformatação de 20 arquivos polui o diff | commit **isolado** `style:` sem mudança de comportamento; testes antes/depois |
+| Skills especulativas (sem evidência) | tabela do §3; `kit-lint` exige "origem" no CHANGELOG |
+| Regras ArchUnit com falso positivo bloqueando trabalho | exceção só com comentário + issue/ADR (safeguards §5) |
+| CI lento (Testcontainers + clean-start) | jobs paralelos; `clean-start` só em PR/`main`; PIT fora do caminho crítico |
+| Skills não carregarem na ferramenta do autor | verificação explícita nas duas ferramentas; item pendente se não verificado |
+| Eu agir além do autorizado (já ocorreu, AI_USAGE §3.1) | `ask` no `settings.json`; commit/push/PR/merge só sob instrução explícita |
+| Sonar automático gera falsos positivos que não dá para suprimir por arquivo | marcação manual na UI (autor) ou tratá-lo como informativo |
+
+## 8. Decisões que preciso de você antes de começar *(recomendações originais do agente, preservadas; resolução em §8.1)*
+
+| ID | Decisão | Recomendação |
+|---|---|---|
+| **D3-01** | Marcar as ADRs 0001–0017 como **Aceita**? (as skills as referenciam) | Aceitar após sua leitura de 0015, 0016 e 0017; as demais já foram aprovadas na Fase 1 |
+| **D3-02** | **Quando** o Kafka entra no Compose (obrigatório, decisão sua): (a) fatia 4.5, junto do adaptador; (b) já na Fase 3, só como infraestrutura saudável **sem uso** (rotulado), para o clean start já cobrir PostgreSQL + Kafka | (a); se preferir (b), vira fatia 3.2b e o smoke de evento fica para a 4.5 |
+| **D3-03** | Formatador: google-java-format padrão (2 espaços, o estilo atual) com reformatação isolada | Sim |
+| **D3-04** | Posso configurar a **proteção de `main`** (checks obrigatórios, 1 revisão humana, sem *force push*) via `gh api`, ou prefere configurar na UI? | Você autoriza e eu aplico; checks obrigatórios: `build-test`, `quality`, `clean-start` |
+| **D3-05** | Sonar: obrigatório ou informativo? (3 falsos positivos `plsql`; análise automática não aceita exclusão por arquivo) | Informativo; falsos positivos marcados por você na UI |
+| **D3-06** | Agente das sessões da Fase 4: **Claude Code** (AGENT_EXECUTION) ou **Copilot CLI** (usado até aqui)? Define onde provar a carga das skills e qual `settings.json` é testado | Registrar a ferramenta real por sessão; você verifica a carga no Claude Code |
+| **D3-07** | Pre-commit: **degradar com aviso** se `gitleaks`/`shellcheck` não estiverem instalados (CI obrigatório) ou exigir instalação local? | Degradar |
+| **D3-08** | Autorização de processo: posso **commitar, fazer push e abrir PR por fatia** (nunca mergear), ou quer autorizar a cada passo? | Autorização por fatia, explícita |
+| **D3-09** | PIT segue **informativo** até a Fase 5 (como na ADR-0010)? | Sim |
+| **D3-10** | `Department.restore`: manter até a Fase 4 (proposta) | Sim |
+
+### 8.1 Resolução das decisões (2026-12-08, ~22:13)
+
+| ID | Recomendação original do agente | **Decisão do autor** | Coincide? |
+|---|---|---|---|
+| D3-01 | Aceitar as ADRs 0001–0017 após ler 0015, 0016 e 0017 | **Não** marcar como definitivamente aceitas ainda; o autor revisa pessoalmente 0015, 0016 e 0017 antes da aprovação final; preservar o histórico das decisões anteriores | **Não** (mais conservadora) |
+| D3-02 | Kafka na fatia 4.5 | Compose completo = PostgreSQL + Kafka; H2/local só demonstração; Kafka no Compose e smoke de eventos **na 4.5**, sem antecipar | Sim |
+| D3-03 | google-java-format com reformatação isolada | Aprovado; commit **isolado**, sem alterações funcionais; preservar rastreabilidade do baseline | Sim |
+| D3-04 | Autor autoriza e o agente aplica a proteção via `gh api` | **Não** alterar a proteção por API; o autor configura pela UI | **Não** |
+| D3-05 | Sonar informativo | Sonar informativo; **gitleaks e dependências com critérios explícitos no CI**; segurança não pode depender só de análise informativa | Parcial (adiciona critérios) |
+| D3-06 | Registrar a ferramenta real; autor verifica carga no Claude Code | Registrar a ferramenta **realmente usada**; sem declarar validação em outra ferramenta sem evidência de execução | Sim (reforçado) |
+| D3-07 | Degradar com aviso | Aviso permitido; **gates obrigatórios no CI** | Sim |
+| D3-08 | Autorização por fatia; commit/push/PR sem merge pelo agente | Autorização por fatia, mas **cada operação Git/GitHub exige instrução explícita**; aprovação do plano **não** é autorização retroativa nem automática | **Não** (mais restritiva) |
+| D3-09 | PIT informativo | Informativo até a Fase 5 | Sim |
+| D3-10 | Manter `Department.restore` até a Fase 4 | Manter; não alterar o baseline antecipadamente | Sim |
+
+## 9. Ordem e pontos de revisão
+
+3.1 → 3.2 → 3.3 → 3.4 → 3.5, **um PR por fatia**, cada uma com revisão e merge seus **(ajuste: o agente só abre PR/faz merge sob instrução explícita; ver §0.1 e §0.3)**. Pontos de parada naturais: após 3.1 (travas), após 3.3 (permissões), após 3.5 (kit completo, **gate para a Fase 4**). Registro contínuo (nunca retroativo em lote) em `AI_USAGE.md` e `docs/ai-sessions/`.

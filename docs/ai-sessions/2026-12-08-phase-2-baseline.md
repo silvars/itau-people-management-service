@@ -53,3 +53,11 @@ Nenhuma **durante a implementação** desta fase. O autor deu instruções e fez
 ## Problemas encontrados durante a execução
 
 Lista completa, com como foram detectados e corrigidos: [baseline-findings.md](baseline-findings.md) §A.
+
+## Atualização de status — encerramento da Fase 2 (2026-12-08, posterior)
+
+> Os números e resultados acima são do experimento original e **não foram alterados**.
+
+- **Revisão do baseline** aplicada e mergeada (PR #5): [sessão da revisão](2026-12-08-baseline-review.md), [baseline-findings §B](baseline-findings.md). Tag `baseline/phase-2-department` → `77edd11` preserva o baseline original.
+- **Clean start** (validação posterior): executado pelo agente no repositório real (`main@b33eb28`) e sobre o commit da revisão (`08bad75`), ambos OK 10/10; e **validado pelo autor** no GitHub com clone limpo e Java 21 (relato do autor; sem log arquivado).
+- **Status:** Fase 2 **tecnicamente encerrada e aprovada pelo autor**. Fase 3 não iniciada; aguarda liberação explícita.
