@@ -83,7 +83,7 @@ curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' -
 curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' -H 'API-Version: 2' -d '{}'
 ```
 
-Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio ainda não implementados: `GET/POST/DELETE /employees`, `GET /employees/search`, `POST /positions` (Fase 4).
+Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio: `POST /departments`, `POST /positions` e, a partir da fatia 4.2, `POST/GET /employees`, `GET /employees/search` e `DELETE /employees/{id}` (**testes escritos, ainda não executados**: ver a [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-2-employee.md)). Listagens devolvem `{content, page, size, totalElements, totalPages}` (`page` 0-based, `size` 1–100, padrão 20).
 
 ## Dados de demonstração (seed sintético)
 

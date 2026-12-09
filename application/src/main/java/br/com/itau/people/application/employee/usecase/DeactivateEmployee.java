@@ -1,0 +1,45 @@
+package br.com.itau.people.application.employee.usecase;
+
+import br.com.itau.people.application.employee.EmployeeErrors;
+import br.com.itau.people.application.shared.CommandUseCase;
+import br.com.itau.people.application.shared.ErrorCode;
+import br.com.itau.people.application.shared.IdGenerator;
+import br.com.itau.people.application.shared.NotFoundException;
+import br.com.itau.people.domain.employee.Employee;
+import br.com.itau.people.domain.employee.EmployeeId;
+import br.com.itau.people.domain.employee.EmployeeRepository;
+import br.com.itau.people.domain.shared.DomainException;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+/**
+ * Inativa logicamente um colaborador (RF-03, RN-05). Colaborador já inativo é um sucesso sem
+ * efeito: nada é gravado. Os eventos acumulados pelo agregado ainda não são publicados (fatia 4.4).
+ */
+public class DeactivateEmployee implements CommandUseCase {
+
+  private final EmployeeRepository employees;
+  private final IdGenerator ids;
+  private final Clock clock;
+
+  public DeactivateEmployee(EmployeeRepository employees, IdGenerator ids, Clock clock) {
+    this.employees = employees;
+    this.ids = ids;
+    this.clock = clock;
+  }
+
+  public void execute(UUID employeeId) {
+    try {
+      Employee employee =
+          employees
+              .findById(new EmployeeId(employeeId))
+              .orElseThrow(() -> new NotFoundException(ErrorCode.EMPLOYEE_NOT_FOUND));
+      if (employee.deactivate(ids.next(), clock.instant().truncatedTo(ChronoUnit.MICROS))) {
+        employees.save(employee);
+      }
+    } catch (DomainException e) {
+      throw EmployeeErrors.translate(e);
+    }
+  }
+}

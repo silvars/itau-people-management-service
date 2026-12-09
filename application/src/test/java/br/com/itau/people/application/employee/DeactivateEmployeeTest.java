@@ -1,0 +1,121 @@
+package br.com.itau.people.application.employee;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import br.com.itau.people.application.employee.usecase.DeactivateEmployee;
+import br.com.itau.people.application.shared.ErrorCode;
+import br.com.itau.people.application.shared.IdGenerator;
+import br.com.itau.people.application.shared.NotFoundException;
+import br.com.itau.people.domain.employee.Email;
+import br.com.itau.people.domain.employee.Employee;
+import br.com.itau.people.domain.employee.EmployeeId;
+import br.com.itau.people.domain.employee.EmployeeStatus;
+import br.com.itau.people.domain.employee.EmployeeStatusChangedEvent;
+import br.com.itau.people.domain.employee.PersonName;
+import br.com.itau.people.domain.organization.DepartmentId;
+import br.com.itau.people.domain.organization.PositionId;
+import br.com.itau.people.domain.shared.DomainException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class DeactivateEmployeeTest {
+
+  private static final UUID EMPLOYEE_ID = UUID.fromString("00000000-0000-4000-8000-0000000000a1");
+  private static final UUID EVENT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e2");
+  private static final Instant CREATED = Instant.parse("2026-12-09T15:00:00Z");
+  private static final Instant NOW = Instant.parse("2026-12-10T09:30:00.123456789Z");
+
+  private final InMemoryEmployeeRepository employees = new InMemoryEmployeeRepository();
+  private final IdGenerator ids = () -> EVENT_ID;
+  private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+  private final DeactivateEmployee useCase = new DeactivateEmployee(employees, ids, clock);
+
+  private Employee employee(EmployeeStatus status) {
+    return Employee.restore(
+        new EmployeeId(EMPLOYEE_ID),
+        new PersonName("Ana Souza"),
+        new Email("ana@example.test"),
+        new DepartmentId(UUID.randomUUID()),
+        new PositionId(UUID.randomUUID()),
+        status,
+        CREATED);
+  }
+
+  @Test
+  void deactivatesAnActiveEmployeeAndPersistsTheNewStatus() {
+    employees.save(employee(EmployeeStatus.ACTIVE));
+
+    useCase.execute(EMPLOYEE_ID);
+
+    assertThat(employees.saved).hasSize(1);
+    assertThat(employees.saved.get(0).status()).isEqualTo(EmployeeStatus.INACTIVE);
+  }
+
+  @Test
+  void aTransitionRegistersTheStatusChangedEventOnTheAggregate() {
+    employees.save(employee(EmployeeStatus.ACTIVE));
+
+    useCase.execute(EMPLOYEE_ID);
+
+    assertThat(employees.saved.get(0).pullDomainEvents())
+        .singleElement()
+        .isInstanceOfSatisfying(
+            EmployeeStatusChangedEvent.class,
+            event -> {
+              assertThat(event.eventId()).isEqualTo(EVENT_ID);
+              assertThat(event.occurredAt())
+                  .isEqualTo(Instant.parse("2026-12-10T09:30:00.123456Z"));
+              assertThat(event.previousStatus()).isEqualTo(EmployeeStatus.ACTIVE);
+              assertThat(event.newStatus()).isEqualTo(EmployeeStatus.INACTIVE);
+            });
+  }
+
+  @Test
+  void deactivatingAnInactiveEmployeeSucceedsWithoutSavingOrRegisteringEvents() {
+    int[] saves = {0};
+    InMemoryEmployeeRepository counting =
+        new InMemoryEmployeeRepository() {
+          @Override
+          public void save(Employee employee) {
+            saves[0]++;
+            super.save(employee);
+          }
+        };
+    counting.saved.add(employee(EmployeeStatus.INACTIVE));
+    DeactivateEmployee idempotent = new DeactivateEmployee(counting, ids, clock);
+
+    idempotent.execute(EMPLOYEE_ID);
+
+    assertThat(saves[0]).isZero();
+    assertThat(counting.saved.get(0).status()).isEqualTo(EmployeeStatus.INACTIVE);
+    assertThat(counting.saved.get(0).pullDomainEvents()).isEmpty();
+  }
+
+  @Test
+  void reportsAnUnknownEmployeeAsNotFound() {
+    assertThatThrownBy(() -> useCase.execute(UUID.randomUUID()))
+        .isInstanceOfSatisfying(
+            NotFoundException.class,
+            e -> assertThat(e.code()).isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND));
+  }
+
+  @Test
+  void anUnmappedDomainExceptionIsNotTurnedIntoABusinessError() {
+    DomainException unmapped = new DomainException("regra sem mapeamento") {};
+    InMemoryEmployeeRepository failing =
+        new InMemoryEmployeeRepository() {
+          @Override
+          public void save(Employee employee) {
+            throw unmapped;
+          }
+        };
+    failing.saved.add(employee(EmployeeStatus.ACTIVE));
+
+    assertThatThrownBy(() -> new DeactivateEmployee(failing, ids, clock).execute(EMPLOYEE_ID))
+        .isSameAs(unmapped);
+  }
+}

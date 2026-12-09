@@ -17,8 +17,14 @@ enum ProblemCode {
       HttpStatus.BAD_REQUEST,
       "Versão de API não suportada",
       "A versão solicitada em API-Version não é suportada."),
+  INVALID_PARAMETER(
+      HttpStatus.BAD_REQUEST,
+      "Parâmetro inválido",
+      "Um ou mais parâmetros da requisição são inválidos."),
   RESOURCE_NOT_FOUND(
       HttpStatus.NOT_FOUND, "Recurso não encontrado", "O recurso solicitado não existe."),
+  EMPLOYEE_NOT_FOUND(
+      HttpStatus.NOT_FOUND, "Colaborador não encontrado", "O colaborador solicitado não existe."),
   METHOD_NOT_ALLOWED(
       HttpStatus.METHOD_NOT_ALLOWED,
       "Método não permitido",
@@ -35,6 +41,14 @@ enum ProblemCode {
       HttpStatus.CONFLICT,
       "Cargo já cadastrado",
       "Já existe cargo com este título e nível de senioridade."),
+  EMPLOYEE_EMAIL_ALREADY_REGISTERED(
+      HttpStatus.CONFLICT, "E-mail já cadastrado", "Já existe colaborador com este e-mail."),
+  DEPARTMENT_NOT_FOUND(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      "Departamento não encontrado",
+      "O departamento informado não existe."),
+  POSITION_NOT_FOUND(
+      HttpStatus.UNPROCESSABLE_ENTITY, "Cargo não encontrado", "O cargo informado não existe."),
   UNSUPPORTED_MEDIA_TYPE(
       HttpStatus.UNSUPPORTED_MEDIA_TYPE,
       "Tipo de mídia não suportado",

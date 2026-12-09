@@ -1,11 +1,15 @@
 package br.com.itau.people.interfaces.rest.shared;
 
 import br.com.itau.people.application.shared.ConflictException;
+import br.com.itau.people.application.shared.InvalidParameterException;
 import br.com.itau.people.application.shared.InvalidRequestException;
+import br.com.itau.people.application.shared.NotFoundException;
+import br.com.itau.people.application.shared.ReferenceNotFoundException;
 import java.net.URI;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -60,6 +64,24 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return problem(ProblemCode.valueOf(e.code().name()));
   }
 
+  /** Recurso do caminho inexistente: 404. */
+  @ExceptionHandler(NotFoundException.class)
+  ProblemDetail notFound(NotFoundException e) {
+    return problem(ProblemCode.valueOf(e.code().name()));
+  }
+
+  /** Referência inexistente dentro do corpo: 422. */
+  @ExceptionHandler(ReferenceNotFoundException.class)
+  ProblemDetail referenceNotFound(ReferenceNotFoundException e) {
+    return problem(ProblemCode.valueOf(e.code().name()));
+  }
+
+  /** O valor recebido não é ecoado: a resposta só informa que há parâmetro inválido. */
+  @ExceptionHandler(InvalidParameterException.class)
+  ProblemDetail invalidParameter() {
+    return problem(ProblemCode.INVALID_PARAMETER);
+  }
+
   /** Cobre também NotAcceptableApiVersionException (subclasse). O valor enviado não é ecoado. */
   @ExceptionHandler({InvalidApiVersionException.class, MissingApiVersionException.class})
   ProblemDetail unsupportedVersion() {
@@ -81,6 +103,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpStatusCode status,
       WebRequest request) {
     return respond(ProblemCode.MALFORMED_REQUEST, headers, request);
+  }
+
+  @Override
+  protected ResponseEntity<Object> handleTypeMismatch(
+      TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    return respond(ProblemCode.INVALID_PARAMETER, headers, request);
   }
 
   @Override

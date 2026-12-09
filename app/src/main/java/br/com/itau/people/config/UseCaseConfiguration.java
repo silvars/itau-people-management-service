@@ -1,8 +1,15 @@
 package br.com.itau.people.config;
 
+import br.com.itau.people.application.employee.EmployeeQueries;
+import br.com.itau.people.application.employee.usecase.CreateEmployee;
+import br.com.itau.people.application.employee.usecase.DeactivateEmployee;
+import br.com.itau.people.application.employee.usecase.ListEmployees;
+import br.com.itau.people.application.employee.usecase.SearchEmployeesByDepartment;
 import br.com.itau.people.application.organization.usecase.CreateDepartment;
 import br.com.itau.people.application.organization.usecase.CreatePosition;
 import br.com.itau.people.application.shared.IdGenerator;
+import br.com.itau.people.domain.employee.EmployeeHiringService;
+import br.com.itau.people.domain.employee.EmployeeRepository;
 import br.com.itau.people.domain.organization.DepartmentRegistrationService;
 import br.com.itau.people.domain.organization.DepartmentRepository;
 import br.com.itau.people.domain.organization.PositionRegistrationService;
@@ -52,5 +59,35 @@ class UseCaseConfiguration {
       IdGenerator ids,
       Clock clock) {
     return new CreatePosition(positions, registration, ids, clock);
+  }
+
+  @Bean
+  EmployeeHiringService employeeHiringService(
+      EmployeeRepository employees,
+      DepartmentRepository departments,
+      PositionRepository positions) {
+    return new EmployeeHiringService(employees, departments, positions);
+  }
+
+  @Bean
+  CreateEmployee createEmployee(
+      EmployeeRepository employees, EmployeeHiringService hiring, IdGenerator ids, Clock clock) {
+    return new CreateEmployee(employees, hiring, ids, clock);
+  }
+
+  @Bean
+  DeactivateEmployee deactivateEmployee(
+      EmployeeRepository employees, IdGenerator ids, Clock clock) {
+    return new DeactivateEmployee(employees, ids, clock);
+  }
+
+  @Bean
+  ListEmployees listEmployees(EmployeeQueries queries) {
+    return new ListEmployees(queries);
+  }
+
+  @Bean
+  SearchEmployeesByDepartment searchEmployeesByDepartment(EmployeeQueries queries) {
+    return new SearchEmployeesByDepartment(queries);
   }
 }

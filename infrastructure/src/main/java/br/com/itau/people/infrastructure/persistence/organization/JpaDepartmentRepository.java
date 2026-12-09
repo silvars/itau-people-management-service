@@ -3,6 +3,7 @@ package br.com.itau.people.infrastructure.persistence.organization;
 import br.com.itau.people.domain.organization.CostCenterAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.CostCenterCode;
 import br.com.itau.people.domain.organization.Department;
+import br.com.itau.people.domain.organization.DepartmentId;
 import br.com.itau.people.domain.organization.DepartmentName;
 import br.com.itau.people.domain.organization.DepartmentNameAlreadyRegisteredException;
 import br.com.itau.people.domain.organization.DepartmentRepository;
@@ -41,6 +42,11 @@ class JpaDepartmentRepository implements DepartmentRepository {
   @Override
   public boolean existsByCostCenterCode(CostCenterCode costCenterCode) {
     return jpa.existsByCostCenterCode(costCenterCode.value());
+  }
+
+  @Override
+  public boolean existsById(DepartmentId id) {
+    return jpa.existsById(id.value());
   }
 
   private static DepartmentJpaEntity toEntity(Department department) {

@@ -2,6 +2,7 @@ package br.com.itau.people.infrastructure.persistence.organization;
 
 import br.com.itau.people.domain.organization.Position;
 import br.com.itau.people.domain.organization.PositionAlreadyRegisteredException;
+import br.com.itau.people.domain.organization.PositionId;
 import br.com.itau.people.domain.organization.PositionRepository;
 import br.com.itau.people.domain.organization.PositionTitle;
 import br.com.itau.people.domain.organization.SeniorityLevel;
@@ -35,6 +36,11 @@ class JpaPositionRepository implements PositionRepository {
   @Override
   public boolean existsByTitleAndLevel(PositionTitle title, SeniorityLevel level) {
     return jpa.existsByTitleKeyAndLevel(title.key(), level.name());
+  }
+
+  @Override
+  public boolean existsById(PositionId id) {
+    return jpa.existsById(id.value());
   }
 
   private static PositionJpaEntity toEntity(Position position) {

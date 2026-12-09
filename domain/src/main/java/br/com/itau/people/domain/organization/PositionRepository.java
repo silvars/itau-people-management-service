@@ -6,4 +6,6 @@ public interface PositionRepository {
   void save(Position position);
 
   boolean existsByTitleAndLevel(PositionTitle title, SeniorityLevel level);
+
+  boolean existsById(PositionId id);
 }

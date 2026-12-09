@@ -32,4 +32,15 @@ class ProblemCodeTest {
     assertThat(ProblemCode.DEPARTMENT_NAME_ALREADY_REGISTERED.slug())
         .isEqualTo("department-name-already-registered");
   }
+
+  @Test
+  void statusFollowsTheRuleOfThePathBodyAndParameter() {
+    assertThat(ProblemCode.EMPLOYEE_NOT_FOUND.status()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(ProblemCode.DEPARTMENT_NOT_FOUND.status())
+        .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(ProblemCode.POSITION_NOT_FOUND.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    assertThat(ProblemCode.EMPLOYEE_EMAIL_ALREADY_REGISTERED.status())
+        .isEqualTo(HttpStatus.CONFLICT);
+    assertThat(ProblemCode.INVALID_PARAMETER.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+  }
 }
