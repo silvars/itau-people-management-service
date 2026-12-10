@@ -205,7 +205,7 @@ class CreateEmployeeTest {
     InMemoryEmployeeRepository racing =
         new InMemoryEmployeeRepository() {
           @Override
-          public void save(Employee employee) {
+          public boolean save(Employee employee) {
             throw new EmployeeEmailAlreadyRegisteredException();
           }
         };
@@ -232,7 +232,7 @@ class CreateEmployeeTest {
     InMemoryEmployeeRepository failing =
         new InMemoryEmployeeRepository() {
           @Override
-          public void save(Employee employee) {
+          public boolean save(Employee employee) {
             throw unmapped;
           }
         };

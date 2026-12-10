@@ -86,9 +86,9 @@ class DeactivateEmployeeTest {
     InMemoryEmployeeRepository counting =
         new InMemoryEmployeeRepository() {
           @Override
-          public void save(Employee employee) {
+          public boolean save(Employee employee) {
             saves[0]++;
-            super.save(employee);
+            return super.save(employee);
           }
         };
     counting.saved.add(employee(EmployeeStatus.INACTIVE));
@@ -100,6 +100,29 @@ class DeactivateEmployeeTest {
     assertThat(counting.saved.get(0).status()).isEqualTo(EmployeeStatus.INACTIVE);
     assertThat(counting.saved.get(0).pullDomainEvents()).isEmpty();
     assertThat(eventPublisher.published).isEmpty(); // idempotente: nenhum evento novo
+  }
+
+  /**
+   * Fase 5, gap A2 (decisão D1): quando o repositório sinaliza que outra requisição já aplicou a
+   * mesma mudança ({@code save} devolvendo {@code false}), o caso de uso não deve publicar o evento
+   * de novo — mesma regra de RN-05 que já vale para "já estava inativo", só que descoberta depois
+   * da tentativa de gravação em vez de antes dela.
+   */
+  @Test
+  void losingTheOptimisticRaceToAnotherDeactivationDoesNotPublishAgain() {
+    InMemoryEmployeeRepository racing =
+        new InMemoryEmployeeRepository() {
+          @Override
+          public boolean save(Employee employee) {
+            return false; // outra requisição já aplicou esta mesma mudança (Fase 5, gap A2)
+          }
+        };
+    racing.saved.add(employee(EmployeeStatus.ACTIVE));
+    DeactivateEmployee losingTheRace = new DeactivateEmployee(racing, eventPublisher, ids, clock);
+
+    losingTheRace.execute(EMPLOYEE_ID);
+
+    assertThat(eventPublisher.published).isEmpty();
   }
 
   @Test
@@ -116,7 +139,7 @@ class DeactivateEmployeeTest {
     InMemoryEmployeeRepository failing =
         new InMemoryEmployeeRepository() {
           @Override
-          public void save(Employee employee) {
+          public boolean save(Employee employee) {
             throw unmapped;
           }
         };

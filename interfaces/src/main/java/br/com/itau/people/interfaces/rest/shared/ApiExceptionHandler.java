@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.accept.InvalidApiVersionException;
@@ -92,10 +93,33 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return problem;
   }
 
+  /** Fase 5, gap B2: corpo acima do limite aceito (interceptor na própria camada HTTP). */
+  @ExceptionHandler(PayloadTooLargeException.class)
+  ProblemDetail payloadTooLarge() {
+    return problem(ProblemCode.PAYLOAD_TOO_LARGE);
+  }
+
+  /**
+   * Fase 5.2, gap B4 (RN-11): a mensagem de qualquer exceção — e de qualquer causa dela — pode
+   * carregar dado pessoal (ex.: o "Detail" que um driver de banco ecoa numa violação de unicidade,
+   * se a exceção chegar aqui sem ter sido traduzida por nenhuma camada anterior; o caso típico é um
+   * {@code DataIntegrityViolationException} lançado fora de qualquer caso de uso, onde o embrulho
+   * de {@code UseCaseLoggingInterceptor} não se aplica). Esta classe não importa tipos de
+   * persistência (ADR-0017) e não decide por tipo: suprime a mensagem de **qualquer** exceção
+   * inesperada, sempre, mantendo só o que é seguro para diagnóstico — classe original (no texto do
+   * log), pilha de frames (local do código, nunca dado de usuário) e {@code correlationId} (MDC).
+   */
   @ExceptionHandler(Exception.class)
   ProblemDetail unexpected(Exception e) {
-    log.error("Erro inesperado", e);
+    log.error("Erro inesperado; classe original: {}", e.getClass().getName(), withoutMessage(e));
     return problem(ProblemCode.INTERNAL_ERROR);
+  }
+
+  /** Mesma pilha (local do código), sem mensagem nem causa — a mensagem é o único vetor de PII. */
+  private static Throwable withoutMessage(Throwable original) {
+    Throwable safe = new Throwable("mensagem suprimida (RN-11)");
+    safe.setStackTrace(original.getStackTrace());
+    return safe;
   }
 
   @Override
@@ -120,6 +144,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpStatusCode status,
       WebRequest request) {
     return respond(ProblemCode.UNSUPPORTED_MEDIA_TYPE, headers, request);
+  }
+
+  /** Fase 5, gap B1: nenhum tipo de mídia aceitável pôde ser produzido (ex.: {@code Accept}). */
+  @Override
+  protected ResponseEntity<Object> handleHttpMediaTypeNotAcceptable(
+      HttpMediaTypeNotAcceptableException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    return respond(ProblemCode.NOT_ACCEPTABLE, headers, request);
   }
 
   @Override

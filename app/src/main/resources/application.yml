@@ -116,3 +116,18 @@ logging:
 info:
   people:
     mode: "padrão (PostgreSQL real, sem dados de demonstração)"
+---
+# Fase 5, gap B4 (RN-11): só nos perfis com PostgreSQL real (padrão e docker) — o perfil `local` usa
+# H2, que não reconhece esta propriedade do driver pgjdbc. Suprime o campo `Detail` das mensagens de
+# erro do driver (propriedade `logServerErrorDetail` do PostgreSQL JDBC): sem isso, uma violação de
+# unicidade ecoa o valor da coluna (ex.: `Detail: Key (email)=(ana@exemplo.test) already exists`) no
+# log `org.hibernate.orm.jdbc.error`, antes mesmo de a aplicação traduzir a exceção. A mensagem
+# principal (classe do erro SQL, nome da constraint) continua disponível para diagnóstico.
+spring:
+  config:
+    activate:
+      on-profile: "!local"
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false

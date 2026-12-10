@@ -14,9 +14,10 @@ class InMemoryEmployeeRepository implements EmployeeRepository {
   final List<Employee> saved = new ArrayList<>();
 
   @Override
-  public void save(Employee employee) {
+  public boolean save(Employee employee) {
     saved.removeIf(e -> e.id().equals(employee.id()));
     saved.add(employee);
+    return true;
   }
 
   @Override

@@ -19,6 +19,11 @@ import java.util.UUID;
  * efeito: nada é gravado e nenhum evento é publicado. Numa transição real, publica {@code
  * EmployeeStatusChangedEvent} via Outbox (ADR-0006), depois de gravar o agregado, ainda dentro
  * desta transação (ADR-0015).
+ *
+ * <p>Duas inativações simultâneas do mesmo colaborador (Fase 5, gap A2, decisão D1): a que perde a
+ * corrida recebe {@code false} de {@link EmployeeRepository#save} (a outra já aplicou a mesma
+ * mudança) e também não publica evento — mesma regra de idempotência de RN-05, só que descoberta
+ * depois da gravação em vez de antes dela.
  */
 public class DeactivateEmployee implements CommandUseCase {
 
@@ -44,8 +49,8 @@ public class DeactivateEmployee implements CommandUseCase {
           employees
               .findById(new EmployeeId(employeeId))
               .orElseThrow(() -> new NotFoundException(ErrorCode.EMPLOYEE_NOT_FOUND));
-      if (employee.deactivate(ids.next(), clock.instant().truncatedTo(ChronoUnit.MICROS))) {
-        employees.save(employee);
+      if (employee.deactivate(ids.next(), clock.instant().truncatedTo(ChronoUnit.MICROS))
+          && employees.save(employee)) {
         employee.pullDomainEvents().forEach(eventPublisher::publish);
       }
     } catch (DomainException e) {
