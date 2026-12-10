@@ -8,6 +8,7 @@ set -uo pipefail
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-migrations-immutable.sh"
 DIR="infrastructure/src/main/resources/db/migration"
 V1="$DIR/V1__create_departments.sql"
+EDIT_MARKER="-- editada"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -53,7 +54,7 @@ expect "nenhuma alteração é permitida" 0 main
 
 echo "== staged"
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 git add "$V1"
 expect "edição staged de migration existente" 1 main
 
@@ -66,7 +67,7 @@ git mv "$V1" "$DIR/V1__renamed.sql"
 expect "renomeação staged de migration existente" 1 main
 
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 git add "$V1"
 git show HEAD:"$V1" >"$V1"
 expect "edição staged mesmo com o arquivo restaurado no disco" 1 main
@@ -82,7 +83,7 @@ expect "migration nova staged é permitida" 0 main
 
 echo "== committed"
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 git commit -q -am "edita V1"
 expect "migration existente alterada em commit" 1 main
 
@@ -98,7 +99,7 @@ git commit -q -m "nova migration"
 expect "migration nova em commit é permitida" 0 main
 
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 git commit -q -am "edita V1"
 git show main:"$V1" >"$V1"
 git commit -q -am "restaura conteúdo original de V1"
@@ -106,7 +107,7 @@ expect "alteração desfeita em commit posterior (conteúdo final igual à base)
 
 echo "== não staged"
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 expect "edição apenas no disco, sem staged, não entra no commit" 0 main
 
 echo "== base"
@@ -115,7 +116,7 @@ expect "base inexistente falha de forma segura" 2 refs/heads/nao-existe
 expect "base vazia de commit (zeros) não tem o que comparar" 0 0000000000000000000000000000000000000000
 
 new_repo
-echo "-- editada" >>"$V1"
+echo "$EDIT_MARKER" >>"$V1"
 git add "$V1"
 expect "base inexistente falha mesmo com migration alterada" 2 refs/heads/nao-existe
 
