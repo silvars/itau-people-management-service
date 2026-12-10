@@ -53,12 +53,15 @@ import tools.jackson.databind.ObjectMapper;
  * (nenhuma duplicata entre as instâncias), cada instância processa o seu lote de 10, e ao final
  * todas as 40 linhas estão {@code PUBLISHED} com {@code attempts = 0}. O Kafka real não é usado: a
  * propriedade provada (bloqueio de linhas) é do PostgreSQL; o fluxo com Kafka real já é coberto por
- * {@code OutboxToKafkaFlowIT}.
+ * {@code OutboxToKafkaFlowIT}. {@code initial-delay-ms} em 1 h evita que a execução agendada da 1ª
+ * instância (bean gerenciado pelo Spring) dispare sozinha antes do rendezvous controlado pelo teste
+ * (mesmo achado documentado em {@code OutboxRelayIT}).
  */
 @SpringBootTest(
     properties = {
       "people.outbox.relay.enabled=true",
       "people.outbox.relay.batch-size=10",
+      "people.outbox.relay.initial-delay-ms=3600000",
       "people.outbox.relay.fixed-delay-ms=3600000"
     })
 @Import(OutboxRelayConcurrencyIT.RendezvousPublisherConfig.class)

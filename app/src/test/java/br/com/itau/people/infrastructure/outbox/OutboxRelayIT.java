@@ -30,15 +30,19 @@ import org.springframework.test.annotation.DirtiesContext.ClassMode;
  * pollAndPublish()} diretamente (mesma package: tipo pacote-privado) em vez de esperar o
  * {@code @Scheduled}, para não depender de tempo. Relay desligado por padrão ({@code
  * people.outbox.relay.enabled=false} em `application.yml`); ligado aqui via propriedade de teste,
- * com {@code max-attempts} reduzido para não exigir muitas iterações e com o intervalo do agendador
- * em 1 h (só a execução inicial, com a tabela vazia, acontece), para o relay de fundo não competir
- * com as chamadas diretas dos testes. {@code DirtiesContext}: um contexto em cache manteria o relay
- * agendado vivo e ele continuaria a consumir linhas de outras classes (fatia 4.5).
+ * com {@code max-attempts} reduzido para não exigir muitas iterações e com {@code initial-delay-ms}
+ * e {@code fixed-delay-ms} em 1 h (nenhuma execução agendada acontece na vida desta classe, que
+ * dura segundos), para o relay de fundo não competir — via {@code SELECT ... FOR UPDATE SKIP
+ * LOCKED} — com as chamadas diretas dos testes (achado real: sem {@code initial-delay-ms}, a 1ª
+ * execução agendada dispara no boot do contexto independente de {@code fixed-delay-ms} e pode cair
+ * durante um destes testes). {@code DirtiesContext}: um contexto em cache manteria o relay agendado
+ * vivo e ele continuaria a consumir linhas de outras classes (fatia 4.5).
  */
 @SpringBootTest(
     properties = {
       "people.outbox.relay.enabled=true",
       "people.outbox.relay.max-attempts=2",
+      "people.outbox.relay.initial-delay-ms=3600000",
       "people.outbox.relay.fixed-delay-ms=3600000"
     })
 @Import(OutboxRelayIT.TestMessagePublisherConfig.class)

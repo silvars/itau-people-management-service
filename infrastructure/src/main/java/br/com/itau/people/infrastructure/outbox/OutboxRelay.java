@@ -36,7 +36,13 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Desligado por padrão ({@code people.outbox.relay.enabled=false} em `application.yml`): ativado
  * explicitamente em `application-docker.yml` e nos testes do próprio relay, para não mudar o
- * comportamento dos ITs existentes (que carregam o perfil padrão).
+ * comportamento dos ITs existentes (que carregam o perfil padrão). {@code initial-delay-ms} (padrão
+ * 0, igual ao comportamento anterior) existe só para os ITs do relay poderem suspender a 1ª
+ * execução agendada: sem isso, ela dispara no boot do contexto independente de {@code
+ * fixed-delay-ms} e pode competir, por {@code SKIP LOCKED}, com a chamada direta que o teste faz a
+ * {@link #pollAndPublish()} (falha intermitente observada no CI: linha citada como publicada pelo
+ * teste, mas vista ainda {@code PENDING} na asserção, porque o scheduler a processou primeiro e na
+ * mesma transação de outro thread).
  *
  * <p>Usa {@code JdbcClient} direto (não o repositório JPA de escrita): o Spring Data JPA não
  * expressa {@code SKIP LOCKED} de forma natural/portável; a leitura e a atualização de estado do
@@ -70,7 +76,9 @@ class OutboxRelay {
     this.maxAttempts = maxAttempts;
   }
 
-  @Scheduled(fixedDelayString = "${people.outbox.relay.fixed-delay-ms:500}")
+  @Scheduled(
+      initialDelayString = "${people.outbox.relay.initial-delay-ms:0}",
+      fixedDelayString = "${people.outbox.relay.fixed-delay-ms:500}")
   void pollAndPublish() {
     transactionTemplate.executeWithoutResult(status -> processBatch());
   }
