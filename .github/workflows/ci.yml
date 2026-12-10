@@ -65,7 +65,156 @@ jobs:
           scripts/check-migrations-immutable.sh "$BASE"
       - name: ShellCheck (warning ou pior)
         run: shellcheck --severity=warning scripts/*.sh .githooks/pre-commit
+      - name: Testes de detecção de modo do smoke.sh (L23)
+        run: scripts/test-smoke-mode-detection.sh
       - name: kit-lint (frontmatter, referências e consistência do kit)
         run: python3 scripts/kit-lint.py
       - name: Testes do kit-lint (fixtures positivas e negativas)
         run: scripts/test-kit-lint.sh
+
+  # Mutation testing (PIT), só no domain (Fase 5.3/5.4) — mutationThreshold=90 já configurado no
+  # domain/pom.xml; o próprio comando falha abaixo do limiar. Independente do build-test (não
+  # chama `verify`, só o goal do PIT), roda em paralelo.
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: PIT (mutation testing, domain, threshold 90%)
+        run: ./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false
+      - name: Publicar relatório PIT
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pit-reports
+          path: domain/target/pit-reports/
+          if-no-files-found: ignore
+
+  # Clean Start (Fase 5.4): sobe os dois modos documentados no README — local (H2, sem Docker) e
+  # Compose (API + PostgreSQL + Kafka) — e roda o smoke em cada um. scripts/verify-clean-start.sh
+  # isola o projeto Compose por execução (nome único, confere ausência prévia, limpa só o que
+  # criou; nunca `down -v` genérico nem `docker system prune`). Sem --with-tests: build-test já
+  # roda `./mvnw verify`.
+  clean-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Clean Start (modo local + Compose)
+        run: scripts/verify-clean-start.sh "$(pwd)"
+
+  # Security Hardening (Fase 5.5). Bloqueantes: gitleaks (qualquer achado), Trivy vulnerabilidades
+  # HIGH/CRITICAL com correção disponível (--ignore-unfixed preserva a visibilidade do resto nos
+  # relatórios), Trivy secret/misconfiguration (sempre), conforme safeguards-strategy §2.1.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks — PR (commits introduzidos pelo PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          docker run --rm -v "$(pwd):/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --redact --report-format json --report-path /repo/gitleaks-report.json \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" \
+            /repo
+
+      - name: Gitleaks — push na main (histórico completo)
+        if: github.event_name == 'push'
+        run: |
+          docker run --rm -v "$(pwd):/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --redact --report-format json --report-path /repo/gitleaks-report.json /repo
+
+      - name: Publicar relatório Gitleaks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          if-no-files-found: ignore
+
+      - name: Trivy FS — vulnerabilidades (HIGH/CRITICAL com correção disponível bloqueia)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-dirs: target,validation-logs
+          format: json
+          output: trivy-fs-vuln.json
+
+      - name: Trivy FS — vulnerabilidades sem correção (informativo, não bloqueia)
+        if: always()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '0'
+          skip-dirs: target,validation-logs
+          format: json
+          output: trivy-fs-vuln-unfixed.json
+
+      - name: Trivy FS — segredos e misconfiguration (sempre bloqueia)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          exit-code: '1'
+          skip-dirs: target,validation-logs
+          format: json
+          output: trivy-fs-secret-misconfig.json
+
+      - name: Publicar relatórios Trivy (filesystem)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-fs-reports
+          path: |
+            trivy-fs-vuln.json
+            trivy-fs-vuln-unfixed.json
+            trivy-fs-secret-misconfig.json
+          if-no-files-found: ignore
+
+      - name: Build da imagem (para o Trivy image)
+        run: docker build -t people-app:ci .
+
+      - name: Trivy image — vulnerabilidades (HIGH/CRITICAL com correção disponível bloqueia)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: people-app:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: json
+          output: trivy-image.json
+
+      - name: Publicar relatório Trivy (imagem)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-image-report
+          path: trivy-image.json
+          if-no-files-found: ignore

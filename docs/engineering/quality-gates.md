@@ -27,9 +27,13 @@ Dispara em `pull_request` para `main` e em `push` na `main`. Temurin 21, `./mvnw
 | Job (nome do check) | Conteúdo | Bloqueia |
 |---|---|---|
 | `build-test` | `./mvnw -B verify`: unitários, ArchUnit, ITs (Testcontainers), Spotless, G1/G2/G3; publica os relatórios JaCoCo como artefato | Sim |
-| `quality` | `spotless:check` (feedback sem Docker), testes do script de migrations, migrations imutáveis (base = base do PR, ou `before` do push), ShellCheck | Sim |
+| `quality` | `spotless:check` (feedback sem Docker), testes do script de migrations, migrations imutáveis (base = base do PR, ou `before` do push), ShellCheck, testes de `scripts/smoke.sh --mode` (L23), `kit-lint` e seus testes | Sim |
+| `mutation` *(Fase 5.4)* | `./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false`, `mutationThreshold=90`; publica `domain/target/pit-reports/` como artefato | Sim — **implementado, pendente de 1ª execução real no GitHub Actions** |
+| `clean-start` *(Fase 5.4)* | `scripts/verify-clean-start.sh "$(pwd)"`: modo local (H2, sem Docker) + Compose, sem `--with-tests`; isola o projeto Compose por execução (nome único, sem `down -v` genérico, sem `docker system prune`) | Sim — **implementado, pendente de 1ª execução real no GitHub Actions** |
+| `security` *(Fase 5.5)* | Gitleaks (`ghcr.io/gitleaks/gitleaks:v8.30.1`; PR = commits do PR, `main` = histórico completo), Trivy FS (vulnerabilidades HIGH/CRITICAL com correção, `--ignore-unfixed`; secret/misconfig sempre; relatório informativo separado para vulnerabilidades sem correção) e Trivy imagem; publica os três relatórios como artefato | Sim — **implementado, pendente de 1ª execução real no GitHub Actions** |
+| `dependency-review` *(workflow [dependency-review.yml](../../.github/workflows/dependency-review.yml), Fase 5.5)* | `dependency-review-action@v5.0.1`, `fail-on-severity: high`, só em `pull_request` (precisa do contexto base↔head) | Sim — **implementado, pendente de 1ª execução real no GitHub Actions** |
 
-Os nomes `build-test` e `quality` são os que devem ser marcados como obrigatórios na proteção da `main` (feita pelo autor na UI; o agente não altera a proteção). Sem isso, um check vermelho não impede o merge.
+Os nomes `build-test` e `quality` são os que devem ser marcados como obrigatórios na proteção da `main` (feita pelo autor na UI; o agente não altera a proteção). Sem isso, um check vermelho não impede o merge. **A partir da Fase 5.4/5.5**, os checks `mutation`, `clean-start`, `security` e `Dependency Review` também deveriam entrar na lista de obrigatórios, depois de uma primeira execução real confirmar que rodam como esperado.
 
 ## 3. Pre-commit local (opcional)
 
