@@ -53,6 +53,15 @@ enum ProblemCode {
       HttpStatus.UNSUPPORTED_MEDIA_TYPE,
       "Tipo de mídia não suportado",
       "Use Content-Type: application/json."),
+  NOT_ACCEPTABLE(
+      HttpStatus.NOT_ACCEPTABLE,
+      "Tipo de mídia não aceitável",
+      "Nenhum tipo de mídia aceitável para esta resposta pôde ser gerado; use Accept:"
+          + " application/json."),
+  PAYLOAD_TOO_LARGE(
+      HttpStatus.PAYLOAD_TOO_LARGE,
+      "Corpo da requisição muito grande",
+      "O corpo da requisição excede o tamanho máximo aceito."),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno", "Ocorreu um erro inesperado.");
 
   private final HttpStatus status;

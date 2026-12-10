@@ -28,6 +28,7 @@ Status possíveis: `Proposta` → `Aceita` → (`Substituída por ADR-XXXX` | `O
 | [0017](0017-error-translation-by-layer.md) | Responsabilidade por camada na tradução de erros (Domain → Application → Interfaces) | Proposta |
 | [0018](0018-kafka-retry-dlt-and-broker-unavailability.md) | Kafka: retry, DLT, classificação de falhas e indisponibilidade do broker (fatia 4.5; **nova, proposta pelo agente, não revisada pelo autor**) | Proposta |
 | [0019](0019-api-governance-and-operational-observability.md) | API governance e observabilidade operacional: política de `API-Version`, correlação ponta a ponta, liveness/readiness, logs estruturados e OpenAPI (fatia 4.6; **revisada e aprovada pelo autor em 2026-12-10**) | Aceita |
+| [0020](0020-phase-5-quality-hardening-fixes.md) | Fase 5.2: concorrência na desativação (gap A2), ordenação do outbox por agregado após falha (gap M1), PII em log do driver/Hibernate e do `ApiExceptionHandler` (gap B4), contrato HTTP 406 (gap B1) e limite de corpo (gap B2) | Proposta |
 
 ## Template
 

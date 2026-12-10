@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +57,8 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     publisher.messageCorrelations.clear();
     publisher.alwaysFail.set(false);
     publisher.brokerDown.set(false);
+    publisher.publishedEventIds.clear();
+    publisher.failOnceForEventId.set(null);
   }
 
   /**
@@ -163,6 +166,48 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     assertThat(attempts(failing)).isEqualTo(1);
   }
 
+  /**
+   * Fase 5, etapa 5.1 (gap M1): a ADR-0006 afirma "ordem por agregado preservada". Se a 1ª linha de
+   * um agregado falha por um motivo que não é a indisponibilidade do broker, a 2ª do mesmo agregado
+   * <b>não pode ultrapassá-la</b>; só os outros agregados seguem. Hoje o relay continua o lote após
+   * qualquer falha de mensagem, então a 2ª linha é publicada antes da 1ª: este teste fica vermelho
+   * e é a evidência do gap (correção na etapa 5.2).
+   */
+  @Test
+  void aFailedRowKeepsTheLaterEventsOfTheSameAggregateBehindItWhileOtherAggregatesProceed() {
+    UUID aggregate = UUID.randomUUID();
+    UUID created = insertPendingRow("EmployeeCreatedEvent", aggregate);
+    UUID changed = insertPendingRow("EmployeeStatusChangedEvent", aggregate);
+    UUID unrelated = insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID());
+    publisher.failOnceForEventId.set(created);
+
+    relay.pollAndPublish();
+
+    SoftAssertions afterFirstCycle = new SoftAssertions();
+    afterFirstCycle.assertThat(status(created)).as("1ª linha (falhou)").isEqualTo("PENDING");
+    afterFirstCycle
+        .assertThat(status(changed))
+        .as("2ª linha do mesmo agregado não pode ser publicada antes da 1ª")
+        .isEqualTo("PENDING");
+    afterFirstCycle
+        .assertThat(status(unrelated))
+        .as("outro agregado não é bloqueado")
+        .isEqualTo("PUBLISHED");
+    afterFirstCycle.assertAll();
+
+    relay.pollAndPublish();
+
+    SoftAssertions afterRetry = new SoftAssertions();
+    afterRetry.assertThat(status(created)).isEqualTo("PUBLISHED");
+    afterRetry.assertThat(status(changed)).isEqualTo("PUBLISHED");
+    afterRetry
+        .assertThat(
+            publisher.publishedEventIds.stream().filter(id -> !id.equals(unrelated)).toList())
+        .as("ordem real de publicação do agregado")
+        .containsExactly(created, changed);
+    afterRetry.assertAll();
+  }
+
   @Test
   void brokerUnavailableKeepsTheRowPendingWithoutConsumingAttemptsAndStopsTheBatch() {
     publisher.brokerDown.set(true);
@@ -246,6 +291,9 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     final AtomicBoolean brokerDown = new AtomicBoolean(false);
     final java.util.concurrent.atomic.AtomicReference<String> failForKey =
         new java.util.concurrent.atomic.AtomicReference<>();
+    final java.util.concurrent.atomic.AtomicReference<UUID> failOnceForEventId =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    final List<UUID> publishedEventIds = new java.util.ArrayList<>();
 
     @Override
     public void publish(OutboundMessage message) {
@@ -258,6 +306,11 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
       if (alwaysFail.get() || message.partitionKey().equals(failForKey.get())) {
         throw new RuntimeException("falha simulada de publicação (teste do relay)");
       }
+      UUID failOnce = failOnceForEventId.get();
+      if (message.eventId().equals(failOnce) && failOnceForEventId.compareAndSet(failOnce, null)) {
+        throw new RuntimeException("falha única simulada de publicação (teste de ordem)");
+      }
+      publishedEventIds.add(message.eventId());
     }
   }
 }

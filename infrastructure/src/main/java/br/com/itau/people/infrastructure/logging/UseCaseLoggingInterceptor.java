@@ -2,11 +2,13 @@ package br.com.itau.people.infrastructure.logging;
 
 import br.com.itau.people.application.shared.ApplicationException;
 import br.com.itau.people.application.shared.CommandUseCase;
+import br.com.itau.people.application.shared.UnmappedPersistenceFailureException;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * Logs nos limites dos casos de uso (ADR-0019), em um único lugar e sem tocar {@code application}
@@ -48,6 +50,16 @@ final class UseCaseLoggingInterceptor implements MethodInterceptor {
           e.getClass().getSimpleName(),
           millisSince(start));
       throw e;
+    } catch (DataIntegrityViolationException e) {
+      // Fase 5.2, gap B4 (RN-11): chegou aqui sem ter sido traduzida por nenhum repositório (a
+      // constraint não é uma das que eles reconhecem — ex.: FK de departamento/cargo inexistente
+      // detectada só no flush, numa corrida). A mensagem do driver/Hibernate pode ecoar o valor de
+      // uma coluna; "application" e "interfaces" não podem depender deste tipo do Spring
+      // (ADR-0003/0017), então o reconhecimento fica aqui (infrastructure) e só o nome da classe
+      // original atravessa — nunca a mensagem nem a pilha. Sem mapeamento em *Errors nem
+      // ErrorCode: não é conflito de negócio (decisão da Fase 5.2); vira erro inesperado genérico,
+      // registrado com a pilha (já sanitizada) por quem trata (advice REST).
+      throw new UnmappedPersistenceFailureException(e.getClass());
     }
   }
 

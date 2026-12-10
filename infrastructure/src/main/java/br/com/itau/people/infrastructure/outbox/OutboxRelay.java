@@ -7,7 +7,9 @@ import br.com.itau.people.infrastructure.messaging.OutboundMessage;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,17 +76,33 @@ class OutboxRelay {
   }
 
   private void processBatch() {
+    // Fase 5, gap M1: uma linha que falha (não por broker indisponível) não pode ser ultrapassada
+    // por uma linha posterior do MESMO agregado nesse processamento — só travaria a ordem da
+    // publicação por agregado que a ADR-0006 promete. Agregados diferentes não são afetados.
+    Set<UUID> aggregatesWithAFailureThisCycle = new HashSet<>();
     for (PendingRow row : selectPendingBatch()) {
+      if (aggregatesWithAFailureThisCycle.contains(row.aggregateId())) {
+        continue;
+      }
       try (CorrelationScope ignored = CorrelationScope.open(row.correlationId())) {
-        if (!publishRow(row)) {
+        PublishOutcome outcome = publishRow(row);
+        if (outcome == PublishOutcome.BROKER_UNAVAILABLE) {
           return;
+        }
+        if (outcome == PublishOutcome.FAILED) {
+          aggregatesWithAFailureThisCycle.add(row.aggregateId());
         }
       }
     }
   }
 
-  /** Publica uma linha; {@code false} = broker indisponível, o lote deve parar. */
-  private boolean publishRow(PendingRow row) {
+  private enum PublishOutcome {
+    PUBLISHED,
+    FAILED,
+    BROKER_UNAVAILABLE
+  }
+
+  private PublishOutcome publishRow(PendingRow row) {
     try {
       publisher.publish(toMessage(row));
       markPublished(row.id());
@@ -93,19 +111,21 @@ class OutboxRelay {
           row.id(),
           row.eventType(),
           row.attempts() + 1);
-      return true;
+      return PublishOutcome.PUBLISHED;
     } catch (BrokerUnavailableException e) {
       // Broker fora do ar não é falha da mensagem: sem consumir tentativa (senão uma queda longa
       // levaria tudo a FAILED) e sem seguir no lote (repetiria o timeout em cada linha e
       // publicaria uma linha posterior do mesmo agregado antes desta). O lote reinicia do
       // mesmo ponto no próximo ciclo, por seq.
       recordBrokerUnavailable(row, e);
-      return false;
+      return PublishOutcome.BROKER_UNAVAILABLE;
     } catch (RuntimeException e) {
       // Uma linha com falha não impede as demais do lote (ADR-0006): o erro é absorvido aqui,
-      // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira.
+      // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira. As
+      // linhas seguintes do MESMO agregado, porém, ficam para o próximo ciclo (processBatch,
+      // acima).
       markFailedAttempt(row, e);
-      return true;
+      return PublishOutcome.FAILED;
     }
   }
 

@@ -10,8 +10,11 @@ import java.util.UUID;
 
 /**
  * Entidade de persistência; o modelo de domínio é {@code Employee}, mapeado em
- * JpaEmployeeRepository. {@code version} é o controle de concorrência otimista do Hibernate: o
- * domínio não o conhece.
+ * JpaEmployeeRepository. {@code version} existe para a coluna do schema e para o {@code INSERT}
+ * inicial (Hibernate a define como 0 automaticamente); a transição de status (a única mudança
+ * permitida no agregado) **não** passa por ela — é um {@code UPDATE} condicional por SQL direto
+ * (Fase 5.2, gap A2: ver {@code JpaEmployeeRepository}), porque uma falha de bloqueio otimista do
+ * Hibernate invalida a transação inteira, sem possibilidade de recuperação na mesma transação.
  */
 @Entity
 @Table(name = "employees")
@@ -84,9 +87,5 @@ class EmployeeJpaEntity {
 
   Instant createdAt() {
     return createdAt;
-  }
-
-  void changeStatus(String status) {
-    this.status = status;
   }
 }

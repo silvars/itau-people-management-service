@@ -323,8 +323,9 @@ Todos os testes abaixo executam contra **PostgreSQL e Kafka reais** (Testcontain
 | Crash após publicar, antes de marcar `PUBLISHED` | Reenvio → consumidor ignora duplicata | `OutboxToKafkaFlowIT` (idempotência), `EmployeeEventsConsumerIT` |
 | Mensagem inválida | DLT; não bloqueia partição | `EmployeeEventsConsumerIT` |
 | Duas instâncias do relay | `SKIP LOCKED` evita processamento duplo simultâneo (**provado em PostgreSQL; H2 diverge**, [spike §3.1](engineering/spikes/boot-4.2-spike.md)) | IT concorrência |
+| Falha de mensagem (não broker) num agregado com mais de uma linha pendente no lote | As linhas seguintes do **mesmo** agregado ficam para o próximo ciclo; outros agregados seguem normalmente (Fase 5.2, gap M1 — [ADR-0020](adr/0020-phase-5-quality-hardening-fixes.md)) | `OutboxRelayIT` |
 
-Limitação documentada: com mais de uma instância, a ordem global não é garantida; a ordem por `employeeId` é garantida pela chave de partição **desde que** o relay publique em ordem de `seq` (single-flight por lote).
+Limitação documentada: com mais de uma instância, a ordem global não é garantida; a ordem por `employeeId` é garantida pela chave de partição **desde que** o relay publique em ordem de `seq` (single-flight por lote) **e** não ultrapasse, no mesmo lote, uma linha do mesmo agregado que já falhou.
 
 ### 7.6 Retenção de dados
 
@@ -421,11 +422,13 @@ O `detail` **nunca** ecoa o e-mail enviado (RN-11). Erros de validação listam 
 | 409 | `DEPARTMENT_COST_CENTER_ALREADY_REGISTERED` | `costCenterCode` duplicado (RN-06) |
 | 409 | `POSITION_ALREADY_REGISTERED` | Par (`title`, `level`) duplicado (RN-07) |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` diferente de `application/json` |
+| 406 | `NOT_ACCEPTABLE` | `Accept` sem nenhum tipo de mídia que a API produza (Fase 5.2, gap B1) |
+| 413 | `PAYLOAD_TOO_LARGE` | Corpo da requisição acima de 1 MiB (Fase 5.2, gap B2) |
 | 422 | `DEPARTMENT_NOT_FOUND` | `departmentId` do corpo não existe (RN-03) |
 | 422 | `POSITION_NOT_FOUND` | `positionId` do corpo não existe (RN-03) |
 | 500 | `INTERNAL_ERROR` | Falha inesperada; sem *stack trace* nem PII, com `correlationId` |
 
-Casos sem erro: `DELETE` de colaborador **já inativo** → `204` sem novo evento (RN-05); busca por departamento inexistente → `200` com página vazia (RN-10). Concorrência: violação de UNIQUE no banco é traduzida para o mesmo `409` correspondente.
+Casos sem erro: `DELETE` de colaborador **já inativo** → `204` sem novo evento (RN-05); busca por departamento inexistente → `200` com página vazia (RN-10). Concorrência: violação de UNIQUE no banco é traduzida para o mesmo `409` correspondente; duas inativações simultâneas do mesmo colaborador também terminam as duas em `204` (Fase 5.2, gap A2, decisão D1 — [ADR-0020](adr/0020-phase-5-quality-hardening-fixes.md)).
 
 ### 8.4 OpenAPI
 
