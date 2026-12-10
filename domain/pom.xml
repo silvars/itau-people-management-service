@@ -90,7 +90,9 @@
           </execution>
         </executions>
       </plugin>
-      <!-- Mutation testing: relatório sob demanda (./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage); não bloqueante (ADR-0010) -->
+      <!-- Mutation testing: relatório sob demanda (./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false);
+           sem <execution> vinculada ao build, então não roda em ./mvnw verify. mutationThreshold=90 (Etapa 5.3, aprovado pelo autor;
+           medido 94,57% em 2026-12-10) só bloqueia quando o goal acima for invocado explicitamente. -->
       <plugin>
         <groupId>org.pitest</groupId>
         <artifactId>pitest-maven</artifactId>
@@ -110,6 +112,7 @@
             <outputFormat>HTML</outputFormat>
             <outputFormat>XML</outputFormat>
           </outputFormats>
+          <mutationThreshold>90</mutationThreshold>
         </configuration>
       </plugin>
     </plugins>

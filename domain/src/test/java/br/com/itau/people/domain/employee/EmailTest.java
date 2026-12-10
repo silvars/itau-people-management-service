@@ -29,6 +29,13 @@ class EmailTest {
     assertThat(new Email(address).value()).isEqualTo(address);
   }
 
+  /** Protege as fronteiras de dígito de {@code isLetterOrDigit} (RN-01): '0' e '9'. */
+  @Test
+  void acceptsDigitBoundariesZeroAndNine() {
+    assertThat(new Email("0@example.test").value()).isEqualTo("0@example.test");
+    assertThat(new Email("9@example.test").value()).isEqualTo("9@example.test");
+  }
+
   @ParameterizedTest
   @NullAndEmptySource
   @ValueSource(strings = {"   "})
@@ -102,6 +109,6 @@ class EmailTest {
 
   @Test
   void doesNotExposeTheAddressInToString() {
-    assertThat(new Email("ana@example.test").toString()).doesNotContain("ana");
+    assertThat(new Email("ana@example.test").toString()).isEqualTo("Email[***]");
   }
 }
