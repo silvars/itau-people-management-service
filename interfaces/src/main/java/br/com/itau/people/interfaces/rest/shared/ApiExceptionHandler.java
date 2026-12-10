@@ -1,6 +1,7 @@
 package br.com.itau.people.interfaces.rest.shared;
 
 import br.com.itau.people.application.shared.ConflictException;
+import br.com.itau.people.application.shared.CorrelationId;
 import br.com.itau.people.application.shared.InvalidParameterException;
 import br.com.itau.people.application.shared.InvalidRequestException;
 import br.com.itau.people.application.shared.NotFoundException;
@@ -9,6 +10,7 @@ import java.net.URI;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -29,9 +31,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * Único advice de erros: toda resposta de erro sai como RFC 9457 com {@code type} e {@code code}
- * (ADR-0009). Não habilitar spring.mvc.problemdetails.enabled: o advice do Boot competiria com
- * este.
+ * Único advice de erros: toda resposta de erro sai como RFC 9457 com {@code type}, {@code code} e
+ * {@code correlationId} (ADR-0009, ADR-0019). Não habilitar spring.mvc.problemdetails.enabled: o
+ * advice do Boot competiria com este.
  */
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -135,10 +137,35 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return respond(ProblemCode.RESOURCE_NOT_FOUND, headers, request);
   }
 
+  /**
+   * Passagem comum das respostas de erro geradas pelo {@link ResponseEntityExceptionHandler}: até
+   * as que este advice não mapeia por código (exceções do Spring MVC sem tratador próprio) saem com
+   * o identificador de correlação.
+   */
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      Exception ex,
+      Object body,
+      HttpHeaders headers,
+      HttpStatusCode statusCode,
+      WebRequest request) {
+    if (body instanceof ProblemDetail problem) {
+      addCorrelationId(problem);
+    }
+    return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+  }
+
   private ResponseEntity<Object> respond(
       ProblemCode code, HttpHeaders headers, WebRequest request) {
     return handleExceptionInternal(
         new IllegalStateException(code.name()), problem(code), headers, code.status(), request);
+  }
+
+  private static void addCorrelationId(ProblemDetail problem) {
+    String correlationId = MDC.get(CorrelationId.MDC_KEY);
+    if (correlationId != null) {
+      problem.setProperty("correlationId", correlationId);
+    }
   }
 
   /** Caminho sem query string, para não carregar dados da requisição no erro. */
@@ -154,6 +181,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     problem.setTitle(code.title());
     problem.setProperty("code", code.name());
     problem.setInstance(URI.create(currentPath()));
+    addCorrelationId(problem);
     return problem;
   }
 }

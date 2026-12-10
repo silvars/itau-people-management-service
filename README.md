@@ -2,7 +2,7 @@
 
 Serviço backend do time de **Gente & Gestão**: colaboradores, departamentos e cargos, com eventos assíncronos de domínio. Java 21 · Spring Boot 4.2 · arquitetura hexagonal + DDD · PostgreSQL · Flyway.
 
-> **Estado do projeto (honesto):** em construção por fases. Existem o esqueleto, departamentos, cargos, colaboradores, o Transactional Outbox (fatia 4.4) e os dois modos de execução abaixo. **Kafka, consumidores, idempotência e DLT (fatia 4.5) estão implementados e validados** na branch `feat/phase-4-5-kafka-consumers`: 305 testes aprovados (0 falhas/erros/ignorados), `./mvnw verify` com `BUILD SUCCESS`, e o fluxo completo (Outbox → Relay → Kafka → Consumidor → PostgreSQL) confirmado contra PostgreSQL e Kafka reais via Docker Compose (`make smoke`: 15/15) — veja [Estado](#estado-do-projeto) e o [plano](docs/engineering/execution-plan.md). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
+> **Estado do projeto (honesto):** em construção por fases. Existem o esqueleto, departamentos, cargos, colaboradores, o Transactional Outbox (fatia 4.4) e os dois modos de execução abaixo. **Kafka, consumidores, idempotência e DLT (fatia 4.5) estão implementados e validados** na branch `feat/phase-4-5-kafka-consumers`: 305 testes aprovados (0 falhas/erros/ignorados), `./mvnw verify` com `BUILD SUCCESS`, e o fluxo completo (Outbox → Relay → Kafka → Consumidor → PostgreSQL) confirmado contra PostgreSQL e Kafka reais via Docker Compose (`make smoke`: 15/15) — veja [Estado](#estado-do-projeto) e o [plano](docs/engineering/execution-plan.md). **API governance e observabilidade (fatia 4.6)** — política de `API-Version`, OpenAPI por operação, `correlationId` ponta a ponta, liveness/readiness e logs JSON — estão **implementadas com testes escritos, mas NÃO executadas** (branch `feat/phase-4-6-api-observability`, revisão e execução pendentes do autor): veja [Observabilidade](#observabilidade-e-rastreabilidade). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
 
 ## Começar em 2 minutos
 
@@ -18,7 +18,7 @@ Escolha **um** dos dois caminhos. Ambos precisam do **JDK 21** ([como ativá-lo]
 | Serve para | **demonstrar os fluxos básicos** | demonstrar com o banco real e ver healthchecks/ordem de subida |
 | **NÃO prova** | **concorrência, Outbox, Kafka, idempotência, DLT** (H2, instância única, sem broker) | — (é o modo que demonstra o fluxo com Kafka real; a prova automatizada está nos ITs com Testcontainers) |
 
-Quando subir, em ambos: API em <http://localhost:8080> · **Swagger UI** <http://localhost:8080/swagger-ui.html> · OpenAPI <http://localhost:8080/v3/api-docs> · saúde <http://localhost:8080/actuator/health>.
+Quando subir, em ambos: API em <http://localhost:8080> · **Swagger UI** <http://localhost:8080/swagger-ui.html> · OpenAPI <http://localhost:8080/v3/api-docs> · saúde <http://localhost:8080/actuator/health> (liveness: `/actuator/health/liveness`, readiness: `/actuator/health/readiness`).
 
 Sem `make`? Use os comandos de cada modo mais abaixo.
 
@@ -42,7 +42,7 @@ make smoke                   # fluxos básicos contra http://localhost:8080
 make down                    # = docker compose down -v  (para e remove contêineres e volume)
 ```
 
-`--wait` só retorna quando **todos** os serviços estão saudáveis. A ordem é garantida por healthcheck: PostgreSQL (`pg_isready`) e **Kafka** (`kafka-broker-api-versions.sh`) precisam estar `healthy` para a API iniciar, e a API só é dada como pronta quando `/actuator/health` responde. O Flyway migra o banco e carrega o seed ao subir; a API declara os tópicos do Kafka (`people.employee-events.v1`, 3 partições, retenção de 7 dias, e o DLT `people.employee-events.v1.dlt`) e **não sobe** se não conseguir. A primeira execução baixa imagens e compila (~3 min); as seguintes usam cache.
+`--wait` só retorna quando **todos** os serviços estão saudáveis. A ordem é garantida por healthcheck: PostgreSQL (`pg_isready`) e **Kafka** (`kafka-broker-api-versions.sh`) precisam estar `healthy` para a API iniciar, e a API só é dada como pronta quando `/actuator/health/readiness` responde (a prontidão depende do banco; o Kafka fora do ar não a derruba, pois o Outbox guarda os eventos — [ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md)). O Flyway migra o banco e carrega o seed ao subir; a API declara os tópicos do Kafka (`people.employee-events.v1`, 3 partições, retenção de 7 dias, e o DLT `people.employee-events.v1.dlt`) e **não sobe** se não conseguir. A primeira execução baixa imagens e compila (~3 min); as seguintes usam cache.
 
 Portas: `APP_PORT` (padrão 8080), `POSTGRES_PORT` (5432) e `KAFKA_PORT` (9092, só para depurar a partir do host; a API usa `kafka:29092` dentro da rede do compose), ex.: `APP_PORT=9090 make up`. A senha do PostgreSQL vem de `POSTGRES_PASSWORD` (padrão sintético `people`, só para desenvolvimento).
 
@@ -52,7 +52,8 @@ Ver o fluxo de eventos funcionando (depois do `make smoke`, que cria um colabora
 docker compose exec postgres psql -U people -d people -c "select event_type, count(*) from employee_events group by event_type"   # histórico gravado pelo consumidor
 docker compose exec postgres psql -U people -d people -c "select status, count(*) from outbox_events group by status"            # outbox: PUBLISHED
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1
-docker compose logs app | grep -E "event\.(recorded|duplicate_ignored|dead_lettered)"                                              # logs estruturados do consumo
+docker compose logs app | grep -E "event\.(recorded|duplicate_ignored|dead_lettered)"                                              # logs do consumo (JSON no perfil docker)
+docker compose logs app | grep "<correlationId>"                                                                                  # a trilha de uma operação (veja Observabilidade)
 ```
 
 Fluxo, idempotência, retry/DLT e reprocessamento: [docs/architecture/event-flow.md](docs/architecture/event-flow.md).
@@ -76,11 +77,11 @@ Alternativas (`sdk use`, `JAVA_HOME`, IDE) e armadilhas: [development-environmen
 
 ## Exemplos da API
 
-Versionamento por cabeçalho `API-Version` (padrão `1`; os caminhos são os do desafio). Erros seguem RFC 9457 (`application/problem+json`) com `code` estável.
+Versionamento por cabeçalho `API-Version` (padrão `1`; os caminhos são os do desafio; só o inteiro maior é aceito). Erros seguem RFC 9457 (`application/problem+json`) com `code` estável e `correlationId`.
 
 ```bash
-# Criar departamento (201)
-curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' \
+# Criar departamento (201); -i mostra o cabeçalho X-Correlation-ID gerado pela API
+curl -si -X POST localhost:8080/departments -H 'Content-Type: application/json' \
      -d '{"name":"Recursos Humanos 2","costCenterCode":"rh02"}'
 
 # Nome duplicado, ignorando caixa e acentos (409 DEPARTMENT_NAME_ALREADY_REGISTERED)
@@ -90,11 +91,25 @@ curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' \
 # Campos inválidos (400 VALIDATION_ERROR com errors[])
 curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' -d '{"name":"","costCenterCode":"x"}'
 
-# Versão não suportada (400 UNSUPPORTED_API_VERSION)
+# Versão não suportada ou em formato inválido (400 UNSUPPORTED_API_VERSION)
 curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' -H 'API-Version: 2' -d '{}'
+
+# Correlação: seu identificador volta na resposta, no corpo do erro e nos logs
+curl -si localhost:8080/employees -H 'X-Correlation-ID: minha-chamada-001'
 ```
 
-Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio: `POST /departments`, `POST /positions` e, a partir da fatia 4.2, `POST/GET /employees`, `GET /employees/search` e `DELETE /employees/{id}` (**testes escritos, ainda não executados**: ver a [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-2-employee.md)). Listagens devolvem `{content, page, size, totalElements, totalPages}` (`page` 0-based, `size` 1–100, padrão 20).
+Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio: `POST /departments`, `POST /positions` e, a partir da fatia 4.2, `POST/GET /employees`, `GET /employees/search` e `DELETE /employees/{id}` (**testes escritos, ainda não executados**: ver a [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-2-employee.md)). Listagens devolvem `{content, page, size, totalElements, totalPages}` (`page` 0-based, `size` 1–100, padrão 20). Cada operação está documentada no Swagger UI (parâmetros, respostas, erros e exemplos).
+
+## Observabilidade e rastreabilidade
+
+*Fatia 4.6 — implementada, testes escritos, **não executados** (revisão do autor pendente).* Guia completo, exemplos HTTP e como configurar local/produção: [docs/architecture/observability.md](docs/architecture/observability.md). Decisões: [ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md) (proposta).
+
+| O quê | Como |
+|---|---|
+| Correlação | `X-Correlation-ID` (válido: `[A-Za-z0-9._:-]{1,64}`) é reaproveitado; ausente ou inválido, a API gera um UUID. Volta no cabeçalho da resposta e em todo erro (`correlationId`), aparece nos logs, é gravado no outbox e viaja como header Kafka `correlation-id` até o consumidor. **Não** é o `eventId`; o envelope do evento não muda |
+| Saúde | `/actuator/health/liveness` (processo vivo; não depende de banco nem Kafka) · `/actuator/health/readiness` (banco) · `/actuator/health` (agregado, com `db` e `kafka`) |
+| Logs | Perfil `docker`: JSON (ECS) com `@timestamp`, `log.level`, `log.logger`, `service.name`, `service.environment` e `correlationId`. Demais perfis: texto com `[correlationId]`. Em outro ambiente: `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` e `APP_ENVIRONMENT=<nome>` |
+| Endpoints operacionais | Só `health` e `info` (sem autenticação: veja o risco registrado na ADR-0009) |
 
 ## Dados de demonstração (seed sintético)
 
@@ -184,6 +199,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | Modo local (H2) e modo Compose (API + PostgreSQL), smoke e validação de clone | ✅ ([evidência](docs/ai-sessions/2026-12-08-phase-2b-local-run.md)) |
 | Kafka no Compose (healthcheck, tópico, `depends_on`), consumidores, idempotência, DLT, fluxo de evento no smoke (fatia 4.5) | ✅ **implementado e validado** na branch `feat/phase-4-5-kafka-consumers`: 305 testes aprovados (0 falhas), `./mvnw verify` `BUILD SUCCESS`, `make up` + `make smoke` (15/15) com PostgreSQL/Kafka/app saudáveis e fluxo de evento confirmado — **EXE-11 confirmado** ([evidência](docs/ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)) |
 | Colaboradores, cargos e Outbox (fatias 4.1, 4.2, 4.4) | ✅ mergeados na `main` |
+| API governance e observabilidade (fatia 4.6): política de `API-Version`, OpenAPI por operação, `correlationId`, liveness/readiness, logs JSON | 🟡 **implementada na branch `feat/phase-4-6-api-observability`; testes escritos, NÃO executados** (sem Maven, Docker, build ou smoke nesta rodada); revisão e execução do autor pendentes; snapshot `openapi.json`, métricas e atualização das skills **fora** desta fatia ([ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md)) |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
 | Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
 | `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **mergeado com ressalva** (PR #11, `9da76e6`, 2026-12-09; revisado pelo autor; [permissões](docs/agent-kit/data-and-permissions.md)). Regras de permissão ajustadas por decisão do autor em 2026-12-09. Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |

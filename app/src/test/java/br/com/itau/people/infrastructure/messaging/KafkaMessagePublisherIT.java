@@ -73,7 +73,39 @@ class KafkaMessagePublisherIT {
   }
 
   private OutboundMessage message(UUID eventId, UUID employeeId, String body) {
-    return new OutboundMessage(employeeId.toString(), eventId, "EmployeeCreatedEvent", 1, body);
+    return new OutboundMessage(
+        employeeId.toString(), eventId, "EmployeeCreatedEvent", 1, body, null);
+  }
+
+  @Test
+  void theCorrelationIdTravelsAsAHeaderAndIsOmittedWhenAbsent() {
+    UUID withCorrelation = UUID.randomUUID();
+    UUID withoutCorrelation = UUID.randomUUID();
+
+    publisher.publish(
+        new OutboundMessage(
+            UUID.randomUUID().toString(),
+            withCorrelation,
+            "EmployeeCreatedEvent",
+            1,
+            "{}",
+            "kafka-it-corr-1"));
+    publisher.publish(message(withoutCorrelation, UUID.randomUUID(), "{}"));
+
+    List<ConsumerRecord<String, String>> records =
+        KafkaTestContainer.awaitRecords(topic, r -> true, 2, Duration.ofSeconds(30));
+    ConsumerRecord<String, String> with = byEventId(records, withCorrelation);
+    ConsumerRecord<String, String> without = byEventId(records, withoutCorrelation);
+    assertThat(KafkaTestContainer.header(with, "correlation-id")).isEqualTo("kafka-it-corr-1");
+    assertThat(without.headers().lastHeader("correlation-id")).isNull();
+  }
+
+  private static ConsumerRecord<String, String> byEventId(
+      List<ConsumerRecord<String, String>> records, UUID eventId) {
+    return records.stream()
+        .filter(r -> eventId.toString().equals(KafkaTestContainer.header(r, "event-id")))
+        .findFirst()
+        .orElseThrow();
   }
 
   @Test

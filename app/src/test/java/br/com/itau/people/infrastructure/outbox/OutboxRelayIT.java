@@ -52,6 +52,8 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
   void clean() {
     jdbc.sql("delete from outbox_events").update();
     publisher.calls.clear();
+    publisher.mdcWhilePublishing.clear();
+    publisher.messageCorrelations.clear();
     publisher.alwaysFail.set(false);
     publisher.brokerDown.set(false);
   }
@@ -63,17 +65,23 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
    * Instant} para esse tipo de coluna, e o pgjdbc o reconhece nativamente.
    */
   private UUID insertPendingRow(String eventType, UUID aggregateId) {
+    return insertPendingRow(eventType, aggregateId, null);
+  }
+
+  private UUID insertPendingRow(String eventType, UUID aggregateId, String correlationId) {
     UUID id = UUID.randomUUID();
     OffsetDateTime occurredAt =
         Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     jdbc.sql(
             "insert into outbox_events (id, aggregate_type, aggregate_id, event_type, "
-                + "schema_version, payload, occurred_at, status, attempts) values "
-                + "(:id, 'Employee', :aggregateId, :eventType, 1, '{}', :occurredAt, 'PENDING', 0)")
+                + "schema_version, payload, occurred_at, status, attempts, correlation_id) values "
+                + "(:id, 'Employee', :aggregateId, :eventType, 1, '{}', :occurredAt, 'PENDING', 0, "
+                + ":correlationId)")
         .param("id", id)
         .param("aggregateId", aggregateId)
         .param("eventType", eventType)
         .param("occurredAt", occurredAt)
+        .param("correlationId", correlationId, java.sql.Types.VARCHAR)
         .update();
     return id;
   }
@@ -199,6 +207,23 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
         .containsExactly(firstAggregate.toString(), secondAggregate.toString());
   }
 
+  /**
+   * Correlação no relay (ADR-0019): a da linha vai ao MDC enquanto ela é publicada e à mensagem; a
+   * linha seguinte, sem correlação, não herda a da anterior; e o MDC da thread fica limpo no fim.
+   */
+  @Test
+  void eachRowsCorrelationIsInTheMdcWhilePublishingAndNeverLeaksToTheNextRow() {
+    insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID(), "relay-corr-1");
+    insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID(), null);
+    insertPendingRow("EmployeeCreatedEvent", UUID.randomUUID(), "relay-corr-3");
+
+    relay.pollAndPublish();
+
+    assertThat(publisher.mdcWhilePublishing).containsExactly("relay-corr-1", null, "relay-corr-3");
+    assertThat(publisher.messageCorrelations).containsExactly("relay-corr-1", null, "relay-corr-3");
+    assertThat(org.slf4j.MDC.get("correlationId")).isNull();
+  }
+
   @TestConfiguration
   static class TestMessagePublisherConfig {
 
@@ -215,6 +240,8 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
   static class RecordingMessagePublisher implements MessagePublisher {
 
     final List<String> calls = new java.util.ArrayList<>();
+    final List<String> mdcWhilePublishing = new java.util.ArrayList<>();
+    final List<String> messageCorrelations = new java.util.ArrayList<>();
     final AtomicBoolean alwaysFail = new AtomicBoolean(false);
     final AtomicBoolean brokerDown = new AtomicBoolean(false);
     final java.util.concurrent.atomic.AtomicReference<String> failForKey =
@@ -223,6 +250,8 @@ class OutboxRelayIT extends br.com.itau.people.integration.AbstractPostgresIT {
     @Override
     public void publish(OutboundMessage message) {
       calls.add(message.partitionKey());
+      mdcWhilePublishing.add(org.slf4j.MDC.get("correlationId"));
+      messageCorrelations.add(message.correlationId());
       if (brokerDown.get()) {
         throw new BrokerUnavailableException("broker fora do ar (simulado)", null);
       }

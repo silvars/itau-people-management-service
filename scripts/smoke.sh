@@ -28,6 +28,10 @@ body_invalid='{"name":"","costCenterCode":"x"}'
 
 echo "Smoke em $BASE"
 s=$(get_status "$BASE/actuator/health");        check "health UP" 200 "$s"
+s=$(get_status "$BASE/actuator/health/liveness");  check "liveness UP" 200 "$s"
+s=$(get_status "$BASE/actuator/health/readiness"); check "readiness UP" 200 "$s"
+corr=$(curl -s -o /dev/null -D - "$BASE/employees?size=1" -H 'X-Correlation-ID: smoke-corr-1' | tr -d '\r' | grep -i '^x-correlation-id:' | cut -d' ' -f2 || true)
+check "X-Correlation-ID devolvido na resposta" smoke-corr-1 "$corr"
 s=$(get_status -L "$BASE/swagger-ui.html");     check "Swagger UI acessível" 200 "$s"
 s=$(get_status "$BASE/v3/api-docs");            check "OpenAPI JSON acessível" 200 "$s"
 s=$(post_department "$body_seed");              check "seed carregado (nome já existe)" 409 "$s"
@@ -35,6 +39,7 @@ s=$(post_department "$body_new");               check "criar departamento" 201 "
 s=$(post_department "$body_dup");               check "nome duplicado" 409 "$s"
 s=$(post_department "$body_invalid");           check "campos inválidos" 400 "$s"
 s=$(post_department '{}' -H 'API-Version: 2');  check "versão de API não suportada" 400 "$s"
+s=$(post_department '{}' -H 'API-Version: v1'); check "versão de API em formato inválido" 400 "$s"
 
 # --- Fluxo de eventos (EXE-11): colaborador -> Outbox -> Kafka -> consumidor -> employee_events ---
 tmp_body=$(mktemp)

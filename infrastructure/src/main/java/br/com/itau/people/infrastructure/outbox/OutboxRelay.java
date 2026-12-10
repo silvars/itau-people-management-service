@@ -1,5 +1,6 @@
 package br.com.itau.people.infrastructure.outbox;
 
+import br.com.itau.people.infrastructure.logging.CorrelationScope;
 import br.com.itau.people.infrastructure.messaging.BrokerUnavailableException;
 import br.com.itau.people.infrastructure.messaging.MessagePublisher;
 import br.com.itau.people.infrastructure.messaging.OutboundMessage;
@@ -74,28 +75,44 @@ class OutboxRelay {
 
   private void processBatch() {
     for (PendingRow row : selectPendingBatch()) {
-      try {
-        publisher.publish(toMessage(row));
-        markPublished(row.id());
-      } catch (BrokerUnavailableException e) {
-        // Broker fora do ar não é falha da mensagem: sem consumir tentativa (senão uma queda longa
-        // levaria tudo a FAILED) e sem seguir no lote (repetiria o timeout em cada linha e
-        // publicaria uma linha posterior do mesmo agregado antes desta). O lote reinicia do
-        // mesmo ponto no próximo ciclo, por seq.
-        recordBrokerUnavailable(row, e);
-        return;
-      } catch (RuntimeException e) {
-        // Uma linha com falha não impede as demais do lote (ADR-0006): o erro é absorvido aqui,
-        // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira.
-        markFailedAttempt(row, e);
+      try (CorrelationScope ignored = CorrelationScope.open(row.correlationId())) {
+        if (!publishRow(row)) {
+          return;
+        }
       }
+    }
+  }
+
+  /** Publica uma linha; {@code false} = broker indisponível, o lote deve parar. */
+  private boolean publishRow(PendingRow row) {
+    try {
+      publisher.publish(toMessage(row));
+      markPublished(row.id());
+      log.info(
+          "outbox.relay.published eventId={} eventType={} attempts={}",
+          row.id(),
+          row.eventType(),
+          row.attempts() + 1);
+      return true;
+    } catch (BrokerUnavailableException e) {
+      // Broker fora do ar não é falha da mensagem: sem consumir tentativa (senão uma queda longa
+      // levaria tudo a FAILED) e sem seguir no lote (repetiria o timeout em cada linha e
+      // publicaria uma linha posterior do mesmo agregado antes desta). O lote reinicia do
+      // mesmo ponto no próximo ciclo, por seq.
+      recordBrokerUnavailable(row, e);
+      return false;
+    } catch (RuntimeException e) {
+      // Uma linha com falha não impede as demais do lote (ADR-0006): o erro é absorvido aqui,
+      // virando tentativa/estado, nunca propagado para derrubar a transação do relay inteira.
+      markFailedAttempt(row, e);
+      return true;
     }
   }
 
   private List<PendingRow> selectPendingBatch() {
     return jdbc.sql(
             "select id, aggregate_type, aggregate_id, event_type, schema_version, payload, "
-                + "occurred_at, attempts from outbox_events "
+                + "occurred_at, attempts, correlation_id from outbox_events "
                 + "where status = 'PENDING' order by seq limit :batchSize for update skip locked")
         .param("batchSize", batchSize)
         .query((rs, rowNum) ->
@@ -107,7 +124,8 @@ class OutboxRelay {
                 rs.getInt("schema_version"),
                 rs.getString("payload"),
                 rs.getTimestamp("occurred_at").toInstant(),
-                rs.getInt("attempts")))
+                rs.getInt("attempts"),
+                rs.getString("correlation_id")))
         .list();
   }
 
@@ -158,7 +176,8 @@ class OutboxRelay {
         row.id(),
         row.eventType(),
         row.schemaVersion(),
-        buildEnvelopeJson(row));
+        buildEnvelopeJson(row),
+        row.correlationId());
   }
 
   private String buildEnvelopeJson(PendingRow row) {
@@ -189,5 +208,6 @@ class OutboxRelay {
       int schemaVersion,
       String payload,
       Instant occurredAt,
-      int attempts) {}
+      int attempts,
+      String correlationId) {}
 }

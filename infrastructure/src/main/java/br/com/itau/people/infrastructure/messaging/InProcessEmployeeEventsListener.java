@@ -1,5 +1,6 @@
 package br.com.itau.people.infrastructure.messaging;
 
+import br.com.itau.people.infrastructure.logging.CorrelationScope;
 import br.com.itau.people.infrastructure.messaging.InProcessMessagePublisher.InProcessEnvelope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,10 +29,12 @@ class InProcessEmployeeEventsListener {
   @Async
   @EventListener
   public void onEnvelope(InProcessEnvelope envelope) {
-    try {
-      consumer.consume(envelope.envelopeJson());
-    } catch (RuntimeException e) {
-      log.error("event.in_process_consume_failed error={}", e.getClass().getSimpleName(), e);
+    try (CorrelationScope ignored = CorrelationScope.open(envelope.correlationId())) {
+      try {
+        consumer.consume(envelope.envelopeJson());
+      } catch (RuntimeException e) {
+        log.error("event.in_process_consume_failed error={}", e.getClass().getSimpleName(), e);
+      }
     }
   }
 }

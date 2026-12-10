@@ -86,10 +86,48 @@ class LocalModeSmokeTest {
     mvc.perform(get("/actuator/health"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"));
+    mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+    mvc.perform(get("/actuator/health/readiness"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.db.status").value("UP"));
     mvc.perform(get("/actuator/info"))
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.people.mode").value(org.hamcrest.Matchers.containsString("NÃO prova")));
+  }
+
+  /**
+   * Correlação no transporte em processo (ADR-0019): o relay entrega o identificador junto do
+   * envelope à thread assíncrona do consumidor, cujo MDC é aberto e fechado a cada mensagem.
+   */
+  @Test
+  void theInProcessTransportKeepsTheCorrelationOfTheRequest() throws Exception {
+    try (LogCapture logs =
+        LogCapture.of("br.com.itau.people.infrastructure.messaging.EmployeeEventConsumer")) {
+      String departmentId =
+          create(
+              "/departments",
+              "{\"name\":\"Departamento Correlação Local\",\"costCenterCode\":\"CRL01\"}");
+      String positionId =
+          create("/positions", "{\"title\":\"Analista Correlação Local\",\"level\":\"PLENO\"}");
+      mvc.perform(
+              post("/employees")
+                  .header("X-Correlation-ID", "local-corr-1")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      ("{\"name\":\"Bia Local (sintético)\",\"email\":\"bia.local@example.test\","
+                              + "\"departmentId\":\"%s\",\"positionId\":\"%s\"}")
+                          .formatted(departmentId, positionId)))
+          .andExpect(status().isCreated());
+
+      await()
+          .atMost(Duration.ofSeconds(30))
+          .untilAsserted(() ->
+              assertThat(logs.withMessage("event.recorded"))
+                  .anySatisfy(event ->
+                      assertThat(event.getMDCPropertyMap())
+                          .containsEntry("correlationId", "local-corr-1")));
+    }
   }
 
   /** Só o modo é publicado: nenhuma outra propriedade `info.*` (nem variável `INFO_*`) vaza. */

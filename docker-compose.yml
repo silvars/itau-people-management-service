@@ -65,7 +65,9 @@ services:
     ports:
       - "${APP_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      # Prontidão (banco), não o /actuator/health agregado: com `--wait` o que importa é poder
+      # receber tráfego, e o Kafka fora do ar não impede a API (Outbox). Ver ADR-0019.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 6

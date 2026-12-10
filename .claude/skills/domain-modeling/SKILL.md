@@ -39,7 +39,7 @@ grep -rnE "Instant\.now|UUID\.randomUUID|LocalDate(Time)?\.now" domain/src/main 
 G1 e ArchUnit **não** provam que a regra de negócio está certa; só os testes do comportamento provam.
 
 ## Relação com outras skills
-`architecture-boundaries` (onde fica); `application-use-cases` (quem chama o domínio e traduz o erro); `persistence-and-migrations` (mapeamento do agregado); `testing-and-verification` (definição de pronto). **Eventos de domínio não existem hoje** e não fazem parte da v1: entram com a Fase 4.
+`architecture-boundaries` (onde fica); `application-use-cases` (quem chama o domínio e traduz o erro); `persistence-and-migrations` (mapeamento do agregado); `event-driven-outbox` (o evento de domínio nasce no agregado, sem PII — `pullDomainEvents()`); `testing-and-verification` (definição de pronto).
 
 ## Evoluir e manter
 Novo padrão (especificação, novo VO compartilhado) só entra na **segunda** ocorrência real. Esta skill e `application-use-cases` são **separadas** por decisão do autor; reavaliar a fusão **somente após a Fase 4**, com evidência de uso conjunto. Fundamentação, 14 itens e CHANGELOG: `docs/agent-kit/domain-modeling.md`.

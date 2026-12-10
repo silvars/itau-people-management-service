@@ -1,5 +1,6 @@
 package br.com.itau.people.infrastructure.messaging;
 
+import br.com.itau.people.infrastructure.logging.CorrelationScope;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -14,7 +15,9 @@ import org.springframework.stereotype.Component;
  * entre a gravação e o ack, a mensagem volta e o consumo idempotente a ignora.
  *
  * <p>O {@code groupId} vem de {@code people.messaging.kafka.consumer.group-id} e o contêiner é o
- * {@code kafkaListenerContainerFactory} definido em {@code KafkaMessagingConfiguration}.
+ * {@code kafkaListenerContainerFactory} definido em {@code KafkaMessagingConfiguration}. O header
+ * {@code correlation-id} da mensagem é publicado no MDC durante o processamento (ADR-0019) e
+ * removido ao final, mesmo em falha: a thread do contêiner é reaproveitada.
  */
 @Component
 @Profile("kafka")
@@ -31,7 +34,11 @@ class EmployeeEventsKafkaListener {
       topics = "${people.messaging.kafka.topic:people.employee-events.v1}",
       groupId = "${people.messaging.kafka.consumer.group-id:people-history}")
   void onMessage(ConsumerRecord<String, String> record, Acknowledgment acknowledgment) {
-    consumer.consume(record.value());
-    acknowledgment.acknowledge();
+    try (CorrelationScope ignored =
+        CorrelationScope.open(
+            KafkaRecordHeaders.read(record, KafkaMessagePublisher.HEADER_CORRELATION_ID))) {
+      consumer.consume(record.value());
+      acknowledgment.acknowledge();
+    }
   }
 }

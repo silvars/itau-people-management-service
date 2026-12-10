@@ -13,6 +13,16 @@ people:
     relay:
       enabled: true
 
+logging:
+  structured:
+    format:
+      # Logs em JSON (ECS: @timestamp, log.level, log.logger, service.name, service.environment e o
+      # MDC, incluindo correlationId). Em outro ambiente: LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs.
+      console: ecs
+    ecs:
+      service:
+        environment: ${APP_ENVIRONMENT:docker}
+
 info:
   people:
     mode: "docker-compose (PostgreSQL e Kafka reais)"

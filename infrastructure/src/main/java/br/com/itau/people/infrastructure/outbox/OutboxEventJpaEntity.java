@@ -61,6 +61,9 @@ class OutboxEventJpaEntity {
   @Column(name = "published_at")
   private Instant publishedAt;
 
+  @Column(name = "correlation_id", length = 64)
+  private String correlationId;
+
   protected OutboxEventJpaEntity() {}
 
   OutboxEventJpaEntity(
@@ -70,7 +73,8 @@ class OutboxEventJpaEntity {
       String eventType,
       int schemaVersion,
       String payload,
-      Instant occurredAt) {
+      Instant occurredAt,
+      String correlationId) {
     this.id = id;
     this.aggregateType = aggregateType;
     this.aggregateId = aggregateId;
@@ -78,6 +82,7 @@ class OutboxEventJpaEntity {
     this.schemaVersion = schemaVersion;
     this.payload = payload;
     this.occurredAt = occurredAt;
+    this.correlationId = correlationId;
     this.status = OutboxStatus.PENDING;
     this.attempts = 0;
   }

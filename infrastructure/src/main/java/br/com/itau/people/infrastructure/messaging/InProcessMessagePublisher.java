@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 class InProcessMessagePublisher implements MessagePublisher {
 
   /** Evento de aplicação que transporta o envelope; interno a este transporte. */
-  record InProcessEnvelope(String envelopeJson) {}
+  record InProcessEnvelope(String envelopeJson, String correlationId) {}
 
   private final ApplicationEventPublisher events;
 
@@ -27,6 +27,6 @@ class InProcessMessagePublisher implements MessagePublisher {
 
   @Override
   public void publish(OutboundMessage message) {
-    events.publishEvent(new InProcessEnvelope(message.body()));
+    events.publishEvent(new InProcessEnvelope(message.body(), message.correlationId()));
   }
 }
