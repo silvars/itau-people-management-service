@@ -4,6 +4,7 @@ target/
 .vscode/
 .DS_Store
 *.log
+validation-logs/
 .env
 .env.*
 *.env

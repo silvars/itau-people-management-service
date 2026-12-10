@@ -44,6 +44,6 @@ class PersonNameTest {
 
   @Test
   void doesNotExposeTheNameInToString() {
-    assertThat(new PersonName("Ana Souza").toString()).doesNotContain("Ana");
+    assertThat(new PersonName("Ana Souza").toString()).isEqualTo("PersonName[***]");
   }
 }

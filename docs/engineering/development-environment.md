@@ -62,10 +62,22 @@ Se esquecer, o build avisa e para:
 ./mvnw verify                       # tudo: unitários + integração (exige Docker) + Spotless + JaCoCo (gates G1–G3)
 ./mvnw spotless:apply               # aplica a formatação (google-java-format); `spotless:check` só verifica
 ./mvnw -pl domain,application test  # rápido, sem Docker (unitários do núcleo)
-./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage   # relatório PIT do domínio (não bloqueante)
+./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false   # relatório PIT do domínio (não bloqueante)
 ```
 
-Relatórios: `*/target/site/jacoco/index.html` (por módulo, unitários) e `app/target/site/jacoco-aggregate/index.html` (agregado unit + integração); PIT em `domain/target/pit-reports/`.
+Relatórios: `*/target/site/jacoco/index.html` (por módulo, unitários) e `app/target/site/jacoco-aggregate/index.html` (agregado unit + integração); PIT em `domain/target/pit-reports/index.html` e `domain/target/pit-reports/mutations.xml` (use `clean test-compile` antes e `-DtimestampedReports=false`, senão o PIT analisa classes antigas e cria uma subpasta com timestamp a cada execução).
+
+### Validation Kit (`scripts/validate.sh`)
+
+Um único comando roda as validações locais acima (build, PIT, segurança local e, no modo completo, Docker Compose/smoke/Kafka) e empacota a evidência:
+
+```bash
+scripts/validate.sh --quick   # sem Docker — build rápido, PIT, gitleaks/Trivy/ShellCheck (se instalados)
+scripts/validate.sh --full    # padrão (sem flag, equivale a --full) — tudo do --quick + ./mvnw verify (ArchUnit, ITs, JaCoCo G1–G3) + Compose/smoke/Kafka + Trivy de imagem
+scripts/validate.sh --help    # detalha cada etapa e a diferença exata entre os modos
+```
+
+Evidências em `validation-logs/<timestamp>-<modo>/` (não versionado) e no ZIP `validation-logs/<timestamp>-<modo>.zip`, sempre gerado — mesmo se uma etapa obrigatória falhar. O caminho do ZIP e um índice da execução (etapa, status, obrigatória, log) são impressos ao final. Ferramentas ausentes no ambiente (gitleaks, Trivy, ShellCheck) aparecem como `NOT RUN`, nunca como sucesso; Dependency Review nunca roda localmente (só no GitHub Actions). Não derruba o Compose nem os volumes ao final.
 
 ### Executar a aplicação (Fase 2: PostgreSQL do compose)
 
