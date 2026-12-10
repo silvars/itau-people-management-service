@@ -76,12 +76,42 @@ management:
   endpoints:
     web:
       exposure:
+        # Só o necessário à operação (ADR-0014/0019); nada de env, beans, loggers, heapdump.
         include: health,info
+  endpoint:
+    health:
+      # Componentes visíveis (db, kafka) só com status; os detalhes (versão do banco, nº de
+      # brokers) ficam ocultos: o endpoint não tem autenticação (fora do escopo, ADR-0009).
+      show-components: always
+      show-details: never
+      probes:
+        enabled: true # /actuator/health/liveness e /actuator/health/readiness
+      group:
+        # Liveness = o processo está vivo e consegue responder. NUNCA inclui banco nem Kafka: uma
+        # dependência fora do ar não se resolve reiniciando a aplicação.
+        liveness:
+          include: livenessState
+        # Readiness = pode receber tráfego. O banco é indispensável (toda rota o usa). O Kafka não
+        # entra: com o Outbox a API segue gravando com o broker fora (ADR-0006); ele aparece em
+        # /actuator/health como diagnóstico.
+        readiness:
+          include: readinessState,db
   info:
     # Desligado de propósito: publicaria toda propriedade info.* e toda variável INFO_*. O modo de
     # execução sai por ExecutionModeInfo.
     env:
       enabled: false
+
+logging:
+  pattern:
+    # Formato texto (local e testes): o identificador de correlação aparece em todo log. No formato
+    # estruturado (perfil docker) ele vai como campo, pelo MDC.
+    correlation: "[%X{correlationId:-}] "
+  structured:
+    ecs:
+      service:
+        # service.name = spring.application.name (padrão do Spring Boot)
+        environment: ${APP_ENVIRONMENT:default}
 
 info:
   people:

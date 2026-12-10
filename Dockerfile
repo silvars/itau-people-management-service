@@ -15,6 +15,7 @@ COPY --from=build /extracted/lib/ lib/
 COPY --from=build /extracted/people-app-*.jar app.jar
 USER people
 EXPOSE 8080
+# Liveness: indisponibilidade de banco ou Kafka não pode marcar o contêiner como não saudável (ADR-0019).
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
-  CMD curl -fsS http://localhost:8080/actuator/health || exit 1
+  CMD curl -fsS http://localhost:8080/actuator/health/liveness || exit 1
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

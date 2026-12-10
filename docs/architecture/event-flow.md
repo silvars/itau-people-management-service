@@ -2,6 +2,8 @@
 
 > Fatia 4.5. **Implementado e validado por execução real** (`./mvnw verify` → `BUILD SUCCESS`, 305 testes; `make up` + `make smoke` → 15/15 com PostgreSQL e Kafka reais em Docker Compose): os diagramas abaixo refletem o fluxo efetivamente exercitado, não apenas o desenho. Detalhe em §8. Decisões: [ADR-0006](../adr/0006-transactional-outbox.md), [ADR-0007](../adr/0007-kafka-and-message-ports.md), [ADR-0008](../adr/0008-idempotent-consumers-and-history.md), [ADR-0018](../adr/0018-kafka-retry-dlt-and-broker-unavailability.md) (todas `Proposta` — a validação de testes confirma o comportamento implementado, não aprova as decisões de design em aberto). Contrato do envelope: [spec §7.2](../spec.md).
 
+> **Fatia 4.6 (testes escritos, não executados):** a correlação da requisição HTTP (`X-Correlation-ID`) é gravada em `outbox_events.correlation_id` (migration `V6`), viaja como header Kafka `correlation-id` (também preservado no DLT) e é aberta no MDC pelo relay, pelo listener e pelo logger de retry/DLT. O envelope do evento **não** muda. Detalhe: [observability](observability.md).
+
 ## 1. Visão geral
 
 ```mermaid
@@ -44,7 +46,7 @@ sequenceDiagram
   UC->>DB: INSERT employees + INSERT outbox_events (PENDING) — mesma transação
   loop a cada poll (transação própria do relay)
     R->>DB: SELECT … PENDING ORDER BY seq LIMIT n FOR UPDATE SKIP LOCKED
-    R->>MP: publish(key=employeeId, headers event-id/type/schema-version, envelope)
+    R->>MP: publish(key=employeeId, headers event-id/type/schema-version + correlation-id (4.6), envelope)
     MP->>K: send + aguarda ack (acks=all)
     K-->>MP: ack
     R->>DB: UPDATE status=PUBLISHED, published_at

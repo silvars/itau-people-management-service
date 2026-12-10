@@ -1,8 +1,10 @@
 package br.com.itau.people.infrastructure.outbox;
 
+import br.com.itau.people.application.shared.CorrelationId;
 import br.com.itau.people.application.shared.DomainEventPublisher;
 import br.com.itau.people.domain.shared.DomainEvent;
 import br.com.itau.people.infrastructure.outbox.DomainEventEnvelopeMapper.MappedEvent;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +43,13 @@ class OutboxDomainEventPublisher implements DomainEventPublisher {
             mapped.eventType(),
             SCHEMA_VERSION,
             mapped.payloadJson(),
-            event.occurredAt()));
+            event.occurredAt(),
+            currentCorrelationId()));
+  }
+
+  /** Correlação da requisição em curso (MDC, ADR-0019); nula fora de uma requisição. */
+  private static String currentCorrelationId() {
+    String correlationId = MDC.get(CorrelationId.MDC_KEY);
+    return CorrelationId.isValid(correlationId) ? correlationId : null;
   }
 }

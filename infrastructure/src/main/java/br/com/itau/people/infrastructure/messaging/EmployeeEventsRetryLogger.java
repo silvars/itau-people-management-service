@@ -1,5 +1,6 @@
 package br.com.itau.people.infrastructure.messaging;
 
+import br.com.itau.people.infrastructure.logging.CorrelationScope;
 import java.nio.charset.StandardCharsets;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
@@ -29,43 +30,55 @@ final class EmployeeEventsRetryLogger implements RetryListener {
   @Override
   public void failedDelivery(
       ConsumerRecord<?, ?> record, Exception exception, int deliveryAttempt) {
-    log.warn(
-        "event.consume_failed eventId={} eventType={} topic={} partition={} offset={} "
-            + "attempt={} error={}",
-        header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
-        header(record, KafkaMessagePublisher.HEADER_EVENT_TYPE),
-        record.topic(),
-        record.partition(),
-        record.offset(),
-        deliveryAttempt,
-        rootCauseName(exception));
+    try (CorrelationScope ignored = correlationOf(record)) {
+      log.warn(
+          "event.consume_failed eventId={} eventType={} topic={} partition={} offset={} "
+              + "attempt={} error={}",
+          header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
+          header(record, KafkaMessagePublisher.HEADER_EVENT_TYPE),
+          record.topic(),
+          record.partition(),
+          record.offset(),
+          deliveryAttempt,
+          rootCauseName(exception));
+    }
   }
 
   @Override
   public void recovered(ConsumerRecord<?, ?> record, Exception exception) {
-    log.error(
-        "event.dead_lettered eventId={} eventType={} topic={} partition={} offset={} dlt={} "
-            + "error={}",
-        header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
-        header(record, KafkaMessagePublisher.HEADER_EVENT_TYPE),
-        record.topic(),
-        record.partition(),
-        record.offset(),
-        deadLetterTopic,
-        rootCauseName(exception));
+    try (CorrelationScope ignored = correlationOf(record)) {
+      log.error(
+          "event.dead_lettered eventId={} eventType={} topic={} partition={} offset={} dlt={} "
+              + "error={}",
+          header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
+          header(record, KafkaMessagePublisher.HEADER_EVENT_TYPE),
+          record.topic(),
+          record.partition(),
+          record.offset(),
+          deadLetterTopic,
+          rootCauseName(exception));
+    }
   }
 
   @Override
   public void recoveryFailed(ConsumerRecord<?, ?> record, Exception original, Exception failure) {
-    log.error(
-        "event.dead_letter_failed eventId={} topic={} partition={} offset={} error={} "
-            + "recoveryError={}",
-        header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
-        record.topic(),
-        record.partition(),
-        record.offset(),
-        rootCauseName(original),
-        rootCauseName(failure));
+    try (CorrelationScope ignored = correlationOf(record)) {
+      log.error(
+          "event.dead_letter_failed eventId={} topic={} partition={} offset={} error={} "
+              + "recoveryError={}",
+          header(record, KafkaMessagePublisher.HEADER_EVENT_ID),
+          record.topic(),
+          record.partition(),
+          record.offset(),
+          rootCauseName(original),
+          rootCauseName(failure));
+    }
+  }
+
+  /** Estes callbacks rodam fora do listener, então a correlação da mensagem é reaberta aqui. */
+  private static CorrelationScope correlationOf(ConsumerRecord<?, ?> record) {
+    return CorrelationScope.open(
+        KafkaRecordHeaders.read(record, KafkaMessagePublisher.HEADER_CORRELATION_ID));
   }
 
   private static String header(ConsumerRecord<?, ?> record, String name) {

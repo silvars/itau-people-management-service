@@ -14,6 +14,8 @@ Diferencial do desafio: Actuator e logs estruturados. Serviço assíncrono preci
 - **Métricas Micrometer**: `outbox.pending` (gauge), `outbox.published`, `outbox.failed`, `history.duplicate_ignored`, tempo de publicação.
 - Nada de PII nos logs/métricas (ADR-0013).
 
+> **Atualização da fatia 4.6** ([ADR-0019](0019-api-governance-and-operational-observability.md)): o header HTTP é `X-Correlation-ID`; a correlação é persistida em `outbox_events.correlation_id` e viaja como header Kafka `correlation-id` (o envelope do evento não muda); liveness/readiness são grupos próprios e o Kafka **não** entra na readiness (só no `/actuator/health` agregado); logs JSON no perfil `docker`. `metrics`/`prometheus` e `eventId`/`eventType`/`employeeId` no MDC **não** foram implementados na 4.6 (continuam planejados).
+
 ## Alternativas consideradas
 - OpenTelemetry completo (traces): valioso, mas fora do mínimo; extensão futura (nova ADR).
 - `logstash-logback-encoder`: desnecessário com suporte nativo.

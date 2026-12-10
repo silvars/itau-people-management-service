@@ -243,6 +243,9 @@ employee_events(id uuid pk, event_id uuid not null unique, employee_id uuid not 
                 event_type varchar(100) not null, schema_version int not null,
                 payload text not null, occurred_at timestamptz not null, recorded_at timestamptz not null)
 index employee_events(employee_id, occurred_at)
+
+-- V6__add_correlation_id_to_outbox_events.sql   (fatia 4.6, ADR-0019)
+alter table outbox_events add column correlation_id varchar(64)   -- nulo: linhas antigas e eventos fora de requisição HTTP
 ```
 
 **Ajustes feitos na Fase 2 (observados no baseline, ver [baseline findings](ai-sessions/baseline-findings.md))**: (i) uma migration por tabela, criada **quando a tabela passa a ser usada** (V1 só `departments`; `positions` desloca para V2 e a numeração seguinte avança), porque migrations são imutáveis; (ii) colunas de instante são `timestamp with time zone`, o mapeamento que o Hibernate 7 espera para `Instant` com `ddl-auto=validate` e que o H2 também aceita; (iii) as constraints UNIQUE têm nome explícito (`uk_<tabela>_<coluna>`), pois o adaptador traduz a violação pelo nome.
@@ -295,7 +298,7 @@ Evolução: campos novos **opcionais** mantêm a versão; mudança incompatível
 | Tópico | `people.employee-events.v1` (3 partições, `retention.ms=604800000`; declarado pela API na subida, `NewTopic`) |
 | DLT | `people.employee-events.v1.dlt` — destino **declarado explicitamente** (o padrão do Spring Kafka 4.x é `-dlt`, achado do spike); nome fixado em teste (`KafkaMessagingPropertiesTest`); mesma partição da mensagem original; retenção 30 dias (proposta) |
 | Chave | `employeeId` (ordem por colaborador) |
-| Headers | `event-id`, `event-type`, `schema-version` (emitidos); `correlation-id` **pendente** (fatia 4.6); no DLT, também `kafka_dlt-*` (origem e exceção) |
+| Headers | `event-id`, `event-type`, `schema-version` e `correlation-id` (este só quando o evento nasceu de uma requisição HTTP; ADR-0019, o envelope **não** o carrega); no DLT, também `kafka_dlt-*` (origem e exceção) |
 | Producer | `acks=all`, `enable.idempotence=true` (verificado no spike); `max.block.ms=5s`, `request.timeout.ms=5s`, `delivery.timeout.ms=10s`; o relay espera o *ack* até 15 s |
 | Consumer | grupo `people-history`, *manual ack* imediato após `RecordEmployeeHistory`, `DefaultErrorHandler` com *backoff* exponencial bloqueante (4 retries, 1 s × 2, teto 15 s), erros não recuperáveis direto ao DLT, `commitRecovered` ([ADR-0018](adr/0018-kafka-retry-dlt-and-broker-unavailability.md)) |
 | Perfil | `kafka` (ativado pelo grupo do perfil `docker` e nos testes de correção); o adaptador em processo só existe para o perfil `local` (grupo `local` ⇒ `inprocess`) |
@@ -372,15 +375,18 @@ Content-Type: application/json
 
 ### 8.2 Versionamento
 
-Versionamento **nativo do Spring Framework 7 por cabeçalho `API-Version`**, versão padrão `1`, **mantendo os caminhos literais do desafio** (`/employees`, `/departments`, `/positions`):
+Versionamento **nativo do Spring Framework 7 por cabeçalho `API-Version`**, versão padrão `1`, **mantendo os caminhos literais do desafio** (`/employees`, `/departments`, `/positions`). Formato aceito: **somente o inteiro maior** (`1`, `2`, …) — política em [ADR-0019](adr/0019-api-governance-and-operational-observability.md):
 
 | Requisição | Resultado |
 |---|---|
-| Sem `API-Version` | v1 |
+| Sem `API-Version` | v1 (padrão) |
 | `API-Version: 1` | v1 |
-| `API-Version: 2` (não suportada) | **400** `application/problem+json` |
+| `API-Version: 2` (formato válido, não suportada) | **400** `UNSUPPORTED_API_VERSION` |
+| `v1`, `01`, `-1`, `1.0`, vazio, texto | **400** `UNSUPPORTED_API_VERSION` (o parser padrão do Spring os aceitaria como v1) |
 
-Configuração validada no spike: `spring.mvc.apiversion.use.header=API-Version`, `spring.mvc.apiversion.default=1`, `spring.mvc.apiversion.supported=1`, `spring.mvc.problemdetails.enabled=true`; mapeamentos `@XxxMapping(path=…, version="1")`. springdoc 3.2.1 gera os caminhos literais. Uma futura v2 coexiste sem quebrar v1 ([ADR-0009](adr/0009-rest-api-contract-and-versioning.md)).
+O corpo do 400 traz `supportedVersions` (lista vinda da configuração) e nunca ecoa o valor enviado.
+
+Configuração: `spring.mvc.apiversion.use.header=API-Version`, `.default=1`, `.supported=1` (única fonte das versões suportadas); parser estrito `MajorApiVersionParser`; mapeamentos `@XxxMapping(path=…, version=ApiVersions.V1)`. **Não** habilitar `spring.mvc.problemdetails.enabled`. springdoc 3.2.1 gera os caminhos literais. **Introduzir a v2** (procedimento completo na ADR-0019): acrescentar `2` a `supported`; passar para `"1+"` os mapeamentos que não mudam; mapear com `version="2"` os que mudam; manter os testes de compatibilidade da v1.
 
 ### 8.3 Erros (RFC 9457)
 
@@ -389,10 +395,11 @@ Configuração validada no spike: `spring.mvc.apiversion.use.header=API-Version`
   "title": "E-mail já cadastrado", "status": 409,
   "detail": "Já existe colaborador com este e-mail.",
   "instance": "/employees",
-  "code": "EMPLOYEE_EMAIL_ALREADY_REGISTERED", "correlationId": "…" }
+  "code": "EMPLOYEE_EMAIL_ALREADY_REGISTERED",
+  "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c" }
 ```
 
-**Formato de `type`** ([ADR-0009](adr/0009-rest-api-contract-and-versioning.md)): `<people.api.problem-type-base-uri>/<slug>`, base padrão `https://people-management.example/problems/` (não resolvível por desenho), `slug` = `code` em minúsculas com hífens; o slug é contrato e imutável; `title` fixo por tipo; `instance` = caminho; nenhuma resposta de erro sai com `about:blank`. Documentação de cada tipo: `docs/api/problems.md` (Fase 4). `correlationId` entra na Fase 4.6 (filtro de correlação).
+**Formato de `type`** ([ADR-0009](adr/0009-rest-api-contract-and-versioning.md)): `<people.api.problem-type-base-uri>/<slug>`, base padrão `https://people-management.example/problems/` (não resolvível por desenho), `slug` = `code` em minúsculas com hífens; o slug é contrato e imutável; `title` fixo por tipo; `instance` = caminho; nenhuma resposta de erro produzida pelo advice sai com `about:blank`. Documentação de cada tipo: `docs/api/problems.md` (Fase 4; **ainda não criado**). **`correlationId`** (fatia 4.6) está em **toda** resposta de erro e é igual ao cabeçalho `X-Correlation-ID` da resposta (§10).
 
 O `detail` **nunca** ecoa o e-mail enviado (RN-11). Erros de validação listam `errors[{field, message}]`.
 
@@ -422,7 +429,9 @@ Casos sem erro: `DELETE` de colaborador **já inativo** → `204` sem novo event
 
 ### 8.4 OpenAPI
 
-springdoc gera `/v3/api-docs` e Swagger UI em `/swagger-ui.html`. O JSON é versionado em `docs/api/openapi.json` e um teste falha se o contrato gerado divergir (mudança deve ser intencional).
+springdoc gera `/v3/api-docs` e Swagger UI em `/swagger-ui.html`. Cada endpoint é documentado por anotações nos controllers e DTOs de `interfaces` (tags `Departments`, `Positions`, `Employees`; parâmetros; respostas com `application/problem+json` e exemplos); os cabeçalhos `API-Version` (documentado pelo próprio springdoc; `OpenApiConfiguration` acrescenta a descrição da política) e `X-Correlation-ID` (requisição e resposta) e a resposta 500 são garantidos em toda operação por `OpenApiConfiguration`. O esquema de erro documentado é `ProblemResponse`.
+
+**Teste de contrato (fatia 4.6)**: `OpenApiContractIT` verifica a **estrutura** do documento gerado (somente os endpoints existentes, códigos de resposta, cabeçalhos, esquemas comparados por reflexão com os `record`s reais, exemplos de erro válidos) e `ApiErrorContractIT` verifica que os erros reais emitidos cabem no esquema documentado. **Pendente**: o snapshot `docs/api/openapi.json` versionado e comparado por diff (ADR-0009, item 6) — exige executar a aplicação para ser gerado; ver ADR-0019.
 
 ## 9. Configuração e perfis
 
@@ -434,7 +443,7 @@ springdoc gera `/v3/api-docs` e Swagger UI em `/swagger-ui.html`. O JSON é vers
 
 H2 e mensageria em processo **nunca** são usados como evidência de correção (ADR-0005/0007/0016).
 
-**Perfis e arquivos**: `application.yml` (padrão, PostgreSQL por `DB_URL`/`DB_USER`/`DB_PASSWORD`), `application-local.yml` (H2, seed) e `application-docker.yml` (seed). O seed é `db/seed/R__*.sql` (repetível, idempotente, sintético), incluído por `spring.flyway.locations` apenas em `local` e `docker` (RF-12). `GET /actuator/info` expõe `people.mode`; o perfil `local` registra um `WARN` na subida informando o que **não** prova.
+**Perfis e arquivos**: `application.yml` (padrão, PostgreSQL por `DB_URL`/`DB_USER`/`DB_PASSWORD`), `application-local.yml` (H2, seed) e `application-docker.yml` (seed, logs JSON ECS). O seed é `db/seed/R__*.sql` (repetível, idempotente, sintético), incluído por `spring.flyway.locations` apenas em `local` e `docker` (RF-12). `GET /actuator/info` expõe `people.mode`; o perfil `local` registra um `WARN` na subida informando o que **não** prova.
 
 ### 9.1 Execução local (critérios EXE-01…EXE-12, [PRD §7A](prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes))
 
@@ -449,10 +458,12 @@ Configuração por variáveis de ambiente (`SPRING_DATASOURCE_URL`, …); **nenh
 
 ## 10. Observabilidade
 
-- Actuator: `health` (liveness/readiness + db + kafka), `info`, `metrics`, `prometheus`.
-- Logs JSON (suporte nativo de logging estruturado do Spring Boot) com `correlationId`, `eventId`, `eventType`, `employeeId`.
-- Métricas: `outbox.pending` (gauge), `outbox.published`/`outbox.failed` (counters), `outbox.purged` (counter, retenção §7.6), `history.duplicate_ignored`.
-- Filtro HTTP propaga/gera `X-Correlation-Id`.
+Decisões e justificativas: [ADR-0014](adr/0014-observability.md) e [ADR-0019](adr/0019-api-governance-and-operational-observability.md); guia operacional: [observability](architecture/observability.md).
+
+- **Actuator** (expõe só `health` e `info`): `/actuator/health/liveness` (só `livenessState`), `/actuator/health/readiness` (`readinessState` + `db`; 503 sem banco) e `/actuator/health` (agregado, com `db` e, no perfil `kafka`, `kafka`; componentes visíveis, detalhes ocultos). O Kafka **não** entra na liveness nem na readiness: com o Outbox a API segue gravando sem o broker. `metrics` e `prometheus` **não** foram implementados na 4.6.
+- **Correlação**: `X-Correlation-ID` (válido: `[A-Za-z0-9._:-]{1,64}`, reaproveitado; ausente ou inválido: UUID gerado) → MDC `correlationId` → resposta (cabeçalho e `correlationId` do erro) → `outbox_events.correlation_id` → header Kafka `correlation-id` → MDC do consumidor. Não é o `eventId`. O envelope do evento não muda.
+- **Logs**: JSON ECS no perfil `docker` (`@timestamp`, `log.level`, `log.logger`, `service.name`, `service.environment`, `correlationId`, `message`); texto com `[correlationId]` nos demais. Eventos: `usecase.completed`/`usecase.rejected` (fronteira dos casos de uso), `outbox.relay.published`, `event.recorded`, `event.duplicate_ignored`, `event.consume_failed`, `event.dead_lettered`. Só identificadores, nunca PII (RN-11).
+- **Planejado, fora da 4.6**: métricas Micrometer (`outbox.pending` gauge, `outbox.published`/`outbox.failed` counters, `outbox.purged` counter da retenção §7.6, `history.duplicate_ignored`), `eventId`/`eventType`/`employeeId` no MDC e tracing distribuído.
 
 ## 11. Estratégia de testes
 

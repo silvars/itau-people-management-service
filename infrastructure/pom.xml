@@ -57,6 +57,13 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-kafka</artifactId>
     </dependency>
+    <!-- Health indicator do Kafka (fatia 4.6): o Spring Boot não traz um. Só o contrato
+         `HealthIndicator` (módulo spring-boot-health, já no classpath via starter-actuator do `app`);
+         versão gerenciada pelo BOM do Spring Boot. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-health</artifactId>
+    </dependency>
     <!-- Dependências de teste próprias: até a fatia 4.4, infrastructure não tinha JUnit/AssertJ
          (achado P3 do baseline experimental 4.3); um teste de unidade do mapeador de envelope,
          sem Spring nem banco, precisa delas aqui, no mesmo padrão de domain/application. -->

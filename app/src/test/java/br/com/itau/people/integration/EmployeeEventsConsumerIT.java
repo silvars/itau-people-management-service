@@ -57,6 +57,10 @@ class EmployeeEventsConsumerIT extends AbstractMessagingIT {
 
   private static final String TOPIC = "people.employee-events.v1.it-consumer";
   private static final String DLT = TOPIC + ".dlt";
+  private static final String CONSUMER_LOGGER =
+      "br.com.itau.people.infrastructure.messaging.EmployeeEventConsumer";
+  private static final String RETRY_LOGGER =
+      "br.com.itau.people.infrastructure.messaging.EmployeeEventsRetryLogger";
 
   @Autowired JdbcClient jdbc;
   @Autowired FaultyEmployeeHistoryRepository faulty;
@@ -298,6 +302,77 @@ class EmployeeEventsConsumerIT extends AbstractMessagingIT {
                 output.getAll(), "event.consume_failed eventId=" + eventId))
         .as("erro não recuperável não é repetido")
         .isLessThanOrEqualTo(1);
+  }
+
+  /**
+   * Correlação no consumo (ADR-0019): o header {@code correlation-id} da mensagem vai ao MDC só
+   * durante o processamento. Duas mensagens seguidas, a segunda sem header, processadas pela mesma
+   * thread do contêiner: a segunda não pode herdar a correlação da primeira.
+   */
+  @Test
+  void theCorrelationHeaderIsInTheConsumerLogsAndDoesNotLeakToTheNextMessage() {
+    UUID employeeId = UUID.randomUUID();
+    UUID withHeader = UUID.randomUUID();
+    UUID withoutHeader = UUID.randomUUID();
+
+    try (LogCapture logs = LogCapture.of(CONSUMER_LOGGER)) {
+      KafkaTestContainer.send(
+          TOPIC,
+          employeeId.toString(),
+          EmployeeEventEnvelopes.created(withHeader, employeeId),
+          Map.of(
+              "event-id", withHeader.toString(),
+              "event-type", "EmployeeCreatedEvent",
+              "correlation-id", "consumer-corr-A"));
+      publish(
+          withoutHeader,
+          employeeId,
+          EmployeeEventEnvelopes.statusChanged(withoutHeader, employeeId));
+
+      awaitRecorded(withHeader);
+      awaitRecorded(withoutHeader);
+      await()
+          .untilAsserted(() -> {
+            assertThat(logs.withMessage("event.recorded eventId=" + withHeader)).hasSize(1);
+            assertThat(logs.withMessage("event.recorded eventId=" + withoutHeader)).hasSize(1);
+          });
+
+      assertThat(
+              logs.withMessage("event.recorded eventId=" + withHeader).get(0).getMDCPropertyMap())
+          .containsEntry("correlationId", "consumer-corr-A");
+      assertThat(
+              logs.withMessage("event.recorded eventId=" + withoutHeader)
+                  .get(0)
+                  .getMDCPropertyMap())
+          .doesNotContainKey("correlationId");
+    }
+  }
+
+  @Test
+  void aDeadLetteredMessageKeepsItsCorrelationHeaderAndItsFailureLogsCarryIt() {
+    UUID eventId = UUID.randomUUID();
+    UUID employeeId = UUID.randomUUID();
+
+    try (LogCapture logs = LogCapture.of(RETRY_LOGGER)) {
+      KafkaTestContainer.send(
+          TOPIC,
+          employeeId.toString(),
+          "isto não é um envelope",
+          Map.of(
+              "event-id", eventId.toString(),
+              "event-type", "EmployeeCreatedEvent",
+              "correlation-id", "dlt-corr-1"));
+
+      ConsumerRecord<String, String> dead = awaitDeadLetter(eventId);
+      assertThat(KafkaTestContainer.header(dead, "correlation-id")).isEqualTo("dlt-corr-1");
+      await()
+          .untilAsserted(() ->
+              assertThat(logs.withMessage("event.dead_lettered eventId=" + eventId))
+                  .hasSize(1)
+                  .allSatisfy(event ->
+                      assertThat(event.getMDCPropertyMap())
+                          .containsEntry("correlationId", "dlt-corr-1")));
+    }
   }
 
   @Test
