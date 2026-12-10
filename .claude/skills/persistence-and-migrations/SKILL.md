@@ -39,7 +39,7 @@ scripts/test-check-migrations-immutable.sh           # 15 casos do próprio chec
 Mudança só no disco, sem `git add`, **não** é vista pelo check (O-20). Verde **não prova** modelagem boa nem concorrência: só 1 tabela.
 
 ## Relação com outras skills
-`domain-modeling` (o agregado mapeado), `application-use-cases` (L6, tradução de erro), `testing-and-verification` (PostgreSQL real, log de subida), `secure-data-handling` (seeds sintéticos), `architecture-boundaries` (`@Entity` só em `infrastructure`). Tabelas de **mensageria/outbox** não fazem parte desta skill (Fase 4).
+`domain-modeling` (o agregado mapeado), `application-use-cases` (L6, tradução de erro), `event-driven-outbox` (a tabela `outbox_events`, FKs e índices seguem as mesmas regras de migration imutável desta skill), `testing-and-verification` (PostgreSQL real, log de subida), `secure-data-handling` (seeds sintéticos), `architecture-boundaries` (`@Entity` só em `infrastructure`).
 
 ## Evoluir e manter
 Recurso específico do PostgreSQL (ex.: `jsonb`) exige ADR que revise o subconjunto portável. Fundamentação, 14 itens e CHANGELOG: `docs/agent-kit/persistence-and-migrations.md`.

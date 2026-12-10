@@ -1,6 +1,6 @@
 # Observabilidade e rastreabilidade (fatia 4.6)
 
-> **Estado:** implementado; **testes escritos, não executados** (revisão e execução do autor pendentes). Os exemplos de resposta e de log abaixo são **ilustrativos**: seguem o formato definido no código e nos testes, mas **não foram capturados de uma execução real**. Decisões: [ADR-0019](../adr/0019-api-governance-and-operational-observability.md) e [ADR-0014](../adr/0014-observability.md) (ambas `Proposta`). Especificação: [spec §8 e §10](../spec.md).
+> **Estado:** implementado e **validado pelo autor** (`./mvnw verify`/smoke confirmados em 2026-12-10, após 3 rodadas de correção de `StructuredLoggingIT` — ver [nota da correção](../ai-sessions/2026-12-09-phase-4-6-structured-logging-fix.md)). Os exemplos de resposta e de log abaixo seguem o formato definido no código e nos testes; **não são** uma captura literal de uma execução (o snapshot `docs/api/openapi.json` segue pendente — ver §6). Decisões: [ADR-0019](../adr/0019-api-governance-and-operational-observability.md) (Aceita, revisada pelo autor em 2026-12-10) e [ADR-0014](../adr/0014-observability.md) (`Proposta`). Especificação: [spec §8 e §10](../spec.md).
 
 ## 1. Correlação ponta a ponta
 
@@ -179,4 +179,38 @@ Em produção, além do acima: os endpoints do Actuator **não têm autenticaç�
 
 ## 6. O que **não** está nesta fatia
 
-Métricas Micrometer/`prometheus`, tracing distribuído (OpenTelemetry), `eventId`/`eventType`/`employeeId` no MDC, snapshot `docs/api/openapi.json` e atualização das skills `api-contract` e `event-driven-outbox`. Estão registrados como pendências na ADR-0019 e no plano de execução.
+Métricas Micrometer/`prometheus`, tracing distribuído (OpenTelemetry) e `eventId`/`eventType`/`employeeId` no MDC: planejamento registrado em [execution-plan §Fase 7 (backlog)](../engineering/execution-plan.md#fase-7-backlog--métricas-micrometer-e-tracing-distribuído), nada implementado. Snapshot `docs/api/openapi.json`: **gerado** (§7 abaixo) — falta só o teste de contrato por *diff* contra esse arquivo (ainda não escrito). As skills `api-contract` e `event-driven-outbox` **já foram atualizadas** (v2, 2026-12-10, ciclo `agent-kit-maintenance`) — não são mais pendência desta fatia.
+
+## 7. Gerando o snapshot `docs/api/openapi.json`
+
+O springdoc já serve o contrato OpenAPI real em `/v3/api-docs` (JSON; confirmado no perfil `local` por `LocalModeSmokeTest`, que verifica que o documento é **servido**, não um teste de contrato por *diff*). Gerar o snapshot é só capturar essa resposta num arquivo; nenhum código novo é necessário.
+
+**Importante — `java` da máquina pode não ser o 21 exigido** (o padrão do macOS costuma ser 17): rodar o jar com o `java` do `PATH` falhou aqui com `UnsupportedClassVersionError` (class file version 65 = Java 21, reconhecido só até 61 = Java 17); use o caminho completo do Java 21 (`$HOME/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java`), como em qualquer outro comando deste projeto.
+
+**Pré-requisito**: o jar já reflete o código desta branch se o último `./mvnw verify` (ou `./mvnw -pl app -am package`) do autor foi depois do commit atual — confira com `ls -la app/target/people-app-*.jar` contra `git log -1 --format=%cI`. Se o jar for mais antigo que o código, rode `./mvnw -q -DskipTests package` antes (mesmo comando do alvo `local` do `Makefile`).
+
+```bash
+# 1. Subir a aplicação no perfil local (H2 em memória, sem Docker/Kafka) — mesmo comando do `make local`,
+#    com o Java 21 explícito
+JAVA21="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem/bin/java"
+"$JAVA21" -jar app/target/people-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local &
+APP_PID=$!
+
+# 2. Esperar a app ficar pronta (liveness/readiness, ADR-0019)
+until curl -fsS http://localhost:8080/actuator/health/readiness >/dev/null 2>&1; do sleep 1; done
+
+# 3. Capturar o contrato real do endpoint que o Swagger UI consome, formatado para diff estável e legível
+#    (--no-ensure-ascii preserva acentos em vez de escapar como \uXXXX)
+curl -fsS http://localhost:8080/v3/api-docs | python3 -m json.tool --no-ensure-ascii > docs/api/openapi.json
+
+# 4. Encerrar a aplicação
+kill "$APP_PID"
+```
+
+**Conferência antes de integrar** (sem inventar endpoint/propriedade — o arquivo é a saída literal do springdoc, não editado à mão):
+- `docs/api/openapi.json` é JSON válido (`python3 -m json.tool` já falha se não for).
+- `.paths` contém exatamente `/departments`, `/positions`, `/employees`, `/employees/search`, `/employees/{id}` — nenhum a mais, nenhum a menos (ver os controllers em `interfaces/src/main/java/br/com/itau/people/interfaces/rest/`).
+- Os parâmetros `API-Version` e `X-Correlation-ID` aparecem em toda operação (`OpenApiConfiguration`); o schema `ProblemResponse` aparece em `components.schemas`.
+- `info.version` é `v1` (`OpenApiConfiguration.openApi()`).
+
+**Executado** (2026-12-10, pelo agente, autorização explícita do autor para este comando específico — única exceção à restrição geral de não executar a aplicação nesta sessão): os 4 passos acima rodaram sobre o jar já gerado pelo último `./mvnw verify` do autor (sem recompilar), contra `app/target/people-app-0.1.0-SNAPSHOT.jar` (mais novo que todo o código-fonte). Resultado: `docs/api/openapi.json` com 5 caminhos (`POST /departments`, `POST /positions`, `POST /employees`, `GET /employees`, `GET /employees/search`, `DELETE /employees/{id}` — 6 operações, nenhuma inventada), `API-Version` e `X-Correlation-ID` em todas, `info.version = "v1"`, 9 schemas em `components.schemas` (incluindo `ProblemResponse`/`FieldProblem`). App encerrada logo depois (`kill`); nenhum dado foi persistido além do H2 em memória da própria execução.

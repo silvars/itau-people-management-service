@@ -40,7 +40,7 @@ export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 Verde **não prova** a semântica de negócio; prova convenções e o comportamento transacional já testado.
 
 ## Relação com outras skills
-`domain-modeling` (o que o caso de uso chama); `persistence-and-migrations` (adaptadores); `api-contract` (consome comando/view e `ErrorCode`); `architecture-boundaries` (onde fica); `testing-and-verification`. **Skills separadas por decisão do autor** (D-11); reavaliar fusão com `domain-modeling` **só após a Fase 4**.
+`domain-modeling` (o que o caso de uso chama); `persistence-and-migrations` (adaptadores); `api-contract` (consome comando/view e `ErrorCode`); `event-driven-outbox` (o caso de uso chama `pullDomainEvents()` + a porta `DomainEventPublisher`, dentro do mesmo `execute()`); `architecture-boundaries` (onde fica); `testing-and-verification`. **Skills separadas por decisão do autor** (D-11); reavaliar fusão com `domain-modeling` **só após a Fase 4**.
 
 ## Evoluir e manter
 Leitura complexa ⇒ avaliar *read-model* (nova ADR). Isolamento/propagação por caso de uso ⇒ ADR (L8). Se a ADR-0015 for revisada pelo autor, **revise esta skill** (inclusive as referências de regra, ver doc). Fundamentação, 14 itens e CHANGELOG: `docs/agent-kit/application-use-cases.md`.

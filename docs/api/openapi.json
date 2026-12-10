@@ -1,0 +1,1488 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "People Management Service",
+        "description": "Colaboradores, departamentos e cargos.\n\n**Versionamento**: cabeçalho `API-Version` com a versão maior (`1`). Sem o cabeçalho, vale a versão padrão (`1`); valor inválido ou não suportado resulta em 400 `UNSUPPORTED_API_VERSION` com `supportedVersions`.\n\n**Correlação**: envie `X-Correlation-ID` (até 64 caracteres: letras, dígitos e `. _ : -`) ou receba um gerado; o valor volta na resposta, aparece nos logs e é propagado ao Outbox e ao Kafka.\n\n**Erros**: RFC 9457 (`application/problem+json`) com `code` estável e `correlationId`; nunca contêm detalhes internos nem dados enviados.",
+        "version": "v1"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8080",
+            "description": "Generated server url"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Departments",
+            "description": "Departamentos da organização."
+        },
+        {
+            "name": "Positions",
+            "description": "Cargos e níveis de senioridade."
+        },
+        {
+            "name": "Employees",
+            "description": "Colaboradores: cadastro, consulta e inativação lógica."
+        }
+    ],
+    "paths": {
+        "/positions": {
+            "post": {
+                "tags": [
+                    "Positions"
+                ],
+                "summary": "Cadastra um cargo",
+                "description": "O par título e nível de senioridade (JUNIOR, PLENO ou SENIOR) é único. O título é comparado sem distinguir caixa e acentos.",
+                "operationId": "create",
+                "parameters": [
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreatePositionRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Cargo criado.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PositionResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Campos inválidos, corpo malformado ou versão de API não suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "validation": {
+                                        "description": "validation",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/validation-error",
+                                            "title": "Requisição inválida",
+                                            "status": 400,
+                                            "detail": "Um ou mais campos são inválidos.",
+                                            "instance": "/departments",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": [
+                                                {
+                                                    "field": "costCenterCode",
+                                                    "message": "deve ter de 4 a 12 caracteres alfanuméricos"
+                                                }
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "malformed": {
+                                        "description": "malformed",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/malformed-request",
+                                            "title": "Corpo da requisição malformado",
+                                            "status": 400,
+                                            "detail": "O corpo da requisição não pôde ser lido.",
+                                            "instance": "/departments",
+                                            "code": "MALFORMED_REQUEST",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Já existe cargo com o mesmo título e nível.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "duplicatePosition": {
+                                        "description": "duplicatePosition",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/position-already-registered",
+                                            "title": "Cargo já cadastrado",
+                                            "status": 409,
+                                            "detail": "Já existe cargo com este título e nível de senioridade.",
+                                            "instance": "/positions",
+                                            "code": "POSITION_ALREADY_REGISTERED",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "Content-Type diferente de application/json.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "unsupportedMediaType": {
+                                        "description": "unsupportedMediaType",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-media-type",
+                                            "title": "Tipo de mídia não suportado",
+                                            "status": 415,
+                                            "detail": "Use Content-Type: application/json.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_MEDIA_TYPE",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/employees": {
+            "get": {
+                "tags": [
+                    "Employees"
+                ],
+                "summary": "Lista colaboradores",
+                "description": "Paginada, com filtro opcional por status. Ordenação estável por createdAt e id.",
+                "operationId": "list",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Filtra pela situação; sem valor, não filtra (aceita minúsculas).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "ACTIVE",
+                                "INACTIVE"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Página, a partir de 0.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "description": "Itens por página, de 1 a 100.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página de colaboradores (vazia se nada corresponder).",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PageResponseEmployeeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Status desconhecido, page ou size fora do intervalo, ou versão não suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "invalidParameter": {
+                                        "description": "invalidParameter",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/invalid-parameter",
+                                            "title": "Parâmetro inválido",
+                                            "status": 400,
+                                            "detail": "Um ou mais parâmetros da requisição são inválidos.",
+                                            "instance": "/employees",
+                                            "code": "INVALID_PARAMETER",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Employees"
+                ],
+                "summary": "Cadastra um colaborador",
+                "description": "O colaborador nasce ACTIVE. O e-mail é único, inclusive entre inativos. Departamento e cargo devem existir. Gera o evento EmployeeCreatedEvent pelo Outbox.",
+                "operationId": "create_1",
+                "parameters": [
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateEmployeeRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Colaborador criado.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmployeeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Campos inválidos, corpo malformado ou versão de API não suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "validation": {
+                                        "description": "validation",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/validation-error",
+                                            "title": "Requisição inválida",
+                                            "status": 400,
+                                            "detail": "Um ou mais campos são inválidos.",
+                                            "instance": "/departments",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": [
+                                                {
+                                                    "field": "costCenterCode",
+                                                    "message": "deve ter de 4 a 12 caracteres alfanuméricos"
+                                                }
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "malformed": {
+                                        "description": "malformed",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/malformed-request",
+                                            "title": "Corpo da requisição malformado",
+                                            "status": 400,
+                                            "detail": "O corpo da requisição não pôde ser lido.",
+                                            "instance": "/departments",
+                                            "code": "MALFORMED_REQUEST",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Já existe colaborador com este e-mail.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "duplicateEmail": {
+                                        "description": "duplicateEmail",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/employee-email-already-registered",
+                                            "title": "E-mail já cadastrado",
+                                            "status": 409,
+                                            "detail": "Já existe colaborador com este e-mail.",
+                                            "instance": "/employees",
+                                            "code": "EMPLOYEE_EMAIL_ALREADY_REGISTERED",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "Content-Type diferente de application/json.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "unsupportedMediaType": {
+                                        "description": "unsupportedMediaType",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-media-type",
+                                            "title": "Tipo de mídia não suportado",
+                                            "status": 415,
+                                            "detail": "Use Content-Type: application/json.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_MEDIA_TYPE",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "O departamento ou o cargo informado no corpo não existe.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "departmentNotFound": {
+                                        "description": "departmentNotFound",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/department-not-found",
+                                            "title": "Departamento não encontrado",
+                                            "status": 422,
+                                            "detail": "O departamento informado não existe.",
+                                            "instance": "/employees",
+                                            "code": "DEPARTMENT_NOT_FOUND",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "positionNotFound": {
+                                        "description": "positionNotFound",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/position-not-found",
+                                            "title": "Cargo não encontrado",
+                                            "status": 422,
+                                            "detail": "O cargo informado não existe.",
+                                            "instance": "/employees",
+                                            "code": "POSITION_NOT_FOUND",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/departments": {
+            "post": {
+                "tags": [
+                    "Departments"
+                ],
+                "summary": "Cadastra um departamento",
+                "description": "Nome e centro de custo são únicos. O nome é comparado sem distinguir caixa e acentos; o código do centro de custo é normalizado para maiúsculas.",
+                "operationId": "create_2",
+                "parameters": [
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateDepartmentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Departamento criado.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DepartmentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Campos inválidos, corpo malformado ou versão de API não suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "validation": {
+                                        "description": "validation",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/validation-error",
+                                            "title": "Requisição inválida",
+                                            "status": 400,
+                                            "detail": "Um ou mais campos são inválidos.",
+                                            "instance": "/departments",
+                                            "code": "VALIDATION_ERROR",
+                                            "errors": [
+                                                {
+                                                    "field": "costCenterCode",
+                                                    "message": "deve ter de 4 a 12 caracteres alfanuméricos"
+                                                }
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "malformed": {
+                                        "description": "malformed",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/malformed-request",
+                                            "title": "Corpo da requisição malformado",
+                                            "status": 400,
+                                            "detail": "O corpo da requisição não pôde ser lido.",
+                                            "instance": "/departments",
+                                            "code": "MALFORMED_REQUEST",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Já existe departamento com o mesmo nome ou o mesmo centro de custo.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "duplicateName": {
+                                        "description": "duplicateName",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/department-name-already-registered",
+                                            "title": "Nome de departamento já cadastrado",
+                                            "status": 409,
+                                            "detail": "Já existe departamento com este nome.",
+                                            "instance": "/departments",
+                                            "code": "DEPARTMENT_NAME_ALREADY_REGISTERED",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "duplicateCostCenter": {
+                                        "description": "duplicateCostCenter",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/department-cost-center-already-registered",
+                                            "title": "Centro de custo já cadastrado",
+                                            "status": 409,
+                                            "detail": "Já existe departamento com este centro de custo.",
+                                            "instance": "/departments",
+                                            "code": "DEPARTMENT_COST_CENTER_ALREADY_REGISTERED",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "Content-Type diferente de application/json.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "unsupportedMediaType": {
+                                        "description": "unsupportedMediaType",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-media-type",
+                                            "title": "Tipo de mídia não suportado",
+                                            "status": 415,
+                                            "detail": "Use Content-Type: application/json.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_MEDIA_TYPE",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/employees/search": {
+            "get": {
+                "tags": [
+                    "Employees"
+                ],
+                "summary": "Busca colaboradores por departamento",
+                "description": "Pelo nome do departamento, sem distinguir caixa e acentos. Departamento inexistente resulta em página vazia, não em erro.",
+                "operationId": "search",
+                "parameters": [
+                    {
+                        "name": "department",
+                        "in": "query",
+                        "description": "Nome do departamento (obrigatório, não pode ser em branco).",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "Recursos Humanos"
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Página, a partir de 0.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "description": "Itens por página, de 1 a 100.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página de colaboradores do departamento (vazia se nada corresponder).",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PageResponseEmployeeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "department ausente ou em branco, page ou size fora do intervalo, ou versão não suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "invalidParameter": {
+                                        "description": "invalidParameter",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/invalid-parameter",
+                                            "title": "Parâmetro inválido",
+                                            "status": 400,
+                                            "detail": "Um ou mais parâmetros da requisição são inválidos.",
+                                            "instance": "/employees",
+                                            "code": "INVALID_PARAMETER",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/employees/{id}": {
+            "delete": {
+                "tags": [
+                    "Employees"
+                ],
+                "summary": "Inativa um colaborador",
+                "description": "Inativação lógica: o colaborador e o histórico permanecem. Idempotente — inativar quem já está inativo também responde 204, sem novo evento.",
+                "operationId": "deactivate",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "Identificador do colaborador.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "API-Version",
+                        "in": "header",
+                        "description": "Versão maior da API. Opcional: sem o cabeçalho vale a versão padrão. Outro formato ou versão não suportada resulta em 400 UNSUPPORTED_API_VERSION.",
+                        "schema": {
+                            "type": "string",
+                            "default": "1",
+                            "enum": [
+                                "1"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "description": "Identificador de correlação da chamada. Opcional: se ausente ou inválido, o serviço gera um UUID. Devolvido na resposta e presente nos logs.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Colaborador inativo.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "O id não é um UUID ou a versão de API não é suportada.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "invalidParameter": {
+                                        "description": "invalidParameter",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/invalid-parameter",
+                                            "title": "Parâmetro inválido",
+                                            "status": 400,
+                                            "detail": "Um ou mais parâmetros da requisição são inválidos.",
+                                            "instance": "/employees",
+                                            "code": "INVALID_PARAMETER",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    },
+                                    "unsupportedVersion": {
+                                        "description": "unsupportedVersion",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/unsupported-api-version",
+                                            "title": "Versão de API não suportada",
+                                            "status": 400,
+                                            "detail": "A versão solicitada em API-Version não é suportada.",
+                                            "instance": "/departments",
+                                            "code": "UNSUPPORTED_API_VERSION",
+                                            "supportedVersions": [
+                                                "1"
+                                            ],
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Colaborador inexistente.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                },
+                                "examples": {
+                                    "employeeNotFound": {
+                                        "description": "employeeNotFound",
+                                        "value": {
+                                            "type": "https://people-management.example/problems/employee-not-found",
+                                            "title": "Colaborador não encontrado",
+                                            "status": 404,
+                                            "detail": "O colaborador solicitado não existe.",
+                                            "instance": "/employees/3b241101-e2bb-4255-8caf-4136c566a962",
+                                            "code": "EMPLOYEE_NOT_FOUND",
+                                            "correlationId": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Falha inesperada; resposta genérica, sem detalhes internos.",
+                        "headers": {
+                            "X-Correlation-ID": {
+                                "description": "Identificador de correlação da requisição (o recebido ou o gerado).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "CreatePositionRequest": {
+                "type": "object",
+                "description": "Dados para cadastrar um cargo.",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "Título do cargo (2 a 100); único em conjunto com o nível.",
+                        "example": "Analista de Sistemas"
+                    },
+                    "level": {
+                        "type": "string",
+                        "description": "Nível de senioridade (aceita minúsculas).",
+                        "enum": [
+                            "JUNIOR",
+                            "PLENO",
+                            "SENIOR"
+                        ],
+                        "example": "PLENO"
+                    }
+                },
+                "required": [
+                    "level",
+                    "title"
+                ]
+            },
+            "PositionResponse": {
+                "type": "object",
+                "description": "Cargo cadastrado.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Identificador do cargo."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Título normalizado.",
+                        "example": "Analista de Sistemas"
+                    },
+                    "level": {
+                        "type": "string",
+                        "description": "Nível de senioridade.",
+                        "enum": [
+                            "JUNIOR",
+                            "PLENO",
+                            "SENIOR"
+                        ],
+                        "example": "PLENO"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Instante do cadastro (UTC).",
+                        "example": "2026-12-09T22:15:30Z"
+                    }
+                }
+            },
+            "FieldProblem": {
+                "type": "object",
+                "description": "Campo inválido e o motivo.",
+                "properties": {
+                    "field": {
+                        "type": "string",
+                        "description": "Nome do campo no corpo da requisição.",
+                        "example": "costCenterCode"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Motivo da rejeição.",
+                        "example": "deve ter de 4 a 12 caracteres alfanuméricos"
+                    }
+                }
+            },
+            "ProblemResponse": {
+                "type": "object",
+                "description": "Erro no formato RFC 9457 (application/problem+json) com extensões do serviço.",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "description": "Identificador do tipo do problema: base configurável + código em minúsculas com hífens. URI não resolvível por desenho.",
+                        "example": "https://people-management.example/problems/department-name-already-registered"
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Resumo fixo do tipo do problema.",
+                        "example": "Requisição inválida"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Status HTTP da resposta.",
+                        "example": 400
+                    },
+                    "detail": {
+                        "type": "string",
+                        "description": "Explicação específica da ocorrência; nunca ecoa dados enviados.",
+                        "example": "Um ou mais campos são inválidos."
+                    },
+                    "instance": {
+                        "type": "string",
+                        "description": "Caminho da requisição, sem query string.",
+                        "example": "/departments"
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Código estável do erro (parte do contrato).",
+                        "enum": [
+                            "VALIDATION_ERROR",
+                            "MALFORMED_REQUEST",
+                            "UNSUPPORTED_API_VERSION",
+                            "INVALID_PARAMETER",
+                            "RESOURCE_NOT_FOUND",
+                            "EMPLOYEE_NOT_FOUND",
+                            "METHOD_NOT_ALLOWED",
+                            "DEPARTMENT_NAME_ALREADY_REGISTERED",
+                            "DEPARTMENT_COST_CENTER_ALREADY_REGISTERED",
+                            "POSITION_ALREADY_REGISTERED",
+                            "EMPLOYEE_EMAIL_ALREADY_REGISTERED",
+                            "DEPARTMENT_NOT_FOUND",
+                            "POSITION_NOT_FOUND",
+                            "UNSUPPORTED_MEDIA_TYPE",
+                            "INTERNAL_ERROR"
+                        ]
+                    },
+                    "correlationId": {
+                        "type": "string",
+                        "description": "Identificador de correlação da requisição; é o mesmo do cabeçalho X-Correlation-ID da resposta e dos logs.",
+                        "example": "7f0c9b1e-6a41-4c52-9f3a-1d2e3f4a5b6c"
+                    },
+                    "errors": {
+                        "type": "array",
+                        "description": "Somente em VALIDATION_ERROR: um item por campo inválido.",
+                        "items": {
+                            "$ref": "#/components/schemas/FieldProblem"
+                        }
+                    },
+                    "supportedVersions": {
+                        "type": "array",
+                        "description": "Somente em UNSUPPORTED_API_VERSION: versões aceitas em API-Version.",
+                        "example": [
+                            "1"
+                        ],
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "CreateEmployeeRequest": {
+                "type": "object",
+                "description": "Dados para cadastrar um colaborador.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nome do colaborador (2 a 120 caracteres).",
+                        "example": "Ana Souza (sintético)"
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "E-mail único, mesmo entre colaboradores inativos (até 254 caracteres).",
+                        "example": "ana.souza@example.test"
+                    },
+                    "departmentId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Departamento existente do colaborador."
+                    },
+                    "positionId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Cargo existente do colaborador."
+                    }
+                },
+                "required": [
+                    "departmentId",
+                    "email",
+                    "name",
+                    "positionId"
+                ]
+            },
+            "EmployeeResponse": {
+                "type": "object",
+                "description": "Colaborador cadastrado.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Identificador do colaborador."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nome do colaborador.",
+                        "example": "Ana Souza (sintético)"
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "E-mail do colaborador.",
+                        "example": "ana.souza@example.test"
+                    },
+                    "departmentId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Departamento do colaborador."
+                    },
+                    "positionId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Cargo do colaborador."
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "Situação; a inativação é lógica e sem volta.",
+                        "enum": [
+                            "ACTIVE",
+                            "INACTIVE"
+                        ],
+                        "example": "ACTIVE"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Instante do cadastro (UTC).",
+                        "example": "2026-12-09T22:15:30Z"
+                    }
+                }
+            },
+            "CreateDepartmentRequest": {
+                "type": "object",
+                "description": "Dados para cadastrar um departamento.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nome do departamento, único sem distinguir caixa e acentos (2 a 100).",
+                        "example": "Tecnologia da Informação"
+                    },
+                    "costCenterCode": {
+                        "type": "string",
+                        "description": "Código do centro de custo, único; 4 a 12 caracteres alfanuméricos (normalizado para maiúsculas).",
+                        "example": "TI001"
+                    }
+                },
+                "required": [
+                    "costCenterCode",
+                    "name"
+                ]
+            },
+            "DepartmentResponse": {
+                "type": "object",
+                "description": "Departamento cadastrado.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Identificador do departamento."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Nome normalizado (sem espaços nas pontas).",
+                        "example": "Recursos Humanos"
+                    },
+                    "costCenterCode": {
+                        "type": "string",
+                        "description": "Código do centro de custo, em maiúsculas.",
+                        "example": "RH01"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Instante do cadastro (UTC).",
+                        "example": "2026-12-09T22:15:30Z"
+                    }
+                }
+            },
+            "PageResponseEmployeeResponse": {
+                "type": "object",
+                "description": "Página de resultados; ordenação estável por createdAt e id.",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "description": "Itens da página.",
+                        "items": {
+                            "$ref": "#/components/schemas/EmployeeResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Página atual, a partir de 0.",
+                        "example": 0
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Tamanho pedido da página.",
+                        "example": 20
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Total de itens em todas as páginas.",
+                        "example": 1
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Total de páginas.",
+                        "example": 1
+                    }
+                }
+            }
+        }
+    }
+}

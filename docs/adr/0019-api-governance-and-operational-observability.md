@@ -1,6 +1,6 @@
 # ADR-0019 — API governance e observabilidade operacional (fatia 4.6)
 
-- Status: Proposta (**nova, proposta pelo agente na fatia 4.6; não revisada pelo autor**)
+- Status: Aceita (revisada e aprovada pelo autor em 2026-12-10, após a validação manual de `./mvnw verify`/smoke da fatia 4.6)
 - Data: 2026-12-09
 - Requisitos: RNF-06, RNF-10, DIF-01; complementa [ADR-0009](0009-rest-api-contract-and-versioning.md) e [ADR-0014](0014-observability.md), sem alterar o que elas decidem
 
@@ -46,7 +46,7 @@ A fatia 4.6 fecha o contrato HTTP (versionamento, OpenAPI, erros) e torna o serv
 - Nenhum PII: só identificadores (RN-11), provado por teste (`CorrelationFlowIT`).
 
 ### 5. OpenAPI
-Anotações `io.swagger.v3.oas.annotations` em controllers e DTOs de `interfaces` (dependência só de anotações, `swagger-annotations` 3.0.0 — a mesma versão que o springdoc 3.2.1 resolve); itens transversais em `OpenApiConfiguration` (`app`), para não se repetirem por operação: tags e descrição, o cabeçalho `X-Correlation-ID` (requisição e resposta), a descrição da política do `API-Version` (o próprio springdoc 3.2.1 já documenta o cabeçalho, com os valores mapeados e o padrão) e a resposta 500. `ProblemResponse` existe só para documentar o erro; o teste `ApiErrorContractIT` garante que nada emitido fica fora dele. O contrato é verificado por **estrutura** (`OpenApiContractIT`: endpoints, respostas, esquemas × DTOs reais por reflexão, exemplos válidos). O **snapshot** `docs/api/openapi.json` prometido na ADR-0009 (item 6) **continua pendente**: gerá-lo exige executar a aplicação.
+Anotações `io.swagger.v3.oas.annotations` em controllers e DTOs de `interfaces` (dependência só de anotações, `swagger-annotations` 3.0.0 — a mesma versão que o springdoc 3.2.1 resolve); itens transversais em `OpenApiConfiguration` (`app`), para não se repetirem por operação: tags e descrição, o cabeçalho `X-Correlation-ID` (requisição e resposta), a descrição da política do `API-Version` (o próprio springdoc 3.2.1 já documenta o cabeçalho, com os valores mapeados e o padrão) e a resposta 500. `ProblemResponse` existe só para documentar o erro; o teste `ApiErrorContractIT` garante que nada emitido fica fora dele. O contrato é verificado por **estrutura** (`OpenApiContractIT`: endpoints, respostas, esquemas × DTOs reais por reflexão, exemplos válidos). O **snapshot** `docs/api/openapi.json` prometido na ADR-0009 (item 6) foi **gerado em 2026-12-10** a partir de `/v3/api-docs` com a aplicação rodando no perfil `local` (procedimento e resultado em [observability §7](../architecture/observability.md#7-gerando-o-snapshot-docsapiopenapijson)); o teste de contrato **por diff** contra esse snapshot ainda não existe.
 
 ## Alternativas consideradas
 - **Correlação no envelope do evento**: mudaria o contrato publicado (`schemaVersion`) e misturaria metadado com dado; descartada (header Kafka basta).

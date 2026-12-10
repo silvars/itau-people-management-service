@@ -16,13 +16,13 @@ Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase
 | [`domain-modeling`](../../.claude/skills/domain-modeling/SKILL.md) | regra de negócio, VO, agregado, exceção de domínio | [doc](domain-modeling.md) | R ADR-0002/0017 · P Int. 4, F12 |
 | [`application-use-cases`](../../.claude/skills/application-use-cases/SKILL.md) | caso de uso, marcador de transação, tradução de erro | [doc](application-use-cases.md) | R ADR-0015/0017 · P F5, O-3 |
 | [`persistence-and-migrations`](../../.claude/skills/persistence-and-migrations/SKILL.md) | migration, entidade JPA, adaptador | [doc](persistence-and-migrations.md) | R ADR-0005 · P F9, F10, O-20 · N spike §3.1 |
-| [`api-contract`](../../.claude/skills/api-contract/SKILL.md) *(escopo reduzido)* | controller, DTO, erro HTTP | [doc](api-contract.md) | R ADR-0009/0017 · P F6, O-4 |
+| [`api-contract`](../../.claude/skills/api-contract/SKILL.md) | controller, DTO, versionamento, correlação, erro HTTP, OpenAPI | [doc](api-contract.md) | R ADR-0009/0017/0019 · P F6, O-4 |
 | [`testing-and-verification`](../../.claude/skills/testing-and-verification/SKILL.md) | antes de dizer "pronto"; escrever teste; provar gate | [doc](testing-and-verification.md) | P F4, F5, F7, Int. 3, O-21 · R ADR-0010/0016 · N EXE-09 |
 | [`secure-data-handling`](../../.claude/skills/secure-data-handling/SKILL.md) | seed, config, log, erro, permissões, Git/GitHub | [doc](secure-data-handling.md) | P O-18, O-26, incidente de autorização · R ADR-0013 |
 | [`agent-kit-maintenance`](../../.claude/skills/agent-kit-maintenance/SKILL.md) *(nova, 3.5)* | criar/alterar/revisar/aposentar skill; `kit-lint` falhou | [doc](agent-kit-maintenance.md) | N agent-kit-plan §2.9, phase-3-plan §0.8 (sem falha real; derivada de política) |
-| [`event-driven-outbox`](../../.claude/skills/event-driven-outbox/SKILL.md) *(nova, 4.3; fundamentada em baseline experimental, não em código de produção)* | capturar/publicar evento de domínio, Outbox, relay, `MessagePublisher`, consumidor, DLT | [doc](event-driven-outbox.md) | R ADR-0006/0007/0015(L7) · P achados do baseline (dependências ausentes em `infrastructure/pom.xml`, risco de `pullDomainEvents()` de uso único) |
+| [`event-driven-outbox`](../../.claude/skills/event-driven-outbox/SKILL.md) *(implementada e mergeada, fatias 4.4–4.6)* | capturar/publicar evento de domínio, Outbox, relay, `MessagePublisher`, consumidor, retry/DLT, correlationId | [doc](event-driven-outbox.md) | R ADR-0006/0007/0015(L7)/0018/0019 · P achados reais do código (dependências `tools.jackson`, `SKIP LOCKED`, idempotência via `ON CONFLICT`) |
 
-**Roteamento:** `architecture-boundaries` é o ponto de entrada (diz onde o código fica) e aponta para as skills de camada; `testing-and-verification` fecha qualquer tarefa; `secure-data-handling` é transversal; `agent-kit-maintenance` é transversal **ao próprio kit** (não ao sistema). `domain-modeling` e `application-use-cases` são **separadas por decisão do autor** (D-11); reavaliar a fusão **somente após a Fase 4**, com evidência de uso conjunto. `event-driven-outbox` é a **única skill ainda sem prova de uso em código de produção** — nasceu de um baseline deliberadamente descartável (fatia 4.3), não de uma implementação mergeada; a 1ª prova real de uso fica para a fatia 4.4.
+**Roteamento:** `architecture-boundaries` é o ponto de entrada (diz onde o código fica) e aponta para as skills de camada; `testing-and-verification` fecha qualquer tarefa; `secure-data-handling` é transversal; `agent-kit-maintenance` é transversal **ao próprio kit** (não ao sistema). `domain-modeling` e `application-use-cases` são **separadas por decisão do autor** (D-11); reavaliar a fusão **somente após a Fase 4**, com evidência de uso conjunto. `event-driven-outbox` teve sua fundamentação original (baseline descartável da fatia 4.3) **substituída por código real mergeado** na revisão de 2026-12-10 (ciclo `agent-kit-maintenance`, fatia 4.6) — ver CHANGELOG do [doc](event-driven-outbox.md).
 
 ## 2. Como o time usa o kit (hoje)
 1. Ler [AGENTS.md](../../AGENTS.md) (carrega sempre). As skills **não** o duplicam.
@@ -47,7 +47,7 @@ Ainda **não existem**: PR template, `scripts/check-all.sh`, `kit-lint`, golden 
 | `code-review` (agente revisor) | Adiada | Possível subagent na Fase 5, se houver ganho sobre ArchUnit + revisão humana |
 | skills por módulo de negócio | Rejeitada | Conhecimento de domínio vive em PRD/spec/código e envelhece rápido |
 
-`agent-kit-maintenance` **foi criada nesta fatia (3.5)** — ver linha no §1 e [doc](agent-kit-maintenance.md); não aparece mais aqui.
+`agent-kit-maintenance` **foi criada na fatia 3.5** — ver linha no §1 e [doc](agent-kit-maintenance.md); não aparece mais aqui. `event-driven-outbox` **foi criada na fatia 4.3** (baseline) **e teve o código real mergeado nas fatias 4.4–4.6** — ver linha no §1 e [doc](event-driven-outbox.md); a linha acima (nº 39) é o registro histórico da decisão original de adiar a skill para a Fase 4, não o estado atual.
 
 Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 

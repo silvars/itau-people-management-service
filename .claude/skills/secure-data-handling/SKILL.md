@@ -42,7 +42,7 @@ python3 -c "import json;d=json.load(open('.claude/settings.json'));print({k:len(
 O grep (1) é verificação manual, **não** controle automático: `gitleaks`, teste de ausência de PII e `kit-lint` **não existem** hoje. Casos reais de permissão: `docs/agent-kit/data-and-permissions.md` §5.3 (**PENDENTE — validação real no Claude Code**).
 
 ## Relação com outras skills
-`api-contract` (PII em erro), `persistence-and-migrations` (seeds sintéticos), `testing-and-verification` (relatar sem inventar), `architecture-boundaries` (não contornar controles).
+`api-contract` (PII em erro), `persistence-and-migrations` (seeds sintéticos), `event-driven-outbox` (RN-11, sem PII no payload do envelope), `testing-and-verification` (relatar sem inventar), `architecture-boundaries` (não contornar controles).
 
 ## Evoluir e manter
 Novo campo pessoal ⇒ revisar classificação; nova integração ⇒ revisar fluxos de dados; gitleaks/segurança no CI e a validação real de permissões, quando existirem, entram aqui com o comando real. Fundamentação, 14 itens e CHANGELOG: `docs/agent-kit/secure-data-handling.md`.
