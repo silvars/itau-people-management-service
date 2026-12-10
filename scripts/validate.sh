@@ -86,7 +86,7 @@ if [[ -s "${HOME}/.sdkman/bin/sdkman-init.sh" ]]; then
 fi
 
 ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-cd "$ROOT_DIR"
+cd "$ROOT_DIR" || exit 1
 
 STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 LOG_DIR="validation-logs"
