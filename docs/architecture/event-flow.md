@@ -156,7 +156,7 @@ O adaptador em processo roda sobre o **mesmo** `JdbcEmployeeHistoryRepository` d
 | `…publish-timeout` | 15 s | espera do *ack* pelo relay |
 | `…consumer.group-id` / `…concurrency` | `people-history` / 1 | spec §7.3 |
 | `…consumer.retry.*` | 4 retries, 1 s × 2, teto 15 s | ADR-0018 |
-| `people.outbox.relay.*` | `fixed-delay-ms=500`, `batch-size=50`, `max-attempts=5` | ADR-0006 |
+| `people.outbox.relay.*` | `initial-delay-ms=0`, `fixed-delay-ms=500`, `batch-size=50`, `max-attempts=5` | ADR-0006 |
 
 O adaptador em processo é *at-most-once* e **não** é evidência de entrega confiável, idempotência nem DLT (ADR-0007, ADR-0016).
 

@@ -26,27 +26,34 @@ from pathlib import Path
 STEPS_COLUMNS = ("name", "status", "exit_code", "duration_s", "log", "mandatory", "reason")
 
 
+def _survivor_info(mutation: ET.Element) -> dict:
+    mutator = (mutation.findtext("mutator") or "").strip()
+    return {
+        "class": (mutation.findtext("mutatedClass") or "").strip(),
+        "method": (mutation.findtext("mutatedMethod") or "").strip(),
+        "line": (mutation.findtext("lineNumber") or "").strip(),
+        "mutator": mutator.rsplit(".", 1)[-1] if mutator else "",
+    }
+
+
+def _collect_mutation_counts(root_element: ET.Element) -> tuple[dict[str, int], list[dict]]:
+    counts: dict[str, int] = {}
+    survivors = []
+    for mutation in root_element.findall("mutation"):
+        status = mutation.get("status", "UNKNOWN")
+        counts[status] = counts.get(status, 0) + 1
+        if status == "SURVIVED":
+            survivors.append(_survivor_info(mutation))
+    return counts, survivors
+
+
 def summarize_mutations(xml_path: Path, out_path: Path) -> None:
     if not xml_path.is_file():
         out_path.write_text("mutations.xml não encontrado (o PIT não gerou relatório nesta execução).\n")
         return
 
     tree = ET.parse(xml_path)
-    counts: dict[str, int] = {}
-    survivors = []
-    for mutation in tree.getroot().findall("mutation"):
-        status = mutation.get("status", "UNKNOWN")
-        counts[status] = counts.get(status, 0) + 1
-        if status == "SURVIVED":
-            mutator = (mutation.findtext("mutator") or "").strip()
-            survivors.append(
-                {
-                    "class": (mutation.findtext("mutatedClass") or "").strip(),
-                    "method": (mutation.findtext("mutatedMethod") or "").strip(),
-                    "line": (mutation.findtext("lineNumber") or "").strip(),
-                    "mutator": mutator.rsplit(".", 1)[-1] if mutator else "",
-                }
-            )
+    counts, survivors = _collect_mutation_counts(tree.getroot())
 
     total = sum(counts.values())
     killed = counts.get("KILLED", 0) + counts.get("TIMED_OUT", 0)

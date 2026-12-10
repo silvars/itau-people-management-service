@@ -39,6 +39,15 @@ from pathlib import Path
 # (limite de listagem do Claude Code, citado em docs/agent-kit/README.md §6).
 MAX_DESCRIPTION_CHARS = 1536
 
+# Diretório do Agent Engineering Kit (skills e settings.json), usado em mais
+# de um ponto deste lint — constante para evitar duplicação (SonarCloud
+# shell:S1192 / python:S1192).
+CLAUDE_DIR = ".claude"
+
+# Prefixos de URL absoluta: um link/token com um destes não é um caminho
+# relativo a resolver no repositório.
+URL_PREFIXES = ("http://", "https://")
+
 # phase-3-plan.md §3.5 e agent-kit-plan.md §6: "SKILL.md ≤ ~150 linhas".
 MAX_SKILL_LINES = 150
 
@@ -105,7 +114,7 @@ ID_SOURCES = {
 CODE_FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
-HEADING_RE = re.compile(r"^(#+)\s+(.*)$")
+HEADING_RE = re.compile(r"^(#+)\s+")
 ADR_RE = re.compile(r"\bADR-(\d{4})\b")
 FINDING_ID_RE = re.compile(r"\b([FOLG])-?(\d+)\b")
 INTERVENTION_RE = re.compile(r"Intervenç(?:ão|oes)\s+(\d+)|\bInt\.?\s*(\d+)\b")
@@ -182,6 +191,27 @@ def _parse_scalar(raw: str) -> str:
     return value
 
 
+def _parse_nested_mapping(lines: list[str], start: int) -> tuple[dict, int]:
+    """Lê o mapeamento aninhado (indentado com 2 espaços) a partir de `start`.
+
+    Retorna o dict aninhado e o índice da próxima linha não consumida.
+    """
+    n = len(lines)
+    nested: dict = {}
+    i = start
+    while i < n and (lines[i].startswith("  ") or not lines[i].strip()):
+        sub = lines[i]
+        if not sub.strip():
+            i += 1
+            continue
+        if ":" not in sub:
+            raise YamlError(f"linha sem ':' em mapeamento aninhado: {sub!r}")
+        sub_key, _, sub_rest = sub.strip().partition(":")
+        nested[sub_key.strip()] = _parse_scalar(sub_rest)
+        i += 1
+    return nested, i
+
+
 def parse_frontmatter_yaml(text: str) -> dict:
     """Interpreta o bloco YAML entre os dois `---` como mapeamento de bloco.
 
@@ -198,7 +228,7 @@ def parse_frontmatter_yaml(text: str) -> dict:
         if not line.strip():
             i += 1
             continue
-        if line.startswith(" ") or line.startswith("\t"):
+        if line.startswith((" ", "\t")):
             raise YamlError(f"indentação inesperada no nível raiz: {line!r}")
         if ":" not in line:
             raise YamlError(f"linha sem ':' no nível raiz: {line!r}")
@@ -209,18 +239,7 @@ def parse_frontmatter_yaml(text: str) -> dict:
         rest = rest.strip()
         if rest == "":
             # Mapeamento aninhado: linhas seguintes indentadas com 2 espaços.
-            nested: dict = {}
-            i += 1
-            while i < n and (lines[i].startswith("  ") or not lines[i].strip()):
-                sub = lines[i]
-                if not sub.strip():
-                    i += 1
-                    continue
-                if ":" not in sub:
-                    raise YamlError(f"linha sem ':' em mapeamento aninhado: {sub!r}")
-                sub_key, _, sub_rest = sub.strip().partition(":")
-                nested[sub_key.strip()] = _parse_scalar(sub_rest)
-                i += 1
+            nested, i = _parse_nested_mapping(lines, i + 1)
             result[key] = nested
             continue
         result[key] = _parse_scalar(rest)
@@ -278,7 +297,7 @@ def iter_sections(body: str) -> list[tuple[int, str, str]]:
             continue
         m = HEADING_RE.match(line)
         if m:
-            headings.append((idx, len(m.group(1)), m.group(2).strip()))
+            headings.append((idx, len(m.group(1)), line[m.end() :].strip()))
     sections = []
     for pos, (idx, level, title) in enumerate(headings):
         end = len(lines)
@@ -340,7 +359,7 @@ def repo_text_excluding_kit(root: Path) -> str:
         ".git",
         "target",
         "node_modules",
-        ".claude",
+        CLAUDE_DIR,
         "docs",
     }
     allow_doc_dirs = {"adr", "engineering", "ai-sessions"}
@@ -391,7 +410,7 @@ def looks_like_reference(token: str) -> bool:
         return False  # padrão glob (`useCases*`) ou placeholder (`<slug>`)
     if token.startswith("-"):
         return False  # flag de linha de comando (`-DskipTests`), não identificador
-    if token.startswith("http://") or token.startswith("https://"):
+    if token.startswith(URL_PREFIXES):
         return False
     if FILE_EXT_RE.search(token):
         return True  # nome de arquivo (com ou sem caminho), extensão reconhecida
@@ -430,37 +449,49 @@ def reference_resolves(root: Path, token: str, cache: dict[str, bool]) -> bool:
 # ---------------------------------------------------------------------------
 
 
+def _validate_maven_modules_cited(root: Path, line: str, origin: str, report: Report) -> None:
+    for m in re.finditer(r"\./mvnw[^\n]*?-pl\s+([\w,.\-]+)", line):
+        modules = m.group(1).split(",")
+        for module in modules:
+            module = module.strip()
+            if not module or module == "app":
+                if not (root / "app" / "pom.xml").exists():
+                    report.error(origin, f"módulo Maven 'app' citado não existe em {root}")
+                continue
+            if not (root / module / "pom.xml").exists():
+                report.error(
+                    origin,
+                    f"comando cita módulo Maven '{module}' sem {module}/pom.xml",
+                )
+
+
+def _validate_make_targets_cited(root: Path, line: str, origin: str, report: Report) -> None:
+    for m in re.finditer(r"\bmake\s+([a-zA-Z][\w-]*)", line):
+        target = m.group(1)
+        makefile = root / "Makefile"
+        if not makefile.exists():
+            report.error(origin, f"comando cita 'make {target}' mas não há Makefile em {root}")
+            continue
+        text = makefile.read_text(encoding="utf-8", errors="ignore")
+        if not re.search(rf"^{re.escape(target)}:", text, re.MULTILINE):
+            report.error(origin, f"comando cita alvo 'make {target}' inexistente no Makefile")
+
+
+def _validate_shell_scripts_cited(root: Path, line: str, origin: str, report: Report) -> None:
+    for m in re.finditer(r"\bscripts/([\w.\-]+\.sh)\b", line):
+        script = root / "scripts" / m.group(1)
+        if not script.exists():
+            report.error(origin, f"comando cita script inexistente: scripts/{m.group(1)}")
+
+
 def validate_commands(root: Path, commands_text: str, origin: str, report: Report) -> None:
     for raw_line in commands_text.split("\n"):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
-        for m in re.finditer(r"\./mvnw[^\n]*?-pl\s+([\w,.\-]+)", line):
-            modules = m.group(1).split(",")
-            for module in modules:
-                module = module.strip()
-                if not module or module == "app":
-                    if not (root / "app" / "pom.xml").exists():
-                        report.error(origin, f"módulo Maven 'app' citado não existe em {root}")
-                    continue
-                if not (root / module / "pom.xml").exists():
-                    report.error(
-                        origin,
-                        f"comando cita módulo Maven '{module}' sem {module}/pom.xml",
-                    )
-        for m in re.finditer(r"\bmake\s+([a-zA-Z][\w-]*)", line):
-            target = m.group(1)
-            makefile = root / "Makefile"
-            if not makefile.exists():
-                report.error(origin, f"comando cita 'make {target}' mas não há Makefile em {root}")
-                continue
-            text = makefile.read_text(encoding="utf-8", errors="ignore")
-            if not re.search(rf"^{re.escape(target)}:", text, re.MULTILINE):
-                report.error(origin, f"comando cita alvo 'make {target}' inexistente no Makefile")
-        for m in re.finditer(r"\bscripts/([\w.\-]+\.sh)\b", line):
-            script = root / "scripts" / m.group(1)
-            if not script.exists():
-                report.error(origin, f"comando cita script inexistente: scripts/{m.group(1)}")
+        _validate_maven_modules_cited(root, line, origin, report)
+        _validate_make_targets_cited(root, line, origin, report)
+        _validate_shell_scripts_cited(root, line, origin, report)
 
 
 # ---------------------------------------------------------------------------
@@ -478,24 +509,7 @@ class SkillInfo:
     is_transversal: bool
 
 
-def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | None:
-    skill_md = skill_dir / "SKILL.md"
-    origin = str(skill_md.relative_to(root))
-    if not skill_md.exists():
-        report.error(str(skill_dir.relative_to(root)), "SKILL.md ausente")
-        return None
-    text = skill_md.read_text(encoding="utf-8")
-
-    front_text, body = extract_frontmatter(text)
-    if front_text is None:
-        report.error(origin, "frontmatter ausente (esperado bloco '---' no início do arquivo)")
-        return None
-    try:
-        frontmatter = parse_frontmatter_yaml(front_text)
-    except YamlError as exc:
-        report.error(origin, f"frontmatter não é YAML válido: {exc}")
-        return None
-
+def _validate_frontmatter_fields(frontmatter: dict, skill_dir: Path, origin: str, report: Report) -> None:
     name = frontmatter.get("name")
     if not name:
         report.error(origin, "campo 'name' ausente no frontmatter")
@@ -521,14 +535,10 @@ def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | N
     if not isinstance(metadata, dict) or not metadata.get("version") or not metadata.get("owner"):
         report.error(origin, "'metadata.version' e 'metadata.owner' são obrigatórios")
 
-    non_blank_lines = [line for line in text.split("\n") if line.strip()]
-    if len(non_blank_lines) > MAX_SKILL_LINES:
-        report.error(
-            origin,
-            f"SKILL.md com {len(non_blank_lines)} linhas não vazias, "
-            f"acima do limite de {MAX_SKILL_LINES} (phase-3-plan.md §3.5)",
-        )
 
+def _validate_skill_sections(body: str, origin: str, report: Report) -> str:
+    """Valida H1 e seções obrigatórias; retorna o conteúdo da seção de relação
+    com outras skills (vazio se a seção não existir)."""
     if not re.search(r"^#\s+\S", body, re.MULTILINE):
         report.error(origin, "corpo sem título H1")
 
@@ -549,14 +559,18 @@ def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | N
                 f"(< {MIN_SECTION_CHARS} caracteres de conteúdo)",
             )
 
-    relation_section = ""
     for title, content in section_by_title.items():
         if "Relação com outras skills" in title:
-            relation_section = content
-            break
-    is_transversal = TRANSVERSAL_MARKER in relation_section.lower()
+            return content
+    return ""
 
-    prose = strip_code_fences(body)
+
+def _validate_cross_references(
+    root: Path, base_dir: Path, prose: str, origin: str, report: Report
+) -> None:
+    """Valida referências entre crases, links relativos e citações de ADR e
+    de achados (F/O/L/G, Intervenção N). Usado tanto para SKILL.md quanto
+    para o documento de projeto (docs/agent-kit/<nome>.md)."""
     ref_cache: dict[str, bool] = {}
     for token in extract_backtick_tokens(prose):
         if not looks_like_reference(token):
@@ -565,10 +579,10 @@ def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | N
             report.error(origin, f"referência não resolve em nenhum lugar do repositório: `{token}`")
 
     for link in extract_md_links(prose):
-        if link.startswith("http://") or link.startswith("https://"):
+        if link.startswith(URL_PREFIXES):
             continue
         target = link.split("#", 1)[0]
-        if target and not path_exists(skill_md.parent, target):
+        if target and not path_exists(base_dir, target):
             report.error(origin, f"link relativo não resolve: {link}")
 
     for m in ADR_RE.finditer(prose):
@@ -577,6 +591,41 @@ def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | N
             report.error(origin, f"ADR-{number} citada, mas docs/adr/{number}-*.md não existe")
 
     validate_finding_ids(root, prose, origin, report)
+
+
+def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | None:
+    skill_md = skill_dir / "SKILL.md"
+    origin = str(skill_md.relative_to(root))
+    if not skill_md.exists():
+        report.error(str(skill_dir.relative_to(root)), "SKILL.md ausente")
+        return None
+    text = skill_md.read_text(encoding="utf-8")
+
+    front_text, body = extract_frontmatter(text)
+    if front_text is None:
+        report.error(origin, "frontmatter ausente (esperado bloco '---' no início do arquivo)")
+        return None
+    try:
+        frontmatter = parse_frontmatter_yaml(front_text)
+    except YamlError as exc:
+        report.error(origin, f"frontmatter não é YAML válido: {exc}")
+        return None
+
+    _validate_frontmatter_fields(frontmatter, skill_dir, origin, report)
+
+    non_blank_lines = [line for line in text.split("\n") if line.strip()]
+    if len(non_blank_lines) > MAX_SKILL_LINES:
+        report.error(
+            origin,
+            f"SKILL.md com {len(non_blank_lines)} linhas não vazias, "
+            f"acima do limite de {MAX_SKILL_LINES} (phase-3-plan.md §3.5)",
+        )
+
+    relation_section = _validate_skill_sections(body, origin, report)
+    is_transversal = TRANSVERSAL_MARKER in relation_section.lower()
+
+    prose = strip_code_fences(body)
+    _validate_cross_references(root, skill_md.parent, prose, origin, report)
 
     for block in extract_fenced_blocks(body):
         if re.search(r"\./mvnw|make\s+\w|scripts/", block):
@@ -592,7 +641,7 @@ def validate_skill(root: Path, skill_dir: Path, report: Report) -> SkillInfo | N
     )
 
 
-def validate_finding_ids(root: Path, prose: str, origin: str, report: Report) -> None:
+def _validate_finding_id_tokens(root: Path, prose: str, origin: str, report: Report) -> None:
     for m in FINDING_ID_RE.finditer(prose):
         letter, number = m.group(1), m.group(2)
         token = f"{letter}{number}" if letter != "O" else f"O-{number}"
@@ -613,6 +662,9 @@ def validate_finding_ids(root: Path, prose: str, origin: str, report: Report) ->
                 f"identificador de achado '{token}' não aparece em {sources} "
                 "(citação sem evidência rastreável)",
             )
+
+
+def _validate_intervention_mentions(root: Path, prose: str, origin: str, report: Report) -> None:
     for m in INTERVENTION_RE.finditer(prose):
         number = m.group(1) or m.group(2)
         ai_usage = root / "AI_USAGE.md"
@@ -627,9 +679,32 @@ def validate_finding_ids(root: Path, prose: str, origin: str, report: Report) ->
             )
 
 
+def validate_finding_ids(root: Path, prose: str, origin: str, report: Report) -> None:
+    _validate_finding_id_tokens(root, prose, origin, report)
+    _validate_intervention_mentions(root, prose, origin, report)
+
+
 # ---------------------------------------------------------------------------
 # Validação do documento de projeto (docs/agent-kit/<nome>.md)
 # ---------------------------------------------------------------------------
+
+
+def _validate_changelog_rows(changelog: str, origin: str, report: Report) -> None:
+    rows = [
+        line
+        for line in changelog.split("\n")
+        if line.strip().startswith("|") and not re.match(r"^\s*\|[-\s|]+\|\s*$", line)
+    ]
+    data_rows = [r for r in rows if not re.search(r"Versão\s*\|\s*Data", r)]
+    if not data_rows:
+        report.error(origin, "tabela do CHANGELOG sem nenhuma linha de dado")
+    for row in data_rows:
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if len(cells) < 4 or not cells[-1]:
+            report.error(
+                origin,
+                f"linha do CHANGELOG sem 'Evidência de origem' preenchida: {row.strip()}",
+            )
 
 
 def validate_project_doc(root: Path, skill_name: str, report: Report) -> None:
@@ -663,40 +738,10 @@ def validate_project_doc(root: Path, skill_name: str, report: Report) -> None:
     if changelog is None:
         report.error(origin, "seção 'CHANGELOG' ausente")
         return
-    rows = [
-        line
-        for line in changelog.split("\n")
-        if line.strip().startswith("|") and not re.match(r"^\s*\|[-\s|]+\|\s*$", line)
-    ]
-    data_rows = [r for r in rows if not re.search(r"Versão\s*\|\s*Data", r)]
-    if not data_rows:
-        report.error(origin, "tabela do CHANGELOG sem nenhuma linha de dado")
-    for row in data_rows:
-        cells = [c.strip() for c in row.strip().strip("|").split("|")]
-        if len(cells) < 4 or not cells[-1]:
-            report.error(
-                origin,
-                f"linha do CHANGELOG sem 'Evidência de origem' preenchida: {row.strip()}",
-            )
+    _validate_changelog_rows(changelog, origin, report)
 
     prose = strip_code_fences(body)
-    ref_cache: dict[str, bool] = {}
-    for token in extract_backtick_tokens(prose):
-        if not looks_like_reference(token):
-            continue
-        if not reference_resolves(root, token, ref_cache):
-            report.error(origin, f"referência não resolve em nenhum lugar do repositório: `{token}`")
-    for link in extract_md_links(prose):
-        if link.startswith("http://") or link.startswith("https://"):
-            continue
-        target = link.split("#", 1)[0]
-        if target and not path_exists(doc_path.parent, target):
-            report.error(origin, f"link relativo não resolve: {link}")
-    for m in ADR_RE.finditer(prose):
-        number = m.group(1)
-        if not list((root / "docs" / "adr").glob(f"{number}-*.md")):
-            report.error(origin, f"ADR-{number} citada, mas docs/adr/{number}-*.md não existe")
-    validate_finding_ids(root, prose, origin, report)
+    _validate_cross_references(root, doc_path.parent, prose, origin, report)
 
 
 # ---------------------------------------------------------------------------
@@ -746,7 +791,7 @@ def validate_symmetry(root: Path, skills: dict[str, SkillInfo], report: Report) 
 
 
 def validate_settings(root: Path, report: Report) -> None:
-    path = root / ".claude" / "settings.json"
+    path = root / CLAUDE_DIR / "settings.json"
     origin = ".claude/settings.json"
     if not path.exists():
         report.error(origin, "arquivo ausente")
@@ -773,7 +818,7 @@ def validate_settings(root: Path, report: Report) -> None:
 
 def run(root: Path) -> Report:
     report = Report()
-    skills_root = root / ".claude" / "skills"
+    skills_root = root / CLAUDE_DIR / "skills"
     if not skills_root.exists():
         report.error(".claude/skills", "diretório de skills ausente")
         return report

@@ -121,9 +121,10 @@ record_step() { # name status exit_code duration_s log mandatory reason
 }
 
 record_not_run() { # name mandatory(yes/no) reason
-  echo "==> $1"
-  echo "    NOT RUN — $3"
-  record_step "$1" "NOTRUN" "" "" "" "$2" "$3"
+  local name="$1" mandatory="$2" reason="$3"
+  echo "==> $name"
+  echo "    NOT RUN — $reason"
+  record_step "$name" "NOTRUN" "" "" "" "$mandatory" "$reason"
 }
 
 # Roda um comando, grava a saída completa só no log da etapa (não no
@@ -160,7 +161,7 @@ run_step() { # name mandatory(yes/no) log_relpath -- comando...
   return "$rc"
 }
 
-tool_available() { command -v "$1" >/dev/null 2>&1; }
+tool_available() { local cmd="$1"; command -v "$cmd" >/dev/null 2>&1; }
 
 # ---------------------------------------------------------------------------
 # Empacotamento final — SEMPRE roda (trap EXIT), mesmo com falha obrigatória.
@@ -300,6 +301,10 @@ fi
 # ---------------------------------------------------------------------------
 # D. Infraestrutura e integração — só no modo --full (precisa de Docker).
 # ---------------------------------------------------------------------------
+STEP_LOCAL_MODE_SMOKE="local-mode-smoke"
+STEP_LOCAL_MODE_REGRESSAO="local-mode-regressao-historica"
+REASON_FULL_MODE_ONLY="só roda no modo --full"
+
 collect_container_logs() {
   local svc
   for svc in app postgres kafka; do
@@ -362,39 +367,39 @@ if [[ "$MODE" == "full" ]]; then
         sleep 2
       done
       if [[ "$LOCAL_HEALTH_OK" == "yes" ]]; then
-        run_step "local-mode-smoke" "no" "integration/local-mode/smoke.log" \
+        run_step "$STEP_LOCAL_MODE_SMOKE" "no" "integration/local-mode/smoke.log" \
           scripts/smoke.sh "http://localhost:${LOCAL_PORT}"
         if grep -q -E "BadSqlGrammarException|ON CONFLICT \(event_id\)|Syntax error in SQL statement" "$LOCAL_LOG" 2>/dev/null; then
-          echo "==> local-mode-regressao-historica"
+          echo "==> ${STEP_LOCAL_MODE_REGRESSAO}"
           echo "    FALHOU — o log do modo local contém o erro original (H2 x ON CONFLICT com alvo)"
-          record_step "local-mode-regressao-historica" "FAIL" "1" "0" "integration/local-mode/app.log" "no" ""
+          record_step "$STEP_LOCAL_MODE_REGRESSAO" "FAIL" "1" "0" "integration/local-mode/app.log" "no" ""
         else
-          echo "==> local-mode-regressao-historica"
+          echo "==> ${STEP_LOCAL_MODE_REGRESSAO}"
           echo "    OK — nenhum sinal do erro original no log do modo local"
-          record_step "local-mode-regressao-historica" "OK" "0" "0" "integration/local-mode/app.log" "no" ""
+          record_step "$STEP_LOCAL_MODE_REGRESSAO" "OK" "0" "0" "integration/local-mode/app.log" "no" ""
         fi
       else
         tail -n 40 "$LOCAL_LOG" 2>/dev/null | sed 's/^/    | /'
-        record_not_run "local-mode-smoke" "no" "aplicação do modo local não ficou saudável em até 120s"
-        record_not_run "local-mode-regressao-historica" "no" "aplicação do modo local não ficou saudável em até 120s"
+        record_not_run "$STEP_LOCAL_MODE_SMOKE" "no" "aplicação do modo local não ficou saudável em até 120s"
+        record_not_run "$STEP_LOCAL_MODE_REGRESSAO" "no" "aplicação do modo local não ficou saudável em até 120s"
       fi
       kill "$LOCAL_PID" 2>/dev/null || true
       wait "$LOCAL_PID" 2>/dev/null || true
       LOCAL_PID=""
     else
-      record_not_run "local-mode-smoke" "no" "JAR do modo local não encontrado após o package"
-      record_not_run "local-mode-regressao-historica" "no" "JAR do modo local não encontrado após o package"
+      record_not_run "$STEP_LOCAL_MODE_SMOKE" "no" "JAR do modo local não encontrado após o package"
+      record_not_run "$STEP_LOCAL_MODE_REGRESSAO" "no" "JAR do modo local não encontrado após o package"
     fi
   else
-    record_not_run "local-mode-smoke" "no" "local-mode-package falhou"
-    record_not_run "local-mode-regressao-historica" "no" "local-mode-package falhou"
+    record_not_run "$STEP_LOCAL_MODE_SMOKE" "no" "local-mode-package falhou"
+    record_not_run "$STEP_LOCAL_MODE_REGRESSAO" "no" "local-mode-package falhou"
   fi
 else
-  record_not_run "docker-compose-up" "no" "só roda no modo --full"
-  record_not_run "smoke" "no" "só roda no modo --full"
-  record_not_run "outbox-kafka-evidencia" "no" "só roda no modo --full"
-  record_not_run "local-mode-smoke" "no" "só roda no modo --full"
-  record_not_run "local-mode-regressao-historica" "no" "só roda no modo --full"
+  record_not_run "docker-compose-up" "no" "$REASON_FULL_MODE_ONLY"
+  record_not_run "smoke" "no" "$REASON_FULL_MODE_ONLY"
+  record_not_run "outbox-kafka-evidencia" "no" "$REASON_FULL_MODE_ONLY"
+  record_not_run "$STEP_LOCAL_MODE_SMOKE" "no" "$REASON_FULL_MODE_ONLY"
+  record_not_run "$STEP_LOCAL_MODE_REGRESSAO" "no" "$REASON_FULL_MODE_ONLY"
 fi
 
 # ---------------------------------------------------------------------------
