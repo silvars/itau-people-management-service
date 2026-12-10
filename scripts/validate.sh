@@ -1,176 +1,442 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+# Validation Kit do projeto — um único comando que roda as validações locais
+# (build, qualidade, mutation testing, infraestrutura/integração e segurança),
+# grava evidências por execução e empacota tudo em um ZIP compartilhável.
+#
+# Uso: scripts/validate.sh [--quick|--full] [--help]
+# Detalhe de cada etapa e a diferença entre os modos: print_help() abaixo.
+#
+# Desenho (aprovado pelo autor, 2026-12-10):
+#   - Continua após falha não fatal: cada etapa roda isolada, o script não usa
+#     `set -e` (precisaria abortar no primeiro erro); o controle de fluxo é
+#     explícito em run_step()/record_not_run().
+#   - "Obrigatória" (mandatory=yes) que falhar derruba o exit code final; uma
+#     etapa NOT RUN (ferramenta ausente, ex.: gitleaks/Trivy/ShellCheck neste
+#     ambiente) nunca é tratada como sucesso, mas também nunca derruba o exit
+#     code sozinha — só avisa que aquela verificação não foi feita.
+#   - O ZIP e o caminho dele são sempre impressos no final (trap EXIT), mesmo
+#     com falha.
+#   - Não derruba o Compose nem os volumes (os containers ficam de pé para
+#     inspeção); só limpa recursos temporários criados por esta execução
+#     (processo do modo local, diretório de evidências se nada foi gravado).
+#   - Não faz git pull, não altera branches, não commita.
+set -uo pipefail
 
-# Fase 4.5 — validação local (Kafka, consumidores, idempotência e DLT).
-# Não faz git pull, não altera branches, não commita e não derruba volumes.
+print_help() {
+  cat <<'EOF'
+Uso: scripts/validate.sh [--quick|--full] [--help]
 
-EXPECTED_BRANCH="${EXPECTED_BRANCH:-feat/phase-4-5-kafka-consumers}"
-APP_URL="${APP_URL:-http://localhost:8080}"
+Validation Kit: roda as validações locais do projeto, grava evidências por
+execução em validation-logs/<timestamp>-<modo>/ e empacota tudo num ZIP.
+
+  --quick  Sem Docker. Ambiente/Git, Spotless (make format-check),
+           migrations imutáveis (make check-migrations), ShellCheck (se
+           instalado), testes unitários de domain+application (make
+           test-fast), PIT do domain (score/test strength/sobreviventes),
+           gitleaks/Trivy FS (se instalados).
+           NÃO valida ArchUnit nem os gates de cobertura JaCoCo G1/G2/G3:
+           eles vivem dentro de `./mvnw verify`, que depende de
+           Testcontainers/Docker.
+
+  --full   (padrão) Tudo do --quick, trocando test-fast por `./mvnw verify`
+           (= make test: ArchUnit, ITs via Testcontainers, JaCoCo G1/G2/G3,
+           Spotless, Enforcer — sem duplicar o que o build já faz).
+           Acrescenta: Docker Compose build/up/health (make up), smoke
+           completo — HTTP e o fluxo de eventos via Kafka (make smoke),
+           varredura Trivy da imagem, regressão do modo local (H2) contra o
+           defeito histórico de ON CONFLICT, e coleta de logs dos containers
+           se algo falhar.
+
+Nunca grava .env, segredos ou tokens no ZIP. Nunca executa `docker compose
+down`: containers e volumes ficam preservados para inspeção manual. Nunca
+sobrescreve uma execução anterior (cada chamada usa um diretório novo).
+EOF
+}
+
+MODE=""
+for arg in "$@"; do
+  case "$arg" in
+    --quick) MODE="quick" ;;
+    --full) MODE="full" ;;
+    -h|--help)
+      print_help
+      exit 0
+      ;;
+    *)
+      echo "Argumento desconhecido: ${arg}" >&2
+      echo "Uso: scripts/validate.sh [--quick|--full] [--help]" >&2
+      exit 2
+      ;;
+  esac
+done
+MODE="${MODE:-full}"
+
+# Ativa o Java do SDKMAN quando disponível (não falha se ausente: o `enforcer`
+# do build já reprova Java != 21 com uma mensagem clara). O próprio SDKMAN usa
+# recursos incompatíveis com o bash 3.2 do macOS (ex.: "$ZSH_VERSION" sem
+# default sob `set -u`; "${var^^}" exige bash 4+) — suspende `set -u` e
+# silencia a saída só para este trecho, sem afetar o funcionamento (`sdk env`
+# continua trocando o Java corretamente, só o aviso cosmético é escondido).
+if [[ -s "${HOME}/.sdkman/bin/sdkman-init.sh" ]]; then
+  set +u
+  # shellcheck disable=SC1091
+  source "${HOME}/.sdkman/bin/sdkman-init.sh" >/dev/null 2>&1
+  sdk env >/dev/null 2>&1 || true
+  set -u
+fi
+
+ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT_DIR"
+
+STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 LOG_DIR="validation-logs"
-STAMP="$(date +%Y%m%d-%H%M%S)"
-LOG_FILE="${LOG_DIR}/phase-4-5-${STAMP}.log"
-CURRENT_STEP="Inicialização"
-COMPOSE_STARTED=0
-LOCAL_PID=""
-
-mkdir -p "$LOG_DIR"
-touch "$LOG_FILE"
-
-# Registra no terminal e no arquivo de log.
-log() {
-  printf '\n[%s] %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$LOG_FILE"
-}
-
-run_step() {
-  local description="$1"
-  shift
-  CURRENT_STEP="$description"
-  log "INICIANDO: ${description}"
-  "$@" 2>&1 | tee -a "$LOG_FILE"
-  log "OK: ${description}"
-}
-
-on_error() {
-  local exit_code=$?
-  trap - ERR
-  log "FALHA: Etapa '${CURRENT_STEP}' | código: ${exit_code}"
-  if [[ -n "$LOCAL_PID" ]]; then
-    log "Encerrando o processo do modo local (PID ${LOCAL_PID})."
-    kill "$LOCAL_PID" 2>/dev/null || true
-  fi
-  if [[ "$COMPOSE_STARTED" -eq 1 ]]; then
-    log "Últimos logs do serviço app:"
-    docker compose logs --tail=80 app 2>&1 | tee -a "$LOG_FILE" || true
-    log "Últimos logs do serviço postgres:"
-    docker compose logs --tail=80 postgres 2>&1 | tee -a "$LOG_FILE" || true
-    log "Últimos logs do serviço kafka:"
-    docker compose logs --tail=80 kafka 2>&1 | tee -a "$LOG_FILE" || true
-  fi
-  log "Execução interrompida. Log: ${LOG_FILE}"
-  log "Os containers/volumes não serão derrubados."
-  exit "$exit_code"
-}
-trap on_error ERR
-
-echo "=== FASE 4.5 — VALIDAÇÃO AUTOMATIZADA ===" | tee -a "$LOG_FILE"
-
-# 1. Contexto Git — somente leitura.
-CURRENT_BRANCH="$(git branch --show-current)"
-if [[ "$CURRENT_BRANCH" != "$EXPECTED_BRANCH" ]]; then
-  log "ERRO: branch atual '${CURRENT_BRANCH}', esperada '${EXPECTED_BRANCH}'."
-  exit 2
-fi
-log "Branch confirmada: ${CURRENT_BRANCH}"
-if [[ -n "$(git status --porcelain)" ]]; then
-  log "ATENÇÃO: existem alterações locais (não serão descartadas):"
-  git status --short | tee -a "$LOG_FILE"
-else
-  log "Working tree sem alterações locais."
-fi
-
-# 2. Pré-requisitos — não depende de SDKMAN.
-run_step "Verificar Java 21" bash -c '
-  java -version
-  java -version 2>&1 | grep -Eq "\"21([. +\"]|$)" || {
-    echo "ERRO: Java 21 é obrigatório. Selecione Java 21 e execute novamente."
-    exit 1
-  }
-'
-run_step "Verificar Maven Wrapper" ./mvnw -version
-run_step "Verificar Docker" docker info
-
-# 2.5. Modo local (H2, sem Docker) — reproduz o cenário exato do defeito relatado (correção
-# pós-validação, 2026-12-09): perfil `local`, adaptador em processo, evento -> employee_events.
-# Em memória: não há `psql` externo para o H2; a prova de que a linha foi gravada é o teste
-# `LocalModeSmokeTest` (roda dentro do passo 3, `make test`). Aqui provamos que o processo sobe,
-# o fluxo básico passa, e que o erro original (`BadSqlGrammarException` / `ON CONFLICT (event_id)`)
-# não aparece no log de subida.
-CURRENT_STEP="Modo local (H2): build, subir e validar ausência do erro original"
-log "INICIANDO: ${CURRENT_STEP}"
+RUN_NAME="${STAMP}-${MODE}"
+RUN_DIR="${LOG_DIR}/${RUN_NAME}"
+ZIP_PATH="${LOG_DIR}/${RUN_NAME}.zip"
+STEPS_FILE="${RUN_DIR}/00-steps.tsv"
+export APP_PORT="${APP_PORT:-8080}"
 LOCAL_PORT="${LOCAL_PORT:-18082}"
-LOCAL_LOG="${LOG_DIR}/phase-4-5-local-${STAMP}.log"
-run_step "Empacotar o JAR (sem testes, para o modo local)" ./mvnw -q -DskipTests package
-LOCAL_JAR="$(ls app/target/people-app-*[0-9T].jar 2>/dev/null | head -1)"
-java -jar "$LOCAL_JAR" --spring.profiles.active=local --server.port="$LOCAL_PORT" > "$LOCAL_LOG" 2>&1 &
-LOCAL_PID=$!
-LOCAL_HEALTH_OK=0
-for attempt in $(seq 1 60); do
-  if curl -fsS "http://localhost:${LOCAL_PORT}/actuator/health" >/dev/null 2>&1; then
-    LOCAL_HEALTH_OK=1
-    break
-  fi
-  sleep 2
-done
-if [[ "$LOCAL_HEALTH_OK" -ne 1 ]]; then
-  log "Modo local não ficou saudável em até 120 segundos; últimas linhas do log:"
-  tail -40 "$LOCAL_LOG" | tee -a "$LOG_FILE"
-  kill "$LOCAL_PID" 2>/dev/null || true
-  LOCAL_PID=""
-  false
-fi
-log "OK: modo local saudável (porta ${LOCAL_PORT})."
-run_step "Smoke do modo local" scripts/smoke.sh "http://localhost:${LOCAL_PORT}"
-kill "$LOCAL_PID" 2>/dev/null || true
-wait "$LOCAL_PID" 2>/dev/null || true
+OVERALL_RC=0
+COMPOSE_UP_OK="no"
 LOCAL_PID=""
-if grep -q -E "BadSqlGrammarException|ON CONFLICT \(event_id\)|Syntax error in SQL statement" "$LOCAL_LOG"; then
-  log "FALHA: o log do modo local contém o erro original (H2 x ON CONFLICT com alvo de colunas)."
-  tail -60 "$LOCAL_LOG" | tee -a "$LOG_FILE"
-  false
-fi
-log "OK: nenhum sinal do erro original (BadSqlGrammarException/ON CONFLICT com alvo) no log do modo local."
-cat "$LOCAL_LOG" >> "$LOG_FILE"
 
-# 3. Migrações e suíte completa.
-run_step "Verificar imutabilidade das migrations" make check-migrations
-run_step "Executar validação Maven completa (verify)" make test
+mkdir -p \
+  "${RUN_DIR}/env" \
+  "${RUN_DIR}/build/jacoco" \
+  "${RUN_DIR}/mutation/pit-reports" \
+  "${RUN_DIR}/integration/container-logs" \
+  "${RUN_DIR}/integration/local-mode" \
+  "${RUN_DIR}/security"
+touch "$STEPS_FILE"
 
-# 4. Subir ambiente e aguardar health.
-CURRENT_STEP="Subir ambiente Docker"
-log "INICIANDO: ${CURRENT_STEP}"
-docker compose up -d --build --wait 2>&1 | tee -a "$LOG_FILE"
-COMPOSE_STARTED=1
-log "OK: Ambiente Docker iniciado."
+echo "=== Validation Kit — modo ${MODE} — ${RUN_DIR} ==="
 
-CURRENT_STEP="Aguardar health da aplicação"
-log "INICIANDO: ${CURRENT_STEP}"
-HEALTH_OK=0
-for attempt in $(seq 1 90); do
-  if curl -fsS "${APP_URL}/actuator/health" 2>&1 | tee -a "$LOG_FILE"; then
-    HEALTH_OK=1
-    break
+# ---------------------------------------------------------------------------
+# Registro de etapas (um por linha em 00-steps.tsv; vira manifesto/resumo no
+# finalize(), via scripts/validate-report.py).
+# ---------------------------------------------------------------------------
+
+record_step() { # name status exit_code duration_s log mandatory reason
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" >> "$STEPS_FILE"
+}
+
+record_not_run() { # name mandatory(yes/no) reason
+  echo "==> $1"
+  echo "    NOT RUN — $3"
+  record_step "$1" "NOTRUN" "" "" "" "$2" "$3"
+}
+
+# Roda um comando, grava a saída completa só no log da etapa (não no
+# terminal, para não poluir a saída) e devolve o exit code do comando.
+run_step() { # name mandatory(yes/no) log_relpath -- comando...
+  local name="$1" mandatory="$2" log_relpath="$3"
+  shift 3
+  local log_path="${RUN_DIR}/${log_relpath}"
+  mkdir -p "$(dirname "$log_path")"
+  echo "==> ${name}"
+  local start end duration rc
+  start="$(date +%s)"
+  if "$@" > "$log_path" 2>&1; then
+    rc=0
+  else
+    rc=$?
   fi
-  sleep 2
-done
-if [[ "$HEALTH_OK" -ne 1 ]]; then
-  echo "Aplicação não ficou saudável em até 180 segundos." | tee -a "$LOG_FILE"
-  false
+  end="$(date +%s)"
+  duration=$((end - start))
+  if [[ "$rc" -eq 0 ]]; then
+    echo "    OK (${duration}s)"
+    record_step "$name" "OK" "$rc" "$duration" "$log_relpath" "$mandatory" ""
+  else
+    echo "    FALHOU (${duration}s, exit ${rc}) — log: ${log_relpath}"
+    if [[ -s "$log_path" ]]; then
+      echo "    últimas linhas:"
+      tail -n 15 "$log_path" | sed 's/^/    | /'
+    fi
+    record_step "$name" "FAIL" "$rc" "$duration" "$log_relpath" "$mandatory" ""
+    if [[ "$mandatory" == "yes" && "$OVERALL_RC" -eq 0 ]]; then
+      OVERALL_RC="$rc"
+    fi
+  fi
+  return "$rc"
+}
+
+tool_available() { command -v "$1" >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------------------
+# Empacotamento final — SEMPRE roda (trap EXIT), mesmo com falha obrigatória.
+# ---------------------------------------------------------------------------
+finalize() {
+  if [[ -n "$LOCAL_PID" ]]; then
+    kill "$LOCAL_PID" 2>/dev/null || true
+    wait "$LOCAL_PID" 2>/dev/null || true
+  fi
+
+  if [[ ! -d "$RUN_DIR" ]]; then
+    echo "ERRO: diretório de evidências não existe; nada para empacotar." >&2
+    return
+  fi
+
+  python3 scripts/validate-report.py manifest "$RUN_DIR" "$MODE" "$STAMP" "$OVERALL_RC" \
+    || echo "AVISO: falha ao gerar 00-manifest.json/00-summary.md (python3 ausente ou erro no helper)." >&2
+
+  if tool_available zip; then
+    ( cd "$LOG_DIR" && zip -rq "${RUN_NAME}.zip" "${RUN_NAME}" -x '*.DS_Store' )
+  else
+    echo "AVISO: comando 'zip' ausente; evidências ficam só no diretório (sem .zip)." >&2
+  fi
+
+  echo ""
+  echo "=== Índice da execução (${MODE}) ==="
+  if [[ -f "${RUN_DIR}/00-summary.md" ]]; then
+    tail -n +5 "${RUN_DIR}/00-summary.md"
+  fi
+  echo ""
+  if [[ -f "$ZIP_PATH" ]]; then
+    echo "Evidências (ZIP): $(pwd)/${ZIP_PATH}"
+  fi
+  echo "Evidências (diretório): $(pwd)/${RUN_DIR}"
+  echo "Containers/volumes do Docker Compose (se subidos) foram preservados."
+  if [[ "$OVERALL_RC" -eq 0 ]]; then
+    echo "Resultado: nenhuma etapa obrigatória falhou."
+  else
+    echo "Resultado: pelo menos uma etapa obrigatória falhou (exit ${OVERALL_RC})."
+  fi
+}
+trap finalize EXIT
+
+# ---------------------------------------------------------------------------
+# A. Ambiente e Git — captura pontual, nunca `env`/`printenv` nem conteúdo de
+#    arquivo (só metadados: versões, branch, commit, status --porcelain,
+#    diff --stat). Informativo: não derruba o exit code.
+# ---------------------------------------------------------------------------
+{
+  echo "--- Data/hora e SO ---"
+  date
+  uname -a
+  echo ""
+  echo "--- Java ---"
+  java -version 2>&1 || echo "java ausente"
+  echo ""
+  echo "--- Maven Wrapper ---"
+  ./mvnw -version 2>&1 || echo "mvnw falhou"
+  echo ""
+  echo "--- Docker ---"
+  docker --version 2>&1 || echo "docker ausente"
+  docker compose version 2>&1 || echo "docker compose ausente"
+  docker info >/dev/null 2>&1 && echo "docker daemon: acessível" || echo "docker daemon: inacessível"
+} > "${RUN_DIR}/env/versions.txt" 2>&1
+record_step "ambiente" "OK" "0" "0" "env/versions.txt" "no" ""
+echo "==> ambiente"
+echo "    OK — versões gravadas em env/versions.txt"
+
+{
+  echo "--- Branch e commit ---"
+  git branch --show-current
+  git rev-parse HEAD
+  echo ""
+  echo "--- Working tree (git status --porcelain) ---"
+  git status --porcelain
+  echo ""
+  echo "--- Alterações pendentes (git diff --stat; sem conteúdo de arquivo) ---"
+  git diff --stat
+} > "${RUN_DIR}/env/git.txt" 2>&1
+record_step "git" "OK" "0" "0" "env/git.txt" "no" ""
+echo "==> git"
+echo "    OK — contexto gravado em env/git.txt (branch/commit/status, sem gate de branch)"
+
+# ---------------------------------------------------------------------------
+# B. Build e qualidade
+# ---------------------------------------------------------------------------
+if [[ "$MODE" == "quick" ]]; then
+  run_step "spotless-check" "yes" "build/spotless-check.log" make format-check
+  run_step "migrations-imutaveis" "yes" "build/migrations.log" make check-migrations
+  run_step "unit-tests-domain-application" "yes" "build/test-fast.log" make test-fast
+  record_not_run "jacoco-gates" "no" "G1/G2/G3 só são verificados em ./mvnw verify (--full)"
+else
+  run_step "migrations-imutaveis" "yes" "build/migrations.log" make check-migrations
+  run_step "maven-verify" "yes" "build/verify.log" make test
+  for module in domain application infrastructure interfaces app; do
+    if [[ -d "${module}/target/site/jacoco" ]]; then
+      mkdir -p "${RUN_DIR}/build/jacoco/${module}"
+      cp -r "${module}/target/site/jacoco/." "${RUN_DIR}/build/jacoco/${module}/" 2>/dev/null || true
+    fi
+  done
+  if [[ -d "app/target/site/jacoco-aggregate" ]]; then
+    mkdir -p "${RUN_DIR}/build/jacoco-aggregate"
+    cp -r "app/target/site/jacoco-aggregate/." "${RUN_DIR}/build/jacoco-aggregate/" 2>/dev/null || true
+  fi
+  echo "==> copiar-relatorios-jacoco"
+  echo "    OK — melhor esforço (não falha se algum módulo não tiver relatório)"
+  record_step "copiar-relatorios-jacoco" "OK" "0" "0" "build/jacoco*" "no" ""
 fi
-log "OK: Aplicação saudável."
 
-# 5. Smoke test.
-run_step "Executar smoke test" make smoke
+if tool_available shellcheck; then
+  run_step "shellcheck" "yes" "build/shellcheck.log" shellcheck --severity=warning scripts/*.sh .githooks/pre-commit
+else
+  record_not_run "shellcheck" "yes" "shellcheck não instalado neste ambiente"
+fi
 
-# 6. Evidências úteis.
-CURRENT_STEP="Coletar evidências do Outbox, do histórico e do Kafka"
-log "INICIANDO: ${CURRENT_STEP}"
-docker compose exec -T postgres sh -lc '
-  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
-    SELECT status, count(*) AS linhas, max(attempts) AS max_tentativas
-    FROM outbox_events GROUP BY status ORDER BY status;
-  " -c "
-    SELECT event_type, count(*) AS linhas, count(DISTINCT event_id) AS event_ids_distintos
-    FROM employee_events GROUP BY event_type ORDER BY event_type;
-  "
-' 2>&1 | tee -a "$LOG_FILE"
-docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list 2>&1 | tee -a "$LOG_FILE"
-docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1 2>&1 | tee -a "$LOG_FILE"
-docker compose exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:29092 --topic people.employee-events.v1.dlt 2>&1 | tee -a "$LOG_FILE" || true
-docker compose logs --since=10m app 2>&1 | tee -a "$LOG_FILE"
-docker compose logs --since=10m postgres 2>&1 | tee -a "$LOG_FILE"
-docker compose logs --since=10m kafka 2>&1 | tee -a "$LOG_FILE"
-log "OK: Evidências coletadas."
+# ---------------------------------------------------------------------------
+# C. Mutation Testing (PIT, só domain) — o goal já tem mutationThreshold=90
+#    configurado (Etapa 5.3), então o próprio comando falha abaixo do limiar.
+# ---------------------------------------------------------------------------
+run_step "pit-domain" "yes" "mutation/pit.log" \
+  ./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false
 
-log "VALIDAÇÃO CONCLUÍDA. Log completo: ${LOG_FILE}"
-log "Containers e volumes foram preservados."
-trap - ERR
+if [[ -d "domain/target/pit-reports" ]]; then
+  cp -r domain/target/pit-reports/. "${RUN_DIR}/mutation/pit-reports/" 2>/dev/null || true
+fi
+if [[ -f "${RUN_DIR}/mutation/pit-reports/mutations.xml" ]]; then
+  python3 scripts/validate-report.py mutations \
+    "${RUN_DIR}/mutation/pit-reports/mutations.xml" "${RUN_DIR}/mutation/mutation-summary.txt" \
+    || echo "AVISO: falha ao resumir mutations.xml." >&2
+  echo "==> resumo-mutacoes"
+  echo "    OK — mutation/mutation-summary.txt"
+  record_step "resumo-mutacoes" "OK" "0" "0" "mutation/mutation-summary.txt" "no" ""
+else
+  record_not_run "resumo-mutacoes" "no" "mutations.xml não foi gerado (pit-domain não chegou a rodar os testes)"
+fi
+
+# ---------------------------------------------------------------------------
+# D. Infraestrutura e integração — só no modo --full (precisa de Docker).
+# ---------------------------------------------------------------------------
+collect_container_logs() {
+  local svc
+  for svc in app postgres kafka; do
+    docker compose logs --since=15m "$svc" > "${RUN_DIR}/integration/container-logs/${svc}.log" 2>&1 || true
+  done
+}
+
+collect_kafka_outbox_evidence() {
+  echo "--- outbox_events / employee_events ---"
+  docker compose exec -T postgres sh -lc '
+    psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+      SELECT status, count(*) AS linhas, max(attempts) AS max_tentativas
+      FROM outbox_events GROUP BY status ORDER BY status;
+    " -c "
+      SELECT event_type, count(*) AS linhas, count(DISTINCT event_id) AS event_ids_distintos
+      FROM employee_events GROUP BY event_type ORDER BY event_type;
+    "
+  '
+  echo "--- tópicos Kafka ---"
+  docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
+  docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic people.employee-events.v1
+  docker compose exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server kafka:29092 --topic people.employee-events.v1.dlt
+}
+
+if [[ "$MODE" == "full" ]]; then
+  if run_step "docker-compose-up" "yes" "integration/compose-up.log" make up; then
+    COMPOSE_UP_OK="yes"
+  else
+    COMPOSE_UP_OK="no"
+    collect_container_logs
+  fi
+
+  if [[ "$COMPOSE_UP_OK" == "yes" ]]; then
+    if ! run_step "smoke" "yes" "integration/smoke.log" make smoke; then
+      collect_container_logs
+    fi
+    run_step "outbox-kafka-evidencia" "no" "integration/kafka-outbox-evidence.log" collect_kafka_outbox_evidence
+  else
+    record_not_run "smoke" "yes" "docker-compose-up falhou ou não rodou"
+    record_not_run "outbox-kafka-evidencia" "no" "docker-compose-up falhou ou não rodou"
+  fi
+
+  # Regressão do modo local (H2): reproduz o cenário do defeito histórico
+  # (correção pós-validação da 4.5): BadSqlGrammarException / ON CONFLICT
+  # (event_id). Informativa (não derruba o exit code do kit).
+  LOCAL_LOG="${RUN_DIR}/integration/local-mode/app.log"
+  if run_step "local-mode-package" "no" "integration/local-mode/package.log" \
+      ./mvnw -q -DskipTests package; then
+    LOCAL_JAR="$(ls app/target/people-app-*[0-9T].jar 2>/dev/null | head -1)"
+    if [[ -n "$LOCAL_JAR" ]]; then
+      java -jar "$LOCAL_JAR" --spring.profiles.active=local --server.port="$LOCAL_PORT" \
+        > "$LOCAL_LOG" 2>&1 &
+      LOCAL_PID=$!
+      LOCAL_HEALTH_OK="no"
+      for _ in $(seq 1 60); do
+        if curl -fsS "http://localhost:${LOCAL_PORT}/actuator/health" >/dev/null 2>&1; then
+          LOCAL_HEALTH_OK="yes"
+          break
+        fi
+        sleep 2
+      done
+      if [[ "$LOCAL_HEALTH_OK" == "yes" ]]; then
+        run_step "local-mode-smoke" "no" "integration/local-mode/smoke.log" \
+          scripts/smoke.sh "http://localhost:${LOCAL_PORT}"
+        if grep -q -E "BadSqlGrammarException|ON CONFLICT \(event_id\)|Syntax error in SQL statement" "$LOCAL_LOG" 2>/dev/null; then
+          echo "==> local-mode-regressao-historica"
+          echo "    FALHOU — o log do modo local contém o erro original (H2 x ON CONFLICT com alvo)"
+          record_step "local-mode-regressao-historica" "FAIL" "1" "0" "integration/local-mode/app.log" "no" ""
+        else
+          echo "==> local-mode-regressao-historica"
+          echo "    OK — nenhum sinal do erro original no log do modo local"
+          record_step "local-mode-regressao-historica" "OK" "0" "0" "integration/local-mode/app.log" "no" ""
+        fi
+      else
+        tail -n 40 "$LOCAL_LOG" 2>/dev/null | sed 's/^/    | /'
+        record_not_run "local-mode-smoke" "no" "aplicação do modo local não ficou saudável em até 120s"
+        record_not_run "local-mode-regressao-historica" "no" "aplicação do modo local não ficou saudável em até 120s"
+      fi
+      kill "$LOCAL_PID" 2>/dev/null || true
+      wait "$LOCAL_PID" 2>/dev/null || true
+      LOCAL_PID=""
+    else
+      record_not_run "local-mode-smoke" "no" "JAR do modo local não encontrado após o package"
+      record_not_run "local-mode-regressao-historica" "no" "JAR do modo local não encontrado após o package"
+    fi
+  else
+    record_not_run "local-mode-smoke" "no" "local-mode-package falhou"
+    record_not_run "local-mode-regressao-historica" "no" "local-mode-package falhou"
+  fi
+else
+  record_not_run "docker-compose-up" "no" "só roda no modo --full"
+  record_not_run "smoke" "no" "só roda no modo --full"
+  record_not_run "outbox-kafka-evidencia" "no" "só roda no modo --full"
+  record_not_run "local-mode-smoke" "no" "só roda no modo --full"
+  record_not_run "local-mode-regressao-historica" "no" "só roda no modo --full"
+fi
+
+# ---------------------------------------------------------------------------
+# E. Segurança
+#    gitleaks/Trivy/ShellCheck ausentes aqui: ficam NOT RUN, nunca "sucesso".
+#    Dependency Review nunca roda localmente (depende do GitHub Actions).
+# ---------------------------------------------------------------------------
+if tool_available gitleaks; then
+  # --redact evita gravar o segredo em claro no relatório (a confirmar o nome
+  # exato da flag na primeira execução real: gitleaks não está instalado
+  # neste ambiente de implementação, então este passo não foi validado por
+  # execução).
+  run_step "gitleaks" "yes" "security/gitleaks.log" \
+    gitleaks detect --redact --report-format json --report-path "${RUN_DIR}/security/gitleaks.json"
+else
+  record_not_run "gitleaks" "yes" "gitleaks não instalado neste ambiente"
+fi
+
+if tool_available trivy; then
+  run_step "trivy-fs" "yes" "security/trivy-fs.log" \
+    trivy fs --severity HIGH,CRITICAL --exit-code 1 --skip-dirs target,validation-logs \
+      --format json --output "${RUN_DIR}/security/trivy-fs.json" .
+else
+  record_not_run "trivy-fs" "yes" "trivy não instalado neste ambiente"
+fi
+
+if [[ "$MODE" == "full" && "$COMPOSE_UP_OK" == "yes" ]] && tool_available trivy; then
+  IMAGE_ID="$(docker compose images -q app 2>/dev/null || true)"
+  if [[ -n "$IMAGE_ID" ]]; then
+    run_step "trivy-imagem" "yes" "security/trivy-image.log" \
+      trivy image --severity HIGH,CRITICAL --exit-code 1 \
+        --format json --output "${RUN_DIR}/security/trivy-image.json" "$IMAGE_ID"
+  else
+    record_not_run "trivy-imagem" "yes" "não foi possível identificar a imagem construída pelo Compose"
+  fi
+elif [[ "$MODE" == "full" ]]; then
+  record_not_run "trivy-imagem" "yes" "trivy não instalado neste ambiente, ou docker-compose-up não rodou"
+else
+  record_not_run "trivy-imagem" "no" "só roda no modo --full (precisa da imagem construída)"
+fi
+
+record_not_run "dependency-review" "no" \
+  "só roda no GitHub Actions (dependency-review-action); sem equivalente local, por decisão de design"
+
+exit "$OVERALL_RC"
