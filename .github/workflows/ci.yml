@@ -55,6 +55,8 @@ jobs:
         run: ./mvnw -B spotless:check
       - name: Testes do script de migrations
         run: scripts/test-check-migrations-immutable.sh
+      - name: Testes do Validation Kit (classificação PASS/INCOMPLETE/FAIL)
+        run: bash scripts/test-validate-report.sh
       - name: Migrations imutáveis
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
