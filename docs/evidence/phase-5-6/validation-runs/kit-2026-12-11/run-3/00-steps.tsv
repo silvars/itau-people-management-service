@@ -1,0 +1,18 @@
+ambiente	OK	0	0	env/versions.txt	no	
+git	OK	0	0	env/git.txt	no	
+migrations-imutaveis	OK	0	0	build/migrations.log	yes	
+maven-verify	OK	0	123	build/verify.log	yes	
+copiar-relatorios-jacoco	OK	0	0	build/jacoco*	no	
+shellcheck	OK	0	1	build/shellcheck.log	yes	
+pit-domain	OK	0	31	mutation/pit.log	yes	
+resumo-mutacoes	OK	0	0	mutation/mutation-summary.txt	no	
+docker-compose-up	OK	0	17	integration/compose-up.log	yes	
+smoke	OK	0	6	integration/smoke.log	yes	
+outbox-kafka-evidencia	OK	0	7	integration/kafka-outbox-evidence.log	no	
+local-mode-package	OK	0	10	integration/local-mode/package.log	no	
+local-mode-smoke	OK	0	1	integration/local-mode/smoke.log	no	
+local-mode-regressao-historica	OK	0	0	integration/local-mode/app.log	no	
+gitleaks	OK	0	2	security/gitleaks.log	yes	
+trivy-fs	OK	0	2	security/trivy-fs.log	yes	
+trivy-imagem	OK	0	7	security/trivy-image.log	yes	
+dependency-review	NOTRUN				no	só roda no GitHub Actions (dependency-review-action); sem equivalente local, por decisão de design

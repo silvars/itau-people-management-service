@@ -33,4 +33,5 @@ Revisão técnica com testes e limites: [outbox-kafka-review](../../evidence/pha
 - Consultas (`GET /employees`, `GET /employees/search`) e `POST /departments`/`/positions` não estão desenhadas; usam o mesmo padrão de camadas, sem eventos.
 - Não há "read model" separado além de `employee_events` (histórico gravado pelo consumidor).
 - O diagrama de arquitetura agrupa classes por pacote; não lista todas. Spring Boot, Actuator, springdoc e Testcontainers (módulo `app`) não são desenhados como componentes.
+- O job de retenção (`OutboxRetentionJob`, remove `PUBLISHED` > 7 dias em lotes) existe desde a Fase 5.6 e **não** está desenhado: é um agendamento isolado que só toca `outbox_events` com `status = 'PUBLISHED'`.
 - **Renderização:** a sintaxe dos dois arquivos foi validada com o parser do Mermaid (em diretório temporário, fora do repositório); a conferência visual no GitHub fica a cargo do autor.

@@ -575,7 +575,7 @@ O mínimo de 5 só será considerado atingido com intervenções de implementaç
 > 3. Conteúdo real do log que provocava a falha B4, sem reproduzir PII.
 > 4. Correção aplicada ao logging.
 > 5. Arquivos alterados.
-> 6. Testes adicionais escritos, se necessário.
+> 6. Testes adicionais escritos, se necessários.
 > 7. Comando exato para nova validação local.
 > Não declarar os testes aprovados. Pare e aguarde a execução local do usuário.
 
@@ -589,6 +589,22 @@ O mínimo de 5 só será considerado atingido com intervenções de implementaç
 - **Evidência de execução, por origem:** `validation-logs/` (Validation Kit) e `./mvnw -pl app -am verify` foram executados **pelo autor**; o agente só **leu** os artefatos resultantes ([validation-runs](docs/evidence/phase-5-6/validation-runs/README.md)). O agente **não** executou nenhum comando de build/teste/scanner nesta rodada.
 - **Não validado em nenhuma ferramenta:** a validação real no Claude Code (carregamento das skills e efeito de `.claude/settings.json`) continua **pendente** (§5, [data-and-permissions §5.3](docs/agent-kit/data-and-permissions.md)). Nada neste §6.1 afirma o contrário. `kit-lint` **não** foi reexecutado **localmente** depois da v3 de `architecture-boundaries`; no CI da `main@d8e7803` ele passou ([skills-review](docs/evidence/phase-5-6/skills-review.md) P6).
 - **Limite da consolidação de 2026-12-11:** os três casos acima **não foram reverificados** contra o histórico local de sessões na rodada de consolidação documental (o histórico não está no repositório); permanecem como registrados, com a **revisão do autor pendente**. Os prompts transcritos são os do registro original; nenhum prompt novo foi acrescentado, e o prompt original da 5.2 (turno 4) segue **não transcrito**.
+
+### 6.2 Sessão de fechamento da Fase 5.6 (2026-12-11) — o que o agente executou, sob qual autorização
+
+**Ferramenta realmente usada:** GitHub Copilot (Copilot SDK no VS Code, agente de linha de comando); o **modelo não é identificável** na sessão (mesma ressalva do §1). Esta sessão **não** usou o Claude Code.
+
+**Autorizações do autor nesta sessão** (citações literais):
+- Ordem inicial (anexo "MISSÃO: ENCERRAMENTO INTEGRAL DA FASE 5.6"): autorizava inspecionar, criar/alterar código, testes e documentação, executar builds, testes e scanners; **proibia** commit, push, PR e merge.
+- Mensagem posterior, que **revogou só a proibição de commit/push/PR**: "Pode commitar, fazer o push e abrir PR, amanhã darei o check, se passou, darei merge.... Tudo bem?". O `merge` **não** foi autorizado ao agente e **não** foi executado por ele; force push, `git add -f`, alteração do ruleset da `main` real e bypass de checks continuam proibidos e **não** ocorreram.
+
+**Executado pelo agente nesta sessão (com saída real):** `./mvnw -B verify` (`BUILD SUCCESS`, 445 testes, 0 falhas, G1–G3 e Spotless verdes); ITs novos de Outbox/Kafka; `scripts/violation-injection.sh` (VI-1..3, clone descartável); `scripts/ci-blocking-proof.sh` (repositório descartável público, **arquivado**; o token não permite apagar); ShellCheck, Gitleaks e Trivy (binários oficiais baixados do GitHub Releases para `~/.cache/people-tools/bin`, fora do repositório); `kit-lint` e `test-kit-lint.sh`; validação sintática dos diagramas Mermaid; execuções do Validation Kit em clone limpo (ver [validation-runs](docs/evidence/phase-5-6/validation-runs/README.md)); consulta **somente leitura** ao histórico local de sessões para reverificar os prompts do §6.1.
+
+**Reverificação do §6.1 (F56-01):** os turnos citados existem no histórico local com os mesmos carimbos de hora (sessões `76132775…` t1, `c5f8c25a…` t2, `b1af7184…` t5 e t7). Os blocos marcados "literal" dos turnos 1, 2, 5 e 7 conferem **palavra por palavra** (comparação normalizada de espaços e de `>`); no turno 9 havia **uma divergência de uma letra** ("necessário" no lugar de "necessários"), **corrigida** nesta rodada. Os turnos 6 (caso 3) e 1/3 (caso 2) **não** são transcritos como literais no registro; o prompt do turno 4 (5.2) segue não transcrito. A **seleção** dos casos e a divisão agente × autor continuam dependendo da **confirmação do autor**.
+
+**Decisões que continuam do autor (não delegadas):** aprovar ADRs (0001–0020 seguem `Proposta`); escolher a correção da ordem com ≥2 relays; escolher a interface de auditoria do reprocessamento de `FAILED`; decidir se `dependency-review`/SonarCloud entram nos checks obrigatórios; o **merge** das PRs e a proteção da `main`; validar as skills no Claude Code; apagar o repositório descartável (`gh repo delete`).
+
+**Prompt malsucedido desta sessão (registro honesto):** a primeira tentativa de instalar ShellCheck/Trivy por `brew install` (compilação a partir do código-fonte em Mac Intel, com `pandoc`/`ghc` e atualização do `go`) foi interrompida por mim por ser invasiva; removi o `pandoc` parcial que ela deixou e passei a usar os binários oficiais. Não há outro efeito conhecido no ambiente além de dependências transitivas do `pandoc` que o `brew` desinstalou na limpeza.
 
 ## 7. Verificação
 

@@ -2,6 +2,35 @@
 
 > **Nada aqui é aprovação.** A Fase 5.6 **não é declarada concluída**: restam aceites humanos, uma prova empírica de bloqueio de CI e validações locais. Este relatório consolida só o que foi **lido, consultado em modo leitura ou editado em `docs/`**. O agente **não** executou Maven, Docker, testes, scripts do projeto, scanners, `gh api`, `curl`, `commit`, `push`, `tag`, PR, merge, rebase nem alterou rulesets. Relato do autor continua sendo relato (não virou evidência independente).
 
+## 0. Atualização final (2026-12-11, rodada de execução) — leia esta seção primeiro
+
+> **Fechamento técnico, não encerramento absoluto.** O que depende de aceite do autor está marcado `PENDING_HUMAN_APPROVAL`; nada foi aprovado em nome dele. As seções 1 em diante são o registro **anterior** (rodada só documental) e ficam como histórico onde divergem desta.
+
+**Base e evidências desta rodada.** Branch `chore/phase-5-6-closure-evidence`, base `main@4cded67` (merge da PR #29). Validation Kit `--full` executado **3 vezes** em `5f746ff` com árvore limpa: [validation-runs/kit-2026-12-11](validation-runs/kit-2026-12-11/) (manifest, passos, resumo e ambiente de cada execução; **todas `PASS`, 17 etapas OK, `dependency-review` `NOTRUN` por desenho**, só roda no GitHub Actions). Outras execuções (comando → resultado): `./mvnw -B verify` → `BUILD SUCCESS`, 6 módulos; `python3 scripts/kit-lint.py` → OK; `scripts/test-kit-lint.sh` → 14/14; `scripts/test-validate-report.sh` → 16/16; ShellCheck 0.12.0 (`--severity=warning`, mesmos arquivos do CI) → 0 achados após correções; Trivy 0.77.0 fs (`HIGH,CRITICAL`, `--ignore-unfixed`) → 0; Gitleaks 8.30.1 em `git` → 3 achados **somente** em refs `refs/agents/*` locais (checkpoints de sessão de agente, fora de `main` e do que é empurrado), **nenhum** na `main`; Gitleaks `dir` → achados só em artefatos ignorados pelo Git (`target/`, `validation-logs/`: IDs de cluster/linhas de log).
+
+| Item | Classificação | Evidência / observação |
+|---|---|---|
+| F56-01 | `PENDING_HUMAN_APPROVAL` | 3 casos de [AI_USAGE §6.1](../../../AI_USAGE.md): prompts dos turnos citados **conferidos literalmente** contra o histórico local de sessões (uma divergência de 1 caractere em transcrição, corrigida). Seleção, intervenções e decisões não delegadas aguardam confirmação do autor; nada foi inventado |
+| F56-02 | `PENDING_HUMAN_APPROVAL` | [GT-1](golden-tasks/GT-1/README.md) (resultado negativo) **preservado**; não foi reauditado a fundo nesta rodada |
+| F56-03 | `DONE` | `EmployeeEventsDeadLetterFailureIT` (Kafka e PostgreSQL reais; broker pausado no instante em que o listener esgota as tentativas): o Spring invoca `recoveryFailed`, loga `event.dead_letter_failed` (ERROR, só nomes de classe, MDC), nenhum log do processo contém o corpo/PII, o offset não é confirmado, a mensagem é reentregue e vai ao DLT quando o broker volta. 1 teste, 0 falhas |
+| F56-04 | `DONE` | Regra, fixture e violação detectada preservadas; teste novo prova que a fixture **não** está nas classes de produção analisadas pela regra real e que ela segue sem violação. Coberto pelo `verify` e pelo Kit |
+| F56-05 | `DONE_WITH_LIMITATION` | `scripts/violation-injection.sh` roda VI-1/2/3 num **clone descartável** (working tree intocada, conferido): violação → exit 1; restauração → exit 0; commit, ambiente e exit codes em [violation-injection/run-2026-12-11](violation-injection/run-2026-12-11/). Limitação: só `metadata.txt` e `summary.tsv` foram versionados; os logs completos ficam locais |
+| F56-06 | `DONE_WITH_LIMITATION` | `scripts/ci-blocking-proof.sh` + [transcrição](ci-blocking-proof/proof-run1.md): em repositório **descartável** com o mesmo ruleset (5 checks, strict, PR obrigatória, sem bypass), PR com `quality` vermelho → **merge recusado (HTTP 405, "Required status check quality is failing")**; push direto, force push e deleção recusados; PR verde → `CLEAN`. A `main` real não foi alterada (só leitura do ruleset). Limitação: prova feita no clone do ruleset, não na `main` real; o repositório descartável foi **arquivado** e não apagado (falta o escopo `delete_repo`) |
+| F56-07 | `DONE` | 3 execuções distintas do Kit `--full` (stamps `20261211-034441-57396`, `-035148-60168`, `-035550-62207`), cada uma com manifest próprio, `5f746ff`, árvore limpa |
+| F56-08 | `DONE` | `main@4cded67` (merge da PR #29), [run 48725100241](https://github.com/silvars/itau-people-management-service/actions/runs/48725100241), `push`, 2026-12-11T06:01:48Z; `build-test`, `quality`, `mutation`, `clean-start`, `security` = `success` (`gh run view`). Os commits desta rodada ainda dependem do CI da PR |
+| F56-09 | `DONE_WITH_LIMITATION` | `overall_status: PASS` nas 3 execuções, sem alterar a regra de classificação. Limitação: `dependency-review` fica `NOTRUN` localmente (não obrigatório; roda na PR) |
+| F56-10 | `PENDING_EXTERNAL` | `kit-lint` OK e 14/14 localmente; o **carregamento real pelo Claude Code** continua sem evidência de execução |
+| F56-11 | `PENDING_HUMAN_APPROVAL` | ADR-0020 segue `Proposta` |
+| F56-12 | `PENDING_HUMAN_APPROVAL` | Divergências comprovadas corrigidas (retenção do Outbox em ADR-0006/spec/matriz; fluxo de `dead_letter_failed`); PRD/SPEC seguem "v0.2, aguardando revisão final" |
+| F56-13 | `DONE_WITH_LIMITATION` | Scanners executados (acima); [security-review](security-review.md) atualizada com riscos residuais para revisão humana. Limitação: ausência de findings **não** prova ausência de vulnerabilidades |
+| F56-14 | `PENDING_HUMAN_APPROVAL` | **A (ordem):** `OutboxRelayOrderingIT` **confirma o defeito** (com 2 relays e `SKIP LOCKED`, N+1 pode ser publicado antes de N, inclusive em falha+retry); testes `knownLimitation*` o caracterizam; **correção não escolhida** (advisory lock/serialização/relay único exigem ADR). **B (retenção):** política já decidida (7 dias, lotes, só `PUBLISHED`) → `OutboxRetentionJob` + `OutboxRetentionIT` (PostgreSQL real, lotes, `PENDING`/`FAILED` preservados, 2 instâncias). **C (`FAILED`):** [runbook](../../runbooks/outbox-failed-reprocessing.md) cujo SQL é extraído e executado por `OutboxFailedRequeueIT`; interface de tooling (opções A–D) aguarda decisão. **D:** garantias at-least-once, sem exactly-once e sem ordem global em [outbox-kafka-review](outbox-kafka-review.md) |
+| F56-15 | `DONE_WITH_LIMITATION` | Diagramas atualizados (limite de ordem, falha do DLT). Renderização no GitHub **não conferida** (conferir na aba "Files" da PR) |
+| F56-16 | `PENDING_HUMAN_APPROVAL` | README e [defense-notes](../../engineering/defense-notes.md) atualizados; a fala e o aceite são do autor |
+
+**Decisões que dependem do autor:** (1) como tratar a ordem por agregado com mais de um relay (alternativas na revisão Outbox/Kafka; exige ADR); (2) interface de reprocessamento de `FAILED` (runbook atual ou tabela de auditoria); (3) ativar a retenção em outros perfis além de `docker`; (4) aprovar ADR-0020 e as demais `Proposta`; (5) revisar PRD/SPEC, AI_USAGE §6.1, GT-1, README e defense-notes; (6) apagar o repositório descartável de prova (`gh repo delete`, escopo `delete_repo`).
+
+---
+
 ## 1. SHA, branch e estado da PR
 
 | Item | Valor | Fonte |

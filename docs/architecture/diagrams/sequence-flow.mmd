@@ -51,6 +51,7 @@ sequenceDiagram
         end
     end
     Note over RL,K: Janela conhecida: queda entre o ack do Kafka e o UPDATE PUBLISHED => reenvio (at-least-once)
+    Note over RL,DB: Limite conhecido (OutboxRelayOrderingIT): com 2+ relays, SKIP LOCKED pode publicar o evento N+1 de um agregado antes do N (ordem por agregado so com 1 relay)
 
     K->>L: registro (chave=employeeId, header correlation-id)
     L->>L: CorrelationScope.open(header) -> MDC
@@ -70,4 +71,4 @@ sequenceDiagram
         L->>DLT: esgotadas as tentativas => DLT (log event.dead_lettered), ack so apos publicar no DLT
     end
     Note over DLT: Reprocessamento: procedimento manual documentado (republicar o corpo no topico original), sem ferramenta automatica
-    Note over L,DLT: Se a propria publicacao no DLT falhar: log ERROR event.dead_letter_failed e o offset NAO e confirmado (a mensagem sera reentregue; at-least-once)
+    Note over L,DLT: Se a propria publicacao no DLT falhar: log ERROR event.dead_letter_failed e o offset NAO e confirmado (a mensagem sera reentregue e os retries recomecam, at-least-once - EmployeeEventsDeadLetterFailureIT)
