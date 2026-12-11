@@ -140,6 +140,14 @@ add_step "shellcheck" "NOTRUN" "" "" "" "yes" "shellcheck não instalado neste a
 build_manifest "20261211-000000-6" 1
 expect_status "FAIL e NOTRUN obrigatórios juntos -> FAIL prevalece" "FAIL"
 
+echo "== status obrigatório desconhecido falha de forma segura"
+new_run_dir
+add_step "unit-tests" "OK" "0" "5" "build/test.log" "yes" ""
+add_step "shellcheck" "UNKNOWN" "" "" "" "yes" "status inválido no manifesto"
+build_manifest "20261211-000000-8" 0
+expect_status "status obrigatório desconhecido -> FAIL (fail closed)" "FAIL"
+expect_summary_contains "resumo mostra FAIL para status desconhecido" "Resultado geral: **FAIL**"
+
 echo
 echo "$passed passaram, $failed falharam"
 [[ "$failed" -eq 0 ]]
