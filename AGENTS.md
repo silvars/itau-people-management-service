@@ -37,7 +37,7 @@ Detalhes e critérios: [quality-gates](docs/engineering/quality-gates.md), [deve
 4. **Não enfraqueça gates**: não baixe limites de cobertura, não use `-DskipTests` como evidência, não suprima regra ArchUnit/Spotless sem exceção justificada + revisão humana. Se a cobertura cair, corrija os testes.
 5. **Erro real vira teste/regra automática antes de virar texto** (ADR-0012).
 6. **Registre a ferramenta realmente usada** em cada sessão; não declare validação em ferramenta sem evidência de execução.
-7. ADRs 0001–0020 estão `Proposta`: cite-as, não as marque como aceitas.
+7. ADR-0019 está `Aceita`; ADRs 0001–0018 e 0020 estão `Proposta`. Cite-as conforme o status; o agente não promove ADR, só o autor concede o aceite formal.
 
 ## Lições já corrigidas (não repetir; evidências em [clean-code-lessons](docs/engineering/clean-code-lessons.md))
 - **Migrations aplicadas são imutáveis** (V1…): nova `V<n+1>` para corrigir; o aviso Sonar `plsql` na V1 é falso positivo (L4). Checagem: `scripts/check-migrations-immutable.sh`.

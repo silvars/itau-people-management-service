@@ -27,7 +27,7 @@
 | `gitleaks-report`, `trivy-fs-reports`, `trivy-image-report` | `security` | JSON; Trivy FS com relatório informativo separado de vulnerabilidades sem correção |
 | Resumo do Dependency Review | `dependency-review` | Comentário na PR (`comment-summary-in-pr: true`) |
 
-Não baixei os artefatos nesta rodada (já inspecionados na PR #24, ver `docs/engineering/execution-plan.md` e a nota [2026-12-10-phase-5-4-5-5-ci-security](../../ai-sessions/2026-12-10-phase-5-4-5-5-ci-security.md)).
+Não baixei os artefatos nesta rodada (já inspecionados na PR #24, ver `docs/archive/execution-plan.md` e a nota [2026-12-10-phase-5-4-5-5-ci-security](../../ai-sessions/2026-12-10-phase-5-4-5-5-ci-security.md)).
 
 ## 4. Proposta de configuração (**NÃO aplicada — aguarda sua autorização**)
 

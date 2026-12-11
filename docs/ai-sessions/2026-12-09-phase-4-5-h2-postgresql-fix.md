@@ -96,4 +96,4 @@ Nenhuma outra divergência de dialeto foi encontrada nesta revisão.
 
 ## 10. Comandos para o autor validar
 
-Ver a seção "Comandos exatos para validar" na resposta desta sessão. **Executados e confirmados** em 2026-12-09 (ver atualização no topo deste documento e [nota da sessão 4.5 §10](2026-12-09-phase-4-5-kafka-consumers.md#10-pendências-que-dependem-de-execução-real)).
+Ver a seção "Comandos exatos para validar" na resposta desta sessão. **Executados e confirmados** em 2026-12-09 (ver atualização no topo deste documento e [nota da sessão 4.5 §10](2026-12-09-phase-4-5-kafka-consumers.md#10-pendências-que-dependem-de-execução-real-atualização-todas-confirmadas-em-2026-12-09-exceto-onde-indicado)).

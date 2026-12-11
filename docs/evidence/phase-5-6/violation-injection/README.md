@@ -2,7 +2,7 @@
 
 > **Estado (2026-12-11): as três injeções foram executadas pelo responsável local (autor); cada uma mostrou a falha esperada e a recuperação após remoção/restauração.** Os resultados estão nos logs `validation-logs/violation-injection/VI-{1,2,3}-{fail,after}.log` (6 arquivos, **só na máquina do autor**: o diretório é ignorado pelo Git, `.gitignore` linha 7) e foram **lidos** — não reexecutados — na consolidação documental. Nada aqui foi executado pelo agente (nenhum Maven, Docker, teste, Spotless, ArchUnit, script ou Git).
 > Objetivo: provar, com violações **deliberadas, pequenas, temporárias e revertidas**, que cada família de gate (arquitetura, formatação, testes) **falha** quando deve. Isto **não** prova que o CI bloqueia o merge (isso é B-02/F56-06, em [ci-blocking-evidence](../ci-blocking-evidence.md)): aqui os gates são executados **localmente**.
-> Violações controladas anteriores (ArchUnit 18/18 em 2026-12-08; G1–G3, Spotless e migrations na 3.2) estão registradas em [AI_USAGE §7](../../../../AI_USAGE.md) e [quality-gates §6](../../../engineering/quality-gates.md); esta rodada as **complementa**, não as substitui.
+> Violações controladas anteriores (ArchUnit 18/18 em 2026-12-08; G1–G3, Spotless e migrations na 3.2) estão registradas em [diário completo §7](../../../archive/AI_USAGE-diario-completo-2026-12-11.md) e [quality-gates §6](../../../engineering/quality-gates.md); esta rodada as **complementa**, não as substitui.
 > A partir do "Anexo" (§1 em diante) o texto é o **roteiro original**, escrito antes da execução; suas "falhas esperadas" eram hipóteses. O que vale como resultado é só o que está nesta seção e nos logs.
 
 ## 0.0 Reexecução reproduzível e arquivada (2026-12-11, agente, `scripts/violation-injection.sh`)

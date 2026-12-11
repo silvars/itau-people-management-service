@@ -6,13 +6,15 @@
 
 ## 0. Atualização final (2026-12-11, rodada de execução) — leia esta seção primeiro
 
+> **Atualização P0 (2026-12-11, branch `docs/p0-final-closure`, documentação apenas):** `AI_USAGE.md` finalizado; 3 sessões reais exportadas; [tabela de status das ADRs](../../adr/README.md) (1 `Aceita`, 19 `Proposta`; nenhuma aprovada em nome do autor); `README` com o estado vigente; planos, matriz de rastreabilidade e relatórios de rodada movidos para [docs/archive](../../archive/README.md). **A classificação de F56-01..16 abaixo não mudou:** os itens `PENDING_*` continuam dependendo do autor.
+
 > **Fechamento técnico, não encerramento absoluto.** O que depende de aceite do autor está marcado `PENDING_HUMAN_APPROVAL`; nada foi aprovado em nome dele. As seções 1 em diante são o registro **anterior** (rodada só documental) e ficam como histórico onde divergem desta.
 
 **Base e evidências desta rodada.** PR [#30](https://github.com/silvars/itau-people-management-service/pull/30), branch `chore/phase-5-6-closure-evidence`, base `main@4cded67` (merge da PR #29). **CI da PR #30 em `a505c2c`** (`gh pr checks 30`, evento `pull_request`): `build-test`, `quality`, `mutation`, `clean-start`, `security`, `dependency-review` e SonarCloud = `pass` (os 5 primeiros são os obrigatórios do ruleset; `dependency-review` e SonarCloud **não** são obrigatórios). **Origem:** o comando local de cada execução abaixo foi rodado **pelo agente na máquina do autor** (não é relato do autor), exceto as 3 execuções do Kit, cujo executor **não** está registrado nos manifests (ambiente e commit estão). Validation Kit `--full` executado **3 vezes** em `5f746ff` com árvore limpa: [validation-runs/kit-2026-12-11](validation-runs/kit-2026-12-11/) (manifest, passos, resumo e ambiente de cada execução; **todas `PASS`, 17 etapas OK, `dependency-review` `NOTRUN` por desenho**, só roda no GitHub Actions). Outras execuções (comando → resultado): `./mvnw -B verify` → `BUILD SUCCESS`, 6 módulos; `python3 scripts/kit-lint.py` → OK; `scripts/test-kit-lint.sh` → 14/14; `scripts/test-validate-report.sh` → 16/16; ShellCheck 0.12.0 (`--severity=warning`, mesmos arquivos do CI) → 0 achados após correções; Trivy 0.77.0 fs (`HIGH,CRITICAL`, `--ignore-unfixed`) → 0; Gitleaks 8.30.1 em `git` → 3 achados **somente** em refs `refs/agents/*` locais (checkpoints de sessão de agente, fora de `main` e do que é empurrado), **nenhum** na `main`; Gitleaks `dir` → achados só em artefatos ignorados pelo Git (`target/`, `validation-logs/`: IDs de cluster/linhas de log).
 
 | Item | Classificação | Evidência / observação |
 |---|---|---|
-| F56-01 | `PENDING_HUMAN_APPROVAL` | 3 casos de [AI_USAGE §6.1](../../../AI_USAGE.md): prompts dos turnos citados **conferidos literalmente** contra o histórico local de sessões (uma divergência de 1 caractere em transcrição, corrigida). Seleção, intervenções e decisões não delegadas aguardam confirmação do autor; nada foi inventado |
+| F56-01 | `PENDING_HUMAN_APPROVAL` | 3 casos de [AI_USAGE §6.1](../../../AI_USAGE.md), agora com as **3 sessões exportadas e sanitizadas** ([exports](../../ai-sessions/exports/README.md)) e o diário reescrito (≤25 KB; §8, §9 e §10 preenchidos; métricas com fonte e limite; versão integral em [docs/archive](../../archive/AI_USAGE-diario-completo-2026-12-11.md)). Seleção dos casos, intervenções, classificação documental × implementação e a motivação pessoal das decisões 1, 2 e 8 (extraída das ADRs) aguardam confirmação do autor; nada foi inventado |
 | F56-02 | `PENDING_HUMAN_APPROVAL` | [GT-1](golden-tasks/GT-1/README.md) (resultado negativo) **preservado**; não foi reauditado a fundo nesta rodada |
 | F56-03 | `DONE` | `EmployeeEventsDeadLetterFailureIT` (Kafka e PostgreSQL reais; broker pausado no instante em que o listener esgota as tentativas): o Spring invoca `recoveryFailed`, loga `event.dead_letter_failed` (ERROR, só nomes de classe, MDC), nenhum log do processo contém o corpo/PII, o offset não é confirmado, a mensagem é reentregue e vai ao DLT quando o broker volta. 1 teste, 0 falhas |
 | F56-04 | `DONE` | Regra, fixture e violação detectada preservadas; teste novo prova que a fixture **não** está nas classes de produção analisadas pela regra real e que ela segue sem violação. Coberto pelo `verify` e pelo Kit |
@@ -73,7 +75,7 @@ Classificação: `CONCLUÍDO COM EVIDÊNCIA` · `PARCIAL` · `PENDENTE DE AUTORI
 
 ## 3. F56-01 — o que o autor precisa confirmar
 
-1. Que os três casos escolhidos (S2 H2/`ON CONFLICT`, S3 PIT, F1 correções da 5.2) são os que quer defender; alternativas S1, S4, F2, F3 seguem em [candidates](ai-usage/candidates.md).
+1. Que os três casos escolhidos (S2 H2/`ON CONFLICT`, S3 PIT, F1 correções da 5.2) são os que quer defender; alternativas S1, S4, F2, F3 seguem em [candidates](../../archive/phase-5-6/ai-usage-candidates.md).
 2. Que os **prompts transcritos** correspondem literalmente aos turnos das sessões locais citadas em §6.1 (o histórico está fora do repositório e **não foi reverificado** nesta rodada). O prompt original da 5.2 (turno 4) segue **não transcrito**.
 3. Que a divisão **agente × autor** e as **intervenções humanas** descritas em cada caso são verdadeiras (nenhuma foi inventada; todas vêm do histórico, mas só o autor as pode atestar).
 4. Que aceita a lacuna "saídas brutas do Maven coladas nas sessões não arquivadas".
@@ -84,7 +86,7 @@ Classificação: `CONCLUÍDO COM EVIDÊNCIA` · `PARCIAL` · `PENDENTE DE AUTORI
 
 | Onde | Divergência (verificada) | Sugestão mínima |
 |---|---|---|
-| `docs/prd.md:127,130,132` | EXE-11 aparece como **pendente**; o README e as notas de sessão registram EXE-11 confirmado (`make smoke` 15/15, relato do autor; Kafka no Compose verificado nos runs do Kit) | Acrescentar nota datada "EXE-11 confirmado pelo autor na fatia 4.5 (ver README e [nota da sessão](../../ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)); smoke com Kafka também nas execuções do Kit", mantendo o texto histórico |
+| `docs/PRD.md:127,130,132` | EXE-11 aparece como **pendente**; o README e as notas de sessão registram EXE-11 confirmado (`make smoke` 15/15, relato do autor; Kafka no Compose verificado nos runs do Kit) | Acrescentar nota datada "EXE-11 confirmado pelo autor na fatia 4.5 (ver README e [nota da sessão](../../ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)); smoke com Kafka também nas execuções do Kit", mantendo o texto histórico |
 | `docs/spec.md:468` | A lista de logs não cita `event.in_process_consume_failed` (`InProcessEmployeeEventsListener`, perfil `local`, at-most-once) | Acrescentar o log com a ressalva "só no adaptador local" |
 | `docs/spec.md:271` | "efeito *exactly-once* no histórico" — já qualificado, mas pode ser lido como garantia geral | Reescrever "efeito idempotente no histórico (`UNIQUE(event_id)`); a entrega Kafka continua *at-least-once*" |
 
@@ -139,7 +141,7 @@ scripts/validate.sh --full        # continuará INCOMPLETE sem shellcheck/gitlea
 
 ## 9. Arquivos alterados nesta rodada
 
-`README.md` · `AI_USAGE.md` · `docs/engineering/defense-notes.md` · `docs/engineering/execution-plan.md` · `docs/architecture/diagrams/sequence-flow.mmd` · `docs/evidence/phase-5-6/{README, ci-blocking-evidence, outbox-kafka-review, security-review, skills-review, final-closure-report}.md` · `docs/evidence/phase-5-6/validation-runs/README.md` · `docs/evidence/phase-5-6/golden-tasks/GT-3/README.md`.
+`README.md` · `AI_USAGE.md` · `docs/engineering/defense-notes.md` · `docs/archive/execution-plan.md` · `docs/architecture/diagrams/sequence-flow.mmd` · `docs/evidence/phase-5-6/{README, ci-blocking-evidence, outbox-kafka-review, security-review, skills-review, final-closure-report}.md` · `docs/evidence/phase-5-6/validation-runs/README.md` · `docs/evidence/phase-5-6/golden-tasks/GT-3/README.md`.
 
 ## 10. Validações **não** executadas
 

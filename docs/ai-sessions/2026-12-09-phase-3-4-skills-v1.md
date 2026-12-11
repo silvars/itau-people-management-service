@@ -1,6 +1,6 @@
 # Sessão — Gate da 3.4 aprovado e skills v1 (1 → 7)
 
-> **Registro posterior** (2026-12-09, ~08:40 UTC−3), escrito a partir dos comandos executados e dos logs da sessão (em `files/`, **fora do repositório**). **Não há transcrição exportada nem sanitizada.** Relação com as notas anteriores: [encerramento da 3.3 e início da 3.4](2026-12-09-phase-3-3-closure-and-3-4-start.md), [3.3](2026-12-08-phase-3-3-agent-config.md), [3.1–3.3](2026-12-08-phase-3-slices-3-1-to-3-3.md). Auditoria: [audit-traceability-2026-12-08](audit-traceability-2026-12-08.md). Índice do kit: [docs/agent-kit/README.md](../agent-kit/README.md).
+> **Registro posterior** (2026-12-09, ~08:40 UTC−3), escrito a partir dos comandos executados e dos logs da sessão (em `files/`, **fora do repositório**). **Não há transcrição exportada nem sanitizada.** Relação com as notas anteriores: [encerramento da 3.3 e início da 3.4](2026-12-09-phase-3-3-closure-and-3-4-start.md), [3.3](2026-12-08-phase-3-3-agent-config.md), [3.1–3.3](2026-12-08-phase-3-slices-3-1-to-3-3.md). Auditoria: [audit-traceability-2026-12-08](../archive/audit-traceability-2026-12-08.md). Índice do kit: [docs/agent-kit/README.md](../agent-kit/README.md).
 
 ## Metadados
 
@@ -38,7 +38,7 @@ Citações literais (trechos); o registro completo por decisão está em [founda
 | `testing-and-verification` | 56 | [doc](../agent-kit/testing-and-verification.md) | `clean verify` BUILD SUCCESS (G3 99,53%); Java 17 reprovado pelo enforcer; subida local sem `not eligible`; clean start OK |
 | `secure-data-handling` | 48 | [doc](../agent-kit/secure-data-handling.md) | grep de literais nos dois sentidos; `.gitignore`; schema do `settings.json` 0 erros; gitleaks ausente |
 
-Também: [docs/agent-kit/README.md](../agent-kit/README.md) (índice, como usar, consideradas e não criadas, checklist, validação) e ajustes em [foundations.md](../agent-kit/foundations.md) (§7) e [agent-kit-plan.md](../engineering/agent-kit-plan.md).
+Também: [docs/agent-kit/README.md](../agent-kit/README.md) (índice, como usar, consideradas e não criadas, checklist, validação) e ajustes em [foundations.md](../agent-kit/foundations.md) (§7) e [agent-kit-plan.md](../archive/agent-kit-plan.md).
 
 ## 3. Ocorrências do agente nesta etapa (detectadas pela própria verificação; não são intervenção humana)
 
@@ -57,7 +57,7 @@ Também: [docs/agent-kit/README.md](../agent-kit/README.md) (índice, como usar,
 | Pureza do domínio (`Instant.now()`/`UUID.randomUUID()`) **não** tem regra ArchUnit; só um grep manual na skill | nenhuma regra em `architecture/` cita `now()`/`randomUUID` | autor (candidata a regra; ADR-0012) |
 | Há `OpenApiConfiguration` (springdoc) e `LocalModeSmokeTest` verifica que o documento é **servido**; isso não é teste de contrato nem snapshot | `config` (módulo `app`), `LocalModeSmokeTest` | informativo (a skill 5 não o usa como verificação) |
 | A ADR-0015 (revisão pessoal do autor) ainda cita `ArchitectureTest.applicationHasNoSpring` | [foundations §3](../agent-kit/foundations.md) | autor |
-| PIT: 1 mutante sobrevive (23/24), contagem idêntica à da revisão do baseline (sobrevivente `hashCode`, F12); **identidade do sobrevivente de hoje não verificada** | log do PIT; AI_USAGE §7 | autor, se quiser |
+| PIT: 1 mutante sobrevive (23/24), contagem idêntica à da revisão do baseline (sobrevivente `hashCode`, F12); **identidade do sobrevivente de hoje não verificada** | log do PIT; AI_USAGE §7 (diário completo arquivado: `docs/archive/AI_USAGE-diario-completo-2026-12-11.md`) | autor, se quiser |
 
 ## 5. Comandos executados e resultado (Java 21.0.13.1; Copilot)
 
@@ -97,7 +97,7 @@ O pedido de 10:04 também listava "confirmação de que não houve novas operaç
 
 - **A contagem correta é 26 arquivos, +932/−30**: 10 modificados (+91/−30) e 16 novos (841 linhas: 7 `SKILL.md`, 7 docs de projeto, `docs/agent-kit/README.md` e esta nota). Os três métodos concordam (o GitHub e o `numstat` leem o mesmo commit; a soma pré-commit foi feita antes dele).
 - **Origem de 24/+917/−19: não determinada.** Esses números **não constam de nenhum registro do repositório** (busca sem ocorrência) **nem de uma saída de comando desta sessão** que eu possa apontar; o relatório de entrega do agente informou 26 arquivos, +932/−30 depois do commit e `10 files changed, 91 insertions, 30 deletions` (só os arquivos já rastreados) antes dele.
-- **Coincidência aritmética verificada, não causa:** 24/+917/−19 equivale **exatamente** ao total do commit **sem** `docs/engineering/agent-kit-plan.md` (+10/−8) e `docs/engineering/phase-3-plan.md` (+5/−3); entre todos os pares de arquivos do commit, é a **única** combinação que fecha a diferença (−2 arquivos, −15, −11). **Por que esses dois arquivos teriam ficado de fora da contagem apontada não foi determinado**; não se afirma que foi esse o motivo.
+- **Coincidência aritmética verificada, não causa:** 24/+917/−19 equivale **exatamente** ao total do commit **sem** `docs/archive/agent-kit-plan.md` (+10/−8) e `docs/archive/phase-3-plan.md` (+5/−3); entre todos os pares de arquivos do commit, é a **única** combinação que fecha a diferença (−2 arquivos, −15, −11). **Por que esses dois arquivos teriam ficado de fora da contagem apontada não foi determinado**; não se afirma que foi esse o motivo.
 
 ### 7.4 Ressalva preservada: clean start
 O `scripts/verify-clean-start.sh "$PWD" --skip-compose` **clonou o estado commitado na hora (`cbf38b5`), não o working tree** com as skills; portanto o resultado `CLEAN START OK` valida a **aplicação** (build, testes unitários, subida local e smoke) **no commit anterior**, e **não valida as skills nem os documentos Markdown**. Isso **não foi reexecutado** sobre `cea473b` nesta correção (ela só altera `.md`). A validação das skills é a descrita em cada doc (referências e comandos executados, violações controladas, verificador de referências), **não** o clean start.

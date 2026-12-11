@@ -10,7 +10,7 @@
 | **P** | Intervenção 3 ([AI_USAGE §4](../../AI_USAGE.md)): afirmação "sem uso" sem busca de referências | "Sem uso" exige busca | — |
 | **P (pós-plano; aceita pelo autor em 2026-12-09, no sentido específico)** | O-21 (lição L11): um gate G1/G2 "passou" porque o `jacoco.exec` acumulava execuções antigas; corrigido com `append=false` | Todo gate novo precisa de violação controlada, com e sem `clean` | É uma falha de **um** gate de cobertura; **não** se generaliza |
 | **R** | [ADR-0010](../adr/0010-testing-strategy-and-coverage.md), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md) (`Proposta`) | Fakes em vez de mocks; PostgreSQL real; H2 só em smoke; gates | — |
-| **N** | Clean start (EXE-09, [matriz](../engineering/requirements-matrix.md)) | Verificação em máquina limpa é requisito | — |
+| **N** | Clean start (EXE-09, [matriz](../archive/requirements-matrix.md)) | Verificação em máquina limpa é requisito | — |
 
 **Risco declarado:** várias evidências vêm do **mesmo agente** que escreveu o código; a revisão do autor é o contrapeso.
 

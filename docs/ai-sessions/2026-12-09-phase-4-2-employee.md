@@ -1,6 +1,6 @@
 # Sessão — Fase 4.2: `Employee` (agregado, serviço de domínio, casos de uso, persistência `V3` e API)
 
-> Registro escrito a partir do que foi feito e verificado nesta sessão. **Não há transcrição exportada nem sanitizada.** **Nenhum build, teste, IT, gate ou smoke foi executado**, por instrução expressa do autor (preservar tempo e créditos): tudo que depende de execução está marcado como **pendente** abaixo. Relação com a nota anterior: [4.1 — Position](2026-12-09-phase-4-1-position.md). Plano: [execution-plan.md §Fase 4](../engineering/execution-plan.md), [spec.md §4, §5, §6.1, §8](../spec.md).
+> Registro escrito a partir do que foi feito e verificado nesta sessão. **Não há transcrição exportada nem sanitizada.** **Nenhum build, teste, IT, gate ou smoke foi executado**, por instrução expressa do autor (preservar tempo e créditos): tudo que depende de execução está marcado como **pendente** abaixo. Relação com a nota anterior: [4.1 — Position](2026-12-09-phase-4-1-position.md). Plano: [execution-plan.md §Fase 4](../archive/execution-plan.md), [spec.md §4, §5, §6.1, §8](../spec.md).
 
 ## Metadados
 

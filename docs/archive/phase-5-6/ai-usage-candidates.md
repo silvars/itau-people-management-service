@@ -1,5 +1,8 @@
 # A-01 — Candidatos a casos reais para o `AI_USAGE.md` (**para sua confirmação; nada foi escrito no `AI_USAGE.md`**)
 
+> **Documento arquivado em 2026-12-11 (histórico, não atualizado).** Candidatos a casos de uso de IA levantados na rodada 1 da Fase 5.6. Preservado como registro e para rastreabilidade; **não** descreve o estado atual. Estado vigente: [AI_USAGE.md](../../../AI_USAGE.md).
+
+
 > Fonte: histórico **local** de sessões do Copilot desta máquina (consulta somente leitura) cruzado com registros versionados no repositório. Ferramenta: as sessões se identificam como GitHub Copilot (Copilot SDK no VS Code); **modelo não identificado** nelas (mesma ressalva de `AI_USAGE.md` §1). O histórico de sessões **não está no repositório**; por isso cada candidato aponta também para registros versionados. Prompts abaixo são **trechos fiéis** (não parafraseados quando entre aspas); resultados e validações são resumos de respostas e registros citados. Nenhum token, credencial ou dado pessoal foi copiado.
 > Regras: não escolhi os três casos por você; **lacunas** estão marcadas como tal. Cada candidato tem os 7 campos pedidos.
 
@@ -26,7 +29,7 @@
 | 4. Validação | Na sessão: só leitura estática e probes fora do Maven (restrição do pedido). **Validação real pelo autor**, em sessão posterior: `./mvnw verify` BUILD SUCCESS (305 testes), `make up` + `make smoke` 15/15, log do modo local com `event.recorded` e sem `BadSqlGrammarException` (nota da sessão, "Atualização … validação real pelo autor") |
 | 5. Intervenção humana | Autor detectou o defeito ao validar e definiu as diretrizes (incluindo a pergunta "padronizar local em PostgreSQL?", que ficou **descartada** — fundamentação na nota); executou a validação real |
 | 6. Por que é sucesso | Hipótese confrontada com evidência executável antes de alterar; correção cirúrgica; falha antes invisível ganhou teste (o perfil `local` não tinha teste do SQL) |
-| 7. Evidências | [nota da sessão](../../../ai-sessions/2026-12-09-phase-4-5-h2-postgresql-fix.md), `JdbcEmployeeHistoryRepositoryH2Test`, ADR-0018 item 12, README (troubleshooting `BadSqlGrammarException`) |
+| 7. Evidências | [nota da sessão](../../ai-sessions/2026-12-09-phase-4-5-h2-postgresql-fix.md), `JdbcEmployeeHistoryRepositoryH2Test`, ADR-0018 item 12, README (troubleshooting `BadSqlGrammarException`) |
 | **Lacunas** | A saída bruta da validação real do autor **não está arquivada** no repositório (só o relato na nota) |
 
 ### S3 — Mutation testing do `domain` (Fase 5.3): classificar 7 sobreviventes sem inflar o score
@@ -38,7 +41,7 @@
 | 4. Validação | Execução real do PIT **pelo autor** (BUILD SUCCESS, 94,57%); depois os testes corrigidos e o limiar; **CI** `mutation` com `mutations.xml` real: 97,67% (126/129) — [run 48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851), segundo `execution-plan.md` |
 | 5. Intervenção humana | Autor limitou escopo (T1: não criar job no CI nem ativar limiar antes de analisar), executou o PIT localmente, aprovou o limiar |
 | 6. Por que é sucesso | Separou lacuna real de mutante equivalente com justificativa verificável (busca de uso como chave de `Map`/`Set`); recusou "melhorar o número" artificialmente |
-| 7. Evidências | [nota da sessão](../../../ai-sessions/2026-12-10-phase-5-3-mutation-testing-diagnosis.md), `domain/pom.xml`, `EmailTest`, `PersonNameTest`, execution-plan Etapa 5.3 |
+| 7. Evidências | [nota da sessão](../../ai-sessions/2026-12-10-phase-5-3-mutation-testing-diagnosis.md), `domain/pom.xml`, `EmailTest`, `PersonNameTest`, execution-plan Etapa 5.3 |
 | **Lacunas** | O T1 (aprovação com limites) e o T2 (resultado) foram colados pelo autor; a saída bruta do PIT local não está versionada |
 
 ### S4 — Trivy image na PR #24: recusa de "validado" sem evidência e correção por origem real
@@ -50,7 +53,7 @@
 | 4. Validação | CI da PR #24 verde em `d9e58af` ([run 48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851)); artefatos inspecionados (relato no `execution-plan.md`); validação local do autor (relato colado no T13) |
 | 5. Intervenção humana | Autor trouxe o log do CI, executou os comandos locais e registrou o resultado; o agente exigiu a evidência antes de afirmar |
 | 6. Por que é sucesso | O agente aplicou a regra 3 (afirmar exige evidência) contra a pressa do autor; correção guiada por artefato real, não por suposição |
-| 7. Evidências | [nota da sessão](../../../ai-sessions/2026-12-10-phase-5-4-5-5-ci-security.md), `Dockerfile`, `pom.xml` (`lz4-java.version`, `snappy-java.version`), `.github/workflows/ci.yml`, runs [48677624093](https://github.com/silvars/itau-people-management-service/actions/runs/48677624093), [48680979159](https://github.com/silvars/itau-people-management-service/actions/runs/48680979159), [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) |
+| 7. Evidências | [nota da sessão](../../ai-sessions/2026-12-10-phase-5-4-5-5-ci-security.md), `Dockerfile`, `pom.xml` (`lz4-java.version`, `snappy-java.version`), `.github/workflows/ci.yml`, runs [48677624093](https://github.com/silvars/itau-people-management-service/actions/runs/48677624093), [48680979159](https://github.com/silvars/itau-people-management-service/actions/runs/48680979159), [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) |
 | **Lacunas** | A saída bruta dos comandos locais do autor (`dpkg-query`, Trivy) **não** está versionada; o workaround de glibc é **temporário** (limitação declarada) |
 
 ## Candidatos a caso **malsucedido / com correção humana**
@@ -64,7 +67,7 @@
 | 4. Validação | Execuções reais **do autor** (20 testes: 6 falhas na 5.1; depois 18/2; depois compilação; depois Spotless) e leitura dos relatórios Surefire; `./mvnw verify` verde reportado na PR #21 (mergeada). Também: a tentativa descartada está **registrada** na ADR-0020 §1 e §Alternativas |
 | 5. Intervenção humana | Autor executou cada build, colou as saídas, endureceu o prompt (T9: causa raiz obrigatória, "sem catches genéricos", preservar RN-05), restringiu escopo ("Corrija exclusivamente…") e decidiu a política D1 (204 idempotente) |
 | 6. Por que é falha | O agente, **sem poder executar**, entregou código que não compilava duas vezes, violou uma regra de arquitetura (que o ArchUnit/compilação barrou) e acertou a concorrência só na 3ª tentativa, com evidência real |
-| 7. Evidências | [ADR-0020](../../../adr/0020-phase-5-quality-hardening-fixes.md) §1/Alternativas, `EmployeeConcurrencyIT`, `SensitiveDataInLogsIT`, `JpaEmployeeRepository`, PR #21; `AI_USAGE.md` §4 (a registrar como intervenção) |
+| 7. Evidências | [ADR-0020](../../adr/0020-phase-5-quality-hardening-fixes.md) §1/Alternativas, `EmployeeConcurrencyIT`, `SensitiveDataInLogsIT`, `JpaEmployeeRepository`, PR #21; `AI_USAGE.md` §4 (a registrar como intervenção) |
 | **Lacunas** | Os textos das saídas do Maven colados pelo autor (T5/T6/T9) estão só na sessão local; **não** foram arquivados no repositório. O Spotless dos T10–T14 (3 rodadas de reformatação) é parte do mesmo caso |
 
 ### F2 — Spotless "sem divergência" por simulação estática (mesma sessão, T13)
@@ -82,13 +85,13 @@
 ### F3 — Fatia 4.6: hipótese descartada e causa não confirmada (`StructuredLoggingIT`)
 | Campo | Conteúdo |
 |---|---|
-| 1. Sessão / data | Nota versionada ([phase-4-6-structured-logging-fix](../../../ai-sessions/2026-12-09-phase-4-6-structured-logging-fix.md)); sessão local **provável** `6b992a6b-c314-4a7f-bcd4-f96654dd3684` (4.6, 2026-12-09/10) — **correspondência não verificada**, não li os turnos dessa sessão |
+| 1. Sessão / data | Nota versionada ([phase-4-6-structured-logging-fix](../../ai-sessions/2026-12-09-phase-4-6-structured-logging-fix.md)); sessão local **provável** `6b992a6b-c314-4a7f-bcd4-f96654dd3684` (4.6, 2026-12-09/10) — **correspondência não verificada**, não li os turnos dessa sessão |
 | 2. Prompt | Autor colou `Tests run: 76, Failures: 1 — StructuredLoggingIT.eachLogIsOneJsonLineWithTheStandardFieldsAndTheCorrelationId:64 sem log JSON do caso de uso na saída` |
 | 3. Resultado | 1ª hipótese (temporização de `@SpringBootTest(properties=…)` × `LoggingApplicationListener`) **refutada** por `javap` e duas sondas; causa raiz atribuída ao `CapturedOutput` frágil com Logback único por JVM e contextos cacheados; teste **redesenhado**. A nota afirma: "**não foi possível confirmar** o mecanismo exato da falha … sem rodar a suíte real" |
 | 4. Validação | Nenhuma por execução do agente (restrição); validação posterior do autor **a confirmar** (a PR #20 foi mergeada com CI verde) |
 | 5. Intervenção humana | Autor executou `./mvnw verify` e reportou a falha |
 | 6. Por que é falha | A 1ª hipótese estava errada e a causa final ficou **sem confirmação por execução** |
-| 7. Evidências | [nota da sessão](../../../ai-sessions/2026-12-09-phase-4-6-structured-logging-fix.md) |
+| 7. Evidências | [nota da sessão](../../ai-sessions/2026-12-09-phase-4-6-structured-logging-fix.md) |
 | **Lacunas** | Não verifiquei se o autor registrou o resultado do teste redesenhado em execução real (a PR #20 mergeada com CI verde é evidência indireta) |
 
 ## Diferenças entre os candidatos (para sua escolha)

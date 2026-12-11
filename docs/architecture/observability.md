@@ -179,7 +179,7 @@ Em produção, além do acima: os endpoints do Actuator **não têm autenticaç�
 
 ## 6. O que **não** está nesta fatia
 
-Métricas Micrometer/`prometheus`, tracing distribuído (OpenTelemetry) e `eventId`/`eventType`/`employeeId` no MDC: planejamento registrado em [execution-plan §Fase 7 (backlog)](../engineering/execution-plan.md#fase-7-backlog--métricas-micrometer-e-tracing-distribuído), nada implementado. Snapshot `docs/api/openapi.json`: **gerado** (§7 abaixo) — falta só o teste de contrato por *diff* contra esse arquivo (ainda não escrito). As skills `api-contract` e `event-driven-outbox` **já foram atualizadas** (v2, 2026-12-10, ciclo `agent-kit-maintenance`) — não são mais pendência desta fatia.
+Métricas Micrometer/`prometheus`, tracing distribuído (OpenTelemetry) e `eventId`/`eventType`/`employeeId` no MDC: planejamento registrado em [execution-plan §Fase 7 (backlog)](../archive/execution-plan.md#fase-7-backlog--métricas-micrometer-e-tracing-distribuído), nada implementado. Snapshot `docs/api/openapi.json`: **gerado** (§7 abaixo) — falta só o teste de contrato por *diff* contra esse arquivo (ainda não escrito). As skills `api-contract` e `event-driven-outbox` **já foram atualizadas** (v2, 2026-12-10, ciclo `agent-kit-maintenance`) — não são mais pendência desta fatia.
 
 ## 7. Gerando o snapshot `docs/api/openapi.json`
 

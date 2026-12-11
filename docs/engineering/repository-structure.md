@@ -57,14 +57,17 @@ itau-people-management-service/
 │   └── smoke-compose.sh
 ├── kit-evals/                     # F5 golden tasks (prompt + critérios automáticos)
 │
-└── docs/
-    ├── prd.md, spec.md            # F1
-    ├── adr/                       # F1 (0001…0015) e novas ADRs
-    ├── architecture/              # F6 diagramas (Mermaid/PlantUML) + fluxos
-    ├── api/openapi.json           # F4 contrato versionado
-    ├── engineering/               # F1 planos (este arquivo, matriz, salvaguardas…) e `spikes/` (evidência de spikes)
-    ├── agent-kit/                 # F3 README do kit + um doc por skill (14 itens) + CHANGELOGs
-    └── ai-sessions/               # F1 protocolo; sessões sanitizadas a partir da F2
+└── docs/                          # estrutura vigente (2026-12-11, organização documental P0)
+    ├── PRD.md, spec.md            # requisitos e especificação (v0.2, revisão final do autor pendente)
+    ├── adr/                       # ADRs 0001…0020 e índice com status
+    ├── agent-kit/                 # README do kit + um doc por skill + CHANGELOGs
+    ├── ai-sessions/               # notas de sessão e exportações sanitizadas (exports/)
+    ├── api/openapi.json           # contrato versionado
+    ├── architecture/              # diagramas (Mermaid) e fluxos
+    ├── archive/                   # planos de fase, matriz de rastreabilidade e relatórios de rodada (histórico)
+    ├── engineering/               # qualidade, segurança, ambiente, defesa técnica e `spikes/`
+    ├── evidence/                  # evidências da Fase 5.6 (relatório de fechamento, Kit, VI, CI)
+    └── runbooks/                  # procedimentos operacionais
 ```
 
 ## Convenções

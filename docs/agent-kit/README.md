@@ -6,7 +6,7 @@
 
 > **Estado anterior (2026-12-09, histórico — fatia 3.4):** as **7 skills v1** da fatia 3.4 estão **implementadas e publicadas na branch `feat/phase-3-4-agent-skills`** (commit `cea473b`, 2026-12-09) — **não mergeadas, não revisadas pelo autor (revisão final pendente), sem PR**. O gate de fundamentação foi **aprovado pelo autor com ajustes** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)). **Nenhuma skill foi usada para construir o repositório** e **não há prova de uso** (Fase 4). *Golden tasks* e `event-driven-outbox` **não existem** (Fase 4/5, fora do escopo da 3.5). Se o Claude Code de fato **carrega** estas skills **não foi verificado** (Claude Code indisponível nesta sessão) — **PENDENTE — validação real no Claude Code**.
 
-Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase-3-plan §0.5–0.8, §3.4, §3.5](../engineering/phase-3-plan.md) · [ADR-0011](../adr/0011-agent-engineering-kit.md) (`Proposta`) · dados e permissões: [data-and-permissions](data-and-permissions.md).
+Planos e decisões: [agent-kit-plan](../archive/agent-kit-plan.md) · [phase-3-plan §0.5–0.8, §3.4, §3.5](../archive/phase-3-plan.md) · [ADR-0011](../adr/0011-agent-engineering-kit.md) (`Proposta`) · dados e permissões: [data-and-permissions](data-and-permissions.md).
 
 ## 1. Skills v1
 
@@ -49,7 +49,7 @@ Ainda **não existem**: PR template e `scripts/check-all.sh`. **Golden tasks:** 
 
 `agent-kit-maintenance` **foi criada na fatia 3.5** — ver linha no §1 e [doc](agent-kit-maintenance.md); não aparece mais aqui. `event-driven-outbox` **foi criada na fatia 4.3** (baseline) **e teve o código real mergeado nas fatias 4.4–4.6** — ver linha no §1 e [doc](event-driven-outbox.md); a linha acima (nº 39) é o registro histórico da decisão original de adiar a skill para a Fase 4, não o estado atual.
 
-Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
+Fonte: [agent-kit-plan §3](../archive/agent-kit-plan.md).
 
 ## 4. Hipóteses abertas (não são instrução de skill)
 - **H-1** — receita de feature vertical (domínio → aplicação → persistência → API → testes) para `architecture-boundaries`: **sem evidência de uso; validar na Fase 4** ([foundations §7](foundations.md#7-decisão-do-autor-2026-12-09-0824)).
@@ -122,7 +122,7 @@ Fonte das expectativas: <https://code.claude.com/docs/en/skills> (lida em 2026-1
 
 > Estado anterior deste documento, preservado como histórico: "Necessidade futura registrada: `kit-lint` (Fase 3.5; **não implementado**)". Isso mudou nesta fatia — ver [sessão da 3.5](../ai-sessions/2026-12-09-phase-3-5-kit-lint.md) para comando e saída completos.
 
-`scripts/kit-lint.py` (só biblioteca padrão do Python; parser YAML mínimo e real do frontmatter, não regex) implementa os grupos abaixo (já previstos em [phase-3-plan §0.7](../engineering/phase-3-plan.md) e [agent-kit-plan §5](../engineering/agent-kit-plan.md); itens ★ reforçados pela auditoria independente de 2026-12-09):
+`scripts/kit-lint.py` (só biblioteca padrão do Python; parser YAML mínimo e real do frontmatter, não regex) implementa os grupos abaixo (já previstos em [phase-3-plan §0.7](../archive/phase-3-plan.md) e [agent-kit-plan §5](../archive/agent-kit-plan.md); itens ★ reforçados pela auditoria independente de 2026-12-09):
 
 | Grupo | Verificação automática | Estado |
 |---|---|---|

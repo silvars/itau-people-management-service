@@ -1,6 +1,6 @@
 # Sessão — Fase 4.1: `Position` (comparação direta com o baseline `Department`)
 
-> Registro escrito a partir dos comandos executados nesta sessão (saída real colada abaixo). **Não há transcrição exportada nem sanitizada** desta sessão. Relação com notas anteriores: [3.5 — kit-lint](2026-12-09-phase-3-5-kit-lint.md). Plano: [execution-plan.md §Fase 4](../engineering/execution-plan.md), [spec.md §4, §6.1, §8](../spec.md).
+> Registro escrito a partir dos comandos executados nesta sessão (saída real colada abaixo). **Não há transcrição exportada nem sanitizada** desta sessão. Relação com notas anteriores: [3.5 — kit-lint](2026-12-09-phase-3-5-kit-lint.md). Plano: [execution-plan.md §Fase 4](../archive/execution-plan.md), [spec.md §4, §6.1, §8](../spec.md).
 
 ## Metadados
 
@@ -68,7 +68,7 @@ Processo local encerrado (`kill`) e arquivos temporários removidos ao final.
 | Seed sintético de `positions` (RF-12, *Should*) | Não implementado — fora do escopo explícito desta tarefa |
 | `scripts/verify-clean-start.sh` | Não executado — critério de execução local, não desta fatia de domínio |
 | PIT (mutação) | Não executado — informativo, sob demanda |
-| `docs/engineering/requirements-matrix.md` (ENT-03, API-06) | **Corrigido nesta rodada** (§6) — "Implementado (fatia 4.1, revisão humana pendente)", com evidência linkada; revisão humana continua pendente |
+| `docs/archive/requirements-matrix.md` (ENT-03, API-06) | **Corrigido nesta rodada** (§6) — "Implementado (fatia 4.1, revisão humana pendente)", com evidência linkada; revisão humana continua pendente |
 | Revisão humana da implementação | **Pendente** — não foi feita e não está sendo declarada como feita |
 | CI do GitHub Actions para o commit `c7746fa`/correções | **Não executado até a abertura da PR** — push para branch sem PR não dispara o workflow (`on: pull_request`); passa a rodar ao abrir a PR (§6) |
 
@@ -79,7 +79,7 @@ Instrução do autor: revisão final, correção documental, validação e abert
 **Achado real**: esta nota não trazia nenhuma contagem de diff. `git diff --numstat origin/main...HEAD` confirmou **34 arquivos (27 adicionados, 7 modificados), +1.097/−2** — valores agora registrados nos Metadados, no lugar da ausência anterior.
 
 **Correções aplicadas**:
-1. `docs/engineering/requirements-matrix.md`: `ENT-03` e `API-06` deixaram de ser apenas "Especificado" — passaram a "Implementado (fatia 4.1, revisão humana pendente)", com a evidência real (testes, comandos, link para esta nota) e a distinção explícita entre implementação, testes executados, evidência disponível e revisão humana (que **continua pendente** — não foi marcada como feita). Nenhum outro requisito da matriz foi alterado.
+1. `docs/archive/requirements-matrix.md`: `ENT-03` e `API-06` deixaram de ser apenas "Especificado" — passaram a "Implementado (fatia 4.1, revisão humana pendente)", com a evidência real (testes, comandos, link para esta nota) e a distinção explícita entre implementação, testes executados, evidência disponível e revisão humana (que **continua pendente** — não foi marcada como feita). Nenhum outro requisito da matriz foi alterado.
 2. Esta nota: contagem do diff registrada; `HEAD`/branch/base reafirmados; tabela de pendências atualizada; `./mvnw -B clean verify` reexecutado de ponta a ponta nesta rodada (não só citado da rodada anterior) — ver §7 abaixo.
 
 **Revalidação real nesta rodada**:

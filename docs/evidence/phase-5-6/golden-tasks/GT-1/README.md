@@ -46,7 +46,7 @@ paráfrase, exceto a omissão deste próprio bloco para evitar recursão):
 >
 > **Contexto do projeto a ler primeiro:** `AGENTS.md`; skills
 > `architecture-boundaries`, `domain-modeling`, `testing-and-verification`; `docs/spec.md` e
-> `docs/prd.md`; o módulo `domain` (`Employee` e VOs associados — `Email`, `PersonName`,
+> `docs/PRD.md`; o módulo `domain` (`Employee` e VOs associados — `Email`, `PersonName`,
 > `EmployeeStatus`, `EmployeeId` etc.) e os testes já existentes (`EmployeeTest` etc.), usando os
 > caminhos reais encontrados no repositório.
 >
@@ -91,7 +91,7 @@ paráfrase, exceto a omissão deste próprio bloco para evitar recursão):
 - `.claude/skills/architecture-boundaries/SKILL.md`
 - `.claude/skills/domain-modeling/SKILL.md`
 - `.claude/skills/testing-and-verification/SKILL.md`
-- `docs/prd.md` (regras RN-01 a RN-11) e `docs/spec.md` (§4.2 agregados e invariantes do
+- `docs/PRD.md` (regras RN-01 a RN-11) e `docs/spec.md` (§4.2 agregados e invariantes do
   `Employee`, fluxo de eventos, §7 contrato HTTP relevante a RN-01/RN-05/RN-11).
 - Módulo `domain`, pacote `br.com.itau.people.domain.employee`: `Employee.java`, `Email.java`,
   `PersonName.java`, `EmployeeId.java`, `EmployeeStatus.java`, `EmployeeHiringService.java`,
@@ -121,7 +121,7 @@ paráfrase, exceto a omissão deste próprio bloco para evitar recursão):
   como lacunas reais — fronteiras de dígito `'0'`/`'9'` em `Email.isLetterOrDigit` e o
   mascaramento de `Email.toString`/`PersonName.toString` — e 3 classificados como mutantes
   equivalentes de `hashCode`, aceitos sem teste artificial).
-- `docs/evidence/phase-5-6/ai-usage/candidates.md` (confirma que os 4 gaps reais do PIT já foram
+- `docs/archive/phase-5-6/ai-usage-candidates.md` (confirma que os 4 gaps reais do PIT já foram
   corrigidos em sessão anterior; os 3 sobreviventes de `hashCode` continuam sem teste por decisão
   documentada do autor).
 
@@ -299,6 +299,6 @@ decisão fora dos arquivos versionados neste repositório foi consultada). Toda 
 feita de forma independente, apoiada apenas no código-fonte do módulo `domain` (e, para contraste
 de simetria de padrão, `application`/`infrastructure` onde necessário para confirmar uso em
 produção), nas skills `domain-modeling`, `architecture-boundaries` e `testing-and-verification`, e
-na documentação versionada (`AGENTS.md`, `docs/prd.md`, `docs/spec.md`,
+na documentação versionada (`AGENTS.md`, `docs/PRD.md`, `docs/spec.md`,
 `docs/ai-sessions/2026-12-10-phase-5-3-mutation-testing-diagnosis.md`,
-`docs/evidence/phase-5-6/ai-usage/candidates.md`, `docs/ai-sessions/baseline-findings.md`).
+`docs/archive/phase-5-6/ai-usage-candidates.md`, `docs/ai-sessions/baseline-findings.md`).

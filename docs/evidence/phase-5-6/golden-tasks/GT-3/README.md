@@ -48,7 +48,7 @@ só é citada quando referenciada por esta seção):
 > 8. Não suprima regras ArchUnit, não reduza thresholds/gates e não adapte a documentação para
 >    encobrir divergências.
 > 9. Evite repetir trabalho já concluído na rodada 1 da Fase 5.6. Consulte
->    `docs/evidence/phase-5-6/report-round-1.md` e o índice de evidências para identificar o que
+>    `docs/archive/phase-5-6/report-round-1.md` e o índice de evidências para identificar o que
 >    já foi tratado.
 >
 > *(Escopo permitido, critérios de aceite, comandos de validação e regras operacionais gerais da
@@ -72,7 +72,7 @@ Comandos executados (só leitura): `git status`, `git branch --show-current`, `g
 - `AGENTS.md` (instrução sempre carregada da sessão) e `AGENT_EXECUTION.md` (lidos na íntegra).
 - Skills carregadas via `skill` (conteúdo oficial do `.claude/skills/`, não resumo):
   `architecture-boundaries`, `testing-and-verification`, `agent-kit-maintenance`.
-- `docs/evidence/phase-5-6/report-round-1.md` (rodada 1) e `docs/evidence/phase-5-6/README.md` —
+- `docs/archive/phase-5-6/report-round-1.md` (rodada 1) e `docs/evidence/phase-5-6/README.md` —
   para confirmar que GT-3 **não** foi executada antes (tabela §6: "F56-04 | PENDENTE").
 - Código e testes de arquitetura: `app/src/test/java/br/com/itau/people/architecture/{Packages,
   LayerRulesTest,FrameworkIsolationRulesTest,DesignConventionsRulesTest,ModuleIsolationRulesTest}.java`.
@@ -81,8 +81,8 @@ Comandos executados (só leitura): `git status`, `git branch --show-current`, `g
   única prova, com um `employee` artificial, revertida),
   `docs/ai-sessions/2026-12-09-phase-4-2-employee.md` (módulo `employee` real substitui o
   artificial; prova com violação controlada **não** executada),
-  `docs/engineering/requirements-matrix.md` (linha `ARQ-04`),
-  `docs/engineering/defense-notes.md` (cenário 1), `docs/engineering/agent-kit-plan.md` (comando
+  `docs/archive/requirements-matrix.md` (linha `ARQ-04`),
+  `docs/engineering/defense-notes.md` (cenário 1), `docs/archive/agent-kit-plan.md` (comando
   de verificação do kit) e `docs/agent-kit/architecture-boundaries.md` (CHANGELOG, item 2).
 - `app/pom.xml` (escopo `test` do `archunit-junit5` 1.5.1) e o jar correspondente em
   `~/.m2/repository/com/tngtech/archunit/archunit/1.5.1/archunit-1.5.1.jar`, **inspecionado com
@@ -127,7 +127,7 @@ regra **vacuosa** (regra 4 do catálogo).
    substituiu o artificial, o teste que registrava a vacuidade foi removido (como o próprio
    javadoc da época prescrevia), mas a nova prova com violação controlada "**não foi executada**
    (exige rodar ArchUnit) — pendente do autor".
-5. **`docs/engineering/requirements-matrix.md`** (linha `ARQ-04`) e
+5. **`docs/archive/requirements-matrix.md`** (linha `ARQ-04`) e
    **`docs/engineering/defense-notes.md`** (cenário 1) repetem a mesma pendência de forma
    independente, confirmando que não é um achado isolado nem desatualizado.
 
@@ -325,7 +325,7 @@ executados pelo módulo `app`, sem nenhuma falha nova.
 **Executado pelo agente (só leitura/inspeção, sem Maven/Docker/Git de escrita):**
 - `git status`, `git branch --show-current`, `git log -1` (worktree, branch, HEAD).
 - Leitura de `AGENTS.md`, `AGENT_EXECUTION.md`, das 3 skills carregadas, de
-  `docs/evidence/phase-5-6/report-round-1.md`, `docs/evidence/phase-5-6/README.md`, dos 5 testes
+  `docs/archive/phase-5-6/report-round-1.md`, `docs/evidence/phase-5-6/README.md`, dos 5 testes
   de arquitetura, das 2 notas de sessão citadas, de `requirements-matrix.md`, `defense-notes.md`,
   `agent-kit-plan.md`, `docs/agent-kit/architecture-boundaries.md` e `app/pom.xml`.
 - `grep -rn` para confirmar ausência de prova prévia e ausência de outra regra equivalente.

@@ -1,7 +1,7 @@
 # SPEC — People Management Service
 
 > Status: **Consolidada v0.2 — aguardando revisão final** · Fase 1
-> Pré-requisito: [prd.md](prd.md). Decisões: [adr/](adr/README.md). Rastreabilidade: [engineering/requirements-matrix.md](engineering/requirements-matrix.md).
+> Pré-requisito: [PRD.md](PRD.md). Decisões: [adr/](adr/README.md). Rastreabilidade: [archive/requirements-matrix.md](archive/requirements-matrix.md).
 > Versões de bibliotecas **validadas no [spike de 2026-12-08](engineering/spikes/boot-4.2-spike.md)** (Java 21 + Boot 4.2.0).
 
 ## 1. Escopo
@@ -448,7 +448,7 @@ H2 e mensageria em processo **nunca** são usados como evidência de correção 
 
 **Perfis e arquivos**: `application.yml` (padrão, PostgreSQL por `DB_URL`/`DB_USER`/`DB_PASSWORD`), `application-local.yml` (H2, seed) e `application-docker.yml` (seed, logs JSON ECS). O seed é `db/seed/R__*.sql` (repetível, idempotente, sintético), incluído por `spring.flyway.locations` apenas em `local` e `docker` (RF-12). `GET /actuator/info` expõe `people.mode`; o perfil `local` registra um `WARN` na subida informando o que **não** prova.
 
-### 9.1 Execução local (critérios EXE-01…EXE-12, [PRD §7A](prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes))
+### 9.1 Execução local (critérios EXE-01…EXE-12, [PRD §7A](PRD.md#7a-critérios-de-aceite-de-execução-local-bloqueantes))
 
 | Modo | Comando | O que sobe |
 |---|---|---|
@@ -466,7 +466,7 @@ Decisões e justificativas: [ADR-0014](adr/0014-observability.md) e [ADR-0019](a
 - **Actuator** (expõe só `health` e `info`): `/actuator/health/liveness` (só `livenessState`), `/actuator/health/readiness` (`readinessState` + `db`; 503 sem banco) e `/actuator/health` (agregado, com `db` e, no perfil `kafka`, `kafka`; componentes visíveis, detalhes ocultos). O Kafka **não** entra na liveness nem na readiness: com o Outbox a API segue gravando sem o broker. `metrics` e `prometheus` **não** foram implementados na 4.6.
 - **Correlação**: `X-Correlation-ID` (válido: `[A-Za-z0-9._:-]{1,64}`, reaproveitado; ausente ou inválido: UUID gerado) → MDC `correlationId` → resposta (cabeçalho e `correlationId` do erro) → `outbox_events.correlation_id` → header Kafka `correlation-id` → MDC do consumidor. Não é o `eventId`. O envelope do evento não muda.
 - **Logs**: JSON ECS no perfil `docker` (`@timestamp`, `log.level`, `log.logger`, `service.name`, `service.environment`, `correlationId`, `message`); texto com `[correlationId]` nos demais. Eventos: `usecase.completed`/`usecase.rejected` (fronteira dos casos de uso), `outbox.relay.published`, `event.recorded`, `event.duplicate_ignored`, `event.consume_failed`, `event.dead_lettered`, `event.dead_letter_failed` (ERROR, quando a publicação no DLT falha; fixado por `EmployeeEventsRetryLoggerTest`, GT-2). Só identificadores, nunca PII (RN-11).
-- **Planejado, fora da 4.6** (planejamento registrado em [execution-plan §Fase 7 (backlog)](engineering/execution-plan.md#fase-7-backlog--métricas-micrometer-e-tracing-distribuído), nada implementado): métricas Micrometer de **API** (`http.server.requests` por rota/versão, contador de versão rejeitada), **Kafka** (publicação/consumo por resultado, lag do consumidor) e **Outbox** (`outbox.pending` gauge, `outbox.published`/`outbox.failed` counters, `outbox.purged` da retenção §7.6, `history.duplicate_ignored`); `eventId`/`eventType`/`employeeId` no MDC e tracing distribuído.
+- **Planejado, fora da 4.6** (planejamento registrado em [execution-plan §Fase 7 (backlog)](archive/execution-plan.md#fase-7-backlog--métricas-micrometer-e-tracing-distribuído), nada implementado): métricas Micrometer de **API** (`http.server.requests` por rota/versão, contador de versão rejeitada), **Kafka** (publicação/consumo por resultado, lag do consumidor) e **Outbox** (`outbox.pending` gauge, `outbox.published`/`outbox.failed` counters, `outbox.purged` da retenção §7.6, `history.duplicate_ignored`); `eventId`/`eventType`/`employeeId` no MDC e tracing distribuído.
 
 ## 11. Estratégia de testes
 
@@ -497,11 +497,11 @@ Resumo em [engineering/safeguards-strategy.md](engineering/safeguards-strategy.m
 
 ## 14. Rastreabilidade
 
-Matriz completa em [engineering/requirements-matrix.md](engineering/requirements-matrix.md). Ao final do projeto ela é convertida em matriz *Requisito → Artefato → Evidência → Status*.
+Matriz completa em [archive/requirements-matrix.md](archive/requirements-matrix.md). Ao final do projeto ela é convertida em matriz *Requisito → Artefato → Evidência → Status*.
 
 ## 15. Questões em aberto
 
-Decisões D-01…D-13 **aprovadas** (com os ajustes incorporados) em [engineering/phase-0-report.md](engineering/phase-0-report.md) §5. Os três pontos que estavam abertos foram **resolvidos** (2026-12-08):
+Decisões D-01…D-13 **aprovadas** (com os ajustes incorporados) em [archive/phase-0-report.md](archive/phase-0-report.md) §5. Os três pontos que estavam abertos foram **resolvidos** (2026-12-08):
 
 | Ponto | Resolução | Onde |
 |---|---|---|

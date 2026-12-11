@@ -1,6 +1,6 @@
 # Sessão — Fase 4.3: baseline controlado do Transactional Outbox (sem skill) → skill `event-driven-outbox` v1
 
-> Registro escrito a partir do que foi feito e verificado nesta sessão. **Não há transcrição exportada nem sanitizada.** **Nenhum build, teste, IT, Docker ou comando Maven foi executado** nesta rodada, por instrução explícita do autor — toda a revisão do baseline (Etapa C) é por **leitura estática do código**, não por execução. Relação com a nota anterior: [4.2 — Employee](2026-12-09-phase-4-2-employee.md). Plano: [execution-plan.md §Fase 4](../engineering/execution-plan.md), [agent-kit-plan.md §2.6](../engineering/agent-kit-plan.md), [spec.md §2, 5.4, 6.1, 7, 11](../spec.md), ADR-0006, ADR-0007, ADR-0015, ADR-0013.
+> Registro escrito a partir do que foi feito e verificado nesta sessão. **Não há transcrição exportada nem sanitizada.** **Nenhum build, teste, IT, Docker ou comando Maven foi executado** nesta rodada, por instrução explícita do autor — toda a revisão do baseline (Etapa C) é por **leitura estática do código**, não por execução. Relação com a nota anterior: [4.2 — Employee](2026-12-09-phase-4-2-employee.md). Plano: [execution-plan.md §Fase 4](../archive/execution-plan.md), [agent-kit-plan.md §2.6](../archive/agent-kit-plan.md), [spec.md §2, 5.4, 6.1, 7, 11](../spec.md), ADR-0006, ADR-0007, ADR-0015, ADR-0013.
 
 ## Metadados
 
@@ -110,8 +110,8 @@ As skills 1–7 **não foram alteradas** (confirmado: nenhuma mudança em `.clau
 ## 9. Documentação atualizada (Etapa F)
 
 - `docs/agent-kit/README.md` — linha nova na tabela de skills v1, nota sobre ausência de prova de uso em produção.
-- `docs/engineering/agent-kit-plan.md` §2.6 — marcado "Implementada na 4.3", com a ressalva do baseline descartável.
-- `docs/engineering/execution-plan.md` — linha da fatia 4.3 marcada concluída, sem alterar o texto das fatias 4.4/4.5.
+- `docs/archive/agent-kit-plan.md` §2.6 — marcado "Implementada na 4.3", com a ressalva do baseline descartável.
+- `docs/archive/execution-plan.md` — linha da fatia 4.3 marcada concluída, sem alterar o texto das fatias 4.4/4.5.
 - `AI_USAGE.md` — linha nova na tabela de fatias.
 - `docs/ai-sessions/README.md` — linha nova no índice de sessões.
 - Esta nota.

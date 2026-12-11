@@ -2,7 +2,9 @@
 
 Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-of-use.md). Diário: [../../AI_USAGE.md](../../AI_USAGE.md).
 
-**Regra**: só entra aqui o que realmente aconteceu. **Auditoria de rastreabilidade (2026-12-08, 23:50): [audit-traceability-2026-12-08](audit-traceability-2026-12-08.md)** — lacunas conhecidas e o que está pendente do autor. Nunca commitar transcrição crua; sanitizar e revisar antes (`scripts/sanitize-session.sh`, Fase 3).
+**Regra**: só entra aqui o que realmente aconteceu. **Auditoria de rastreabilidade (2026-12-08, 23:50): [audit-traceability-2026-12-08](../archive/audit-traceability-2026-12-08.md)** — lacunas conhecidas e o que está pendente do autor. Nunca commitar transcrição crua; sanitizar e revisar antes. *(O `scripts/sanitize-session.sh` previsto na Fase 3 **nunca foi criado**; a sanitização das exportações de 2026-12-11 foi feita por script ad hoc, descrito em [exports/README](exports/README.md).)*
+
+> **Exportações sanitizadas (2026-12-11):** 3 sessões reais, com prompt e resposta por turno, em [exports/](exports/README.md) — Fase 4.5 (`ON CONFLICT` × H2), Fase 5.3 (PIT) e Fase 5.2 (correções sem execução). As demais sessões **não** foram exportadas.
 
 ## Índice de sessões
 
@@ -33,7 +35,7 @@ Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-
 | 2026-12-10 | Agente assistente usando Copilot SDK no VS Code / modelo não identificado | **Fase 5.3**: diagnóstico da configuração do PIT no `domain`, correção do comando documentado, análise dos 7 mutantes sobreviventes da execução real do autor (129 mutações, score 94,57%; 4 lacunas reais, 3 equivalentes) e, após aprovação, 4 testes novos/fortalecidos + `mutationThreshold=90` em `domain/pom.xml` | nenhuma | Branch `feat/phase-5-3-mutation-testing-domain`; **sem commit/push/PR**. **Nenhum Maven/Docker/teste executado pelo agente**; novo score PIT pós-correção pendente de validação do autor | Não houve | [nota](2026-12-10-phase-5-3-mutation-testing-diagnosis.md) |
 | 2026-12-10 | Agente assistente usando Copilot SDK no VS Code (modelo trocado de `claude-sonnet-5.5` para `claude-sonnet-5` durante a sessão) | **Fases 5.4/5.5**: diagnóstico + jobs `mutation`/`clean-start`/`security` no `ci.yml`, workflow `dependency-review.yml`, `dependabot.yml`; correção de causa raiz real (não suposição) da falha do `local-mode-smoke` — `compose_running()` de `scripts/smoke.sh` dava falso positivo com um Compose de outra execução de pé no diretório — com `--mode=compose\|local` explícito e teste de regressão; isolamento do projeto Compose em `scripts/verify-clean-start.sh` (nome único, sem `down -v` genérico, sem `docker system prune`); nova lição **L23**; 3 rodadas de correção real pós-CI (SonarCloud: SHA pinning + `case` sem `*)`; Trivy image: 3 CVEs HIGH reais em `lz4-java`/`snappy-java`/glibc, corrigidos com override no `pom.xml` e workaround documentado no `Dockerfile`; Trivy misconfig: `--no-install-recommends`) até **todos os 7 checks da PR #24 passarem**, com evidência real inspecionada (artefatos baixados, não só o rótulo verde) | nenhuma | Branch `feat/phase-5-4-5-5-ci-security-hardening`, PR [#24](https://github.com/silvars/itau-people-management-service/pull/24) **aberta, sem merge**; commits `7dbb5f7`, `bd14d34`, `b14b064`, `d9e58af` — cada um sob instrução explícita do autor. **Nenhum Maven/Docker/teste/script do projeto executado pelo agente** (estático + leitura de API pública + artefatos de execuções reais da própria CI) | Não houve | [nota](2026-12-10-phase-5-4-5-5-ci-security.md) |
 
-> Os commits foram feitos **depois** das sessões, com autorização do autor; o histórico git não registra o momento das sessões. Sessões ainda **não exportadas**.
+> Os commits foram feitos **depois** das sessões, com autorização do autor; o histórico git não registra o momento das sessões. Exportadas e sanitizadas: apenas as 3 de [exports/](exports/README.md); a coluna "Export" da tabela acima é anterior e diz "Pendente" para as demais.
 
 > **Status (2026-12-08, ~22:05):** Fases 2 e 2b **tecnicamente encerradas e aprovadas pelo autor**; autorizações de commit/push/PR/merge: ver [AI_USAGE §3.1](../../AI_USAGE.md).
 
@@ -63,7 +65,7 @@ Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-
 
 ## Execuções de golden tasks
 
-Definição vigente: GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura), pela especificação da Fase 5.6; as golden tasks antigas do [agent-kit-plan](../engineering/agent-kit-plan.md) estão **superadas**. Evidência em `docs/evidence/phase-5-6/golden-tasks/` (convenção da Fase 5.6; a pasta `evals/` prevista antes não foi criada). Registro de 2026-12-11, só com o que consta nos READMEs de cada GT; **todas** as validações de execução são **relato do autor**, sem log bruto anexado, e a independência do agente é **limitada** (mesma ferramenta/modelo do restante do projeto):
+Definição vigente: GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura), pela especificação da Fase 5.6; as golden tasks antigas do [agent-kit-plan](../archive/agent-kit-plan.md) estão **superadas**. Evidência em `docs/evidence/phase-5-6/golden-tasks/` (convenção da Fase 5.6; a pasta `evals/` prevista antes não foi criada). Registro de 2026-12-11, só com o que consta nos READMEs de cada GT; **todas** as validações de execução são **relato do autor**, sem log bruto anexado, e a independência do agente é **limitada** (mesma ferramenta/modelo do restante do projeto):
 
 | GT | Resultado | Commit | Validação | Limites declarados |
 |---|---|---|---|---|

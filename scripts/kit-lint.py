@@ -2,7 +2,7 @@
 """kit-lint — valida o Agent Engineering Kit (skills, docs, settings.json).
 
 Só biblioteca padrão do Python (nenhuma dependência externa). Ver
-docs/engineering/phase-3-plan.md §0.7 (grupos de verificação exigidos) e
+docs/archive/phase-3-plan.md §0.7 (grupos de verificação exigidos) e
 docs/agent-kit/README.md §9 (requisitos detalhados) para a origem de cada
 regra abaixo. Nenhuma regra aqui é inventada: cada uma aponta, em comentário,
 para o trecho do plano ou achado que a motiva.

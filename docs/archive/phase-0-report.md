@@ -1,5 +1,8 @@
 # Relatório da Fase 0 — Inspeção e planejamento
 
+> **Documento arquivado em 2026-12-11 (histórico, não atualizado).** Relatório da Fase 0 (inspeção e decisões D-01…D-13). Preservado como registro e para rastreabilidade; **não** descreve o estado atual. Estado vigente: `../../AI_USAGE.md` e `../adr/README.md`.
+
+
 Data: 2026-12-08 · Ferramenta desta sessão: **GitHub Copilot CLI** (sessão local `07d64e3f-8d63-425d-b847-d07c2871166e`; modelo não identificado dentro da sessão).
 
 ## 1. Inspeção do repositório
@@ -57,7 +60,7 @@ Resolução (fonte: respostas do autor à Fase 0; ajustes já incorporados nas A
 | D-07 | Aprovada | — | PRD RF-11 (*Could*) |
 | D-08 | **Ajustada** | `DELETE` = inativação lógica; colaborador inexistente → **404** (desafio não exige o contrário); documentar códigos de erro | PRD RN-05/RN-12, spec §8.3 (catálogo) |
 | D-09 | Aprovada | — | ADR-0007/0013 |
-| D-10 | **Ajustada** | Fazer **spike curto** com Java 21 + Boot 4.2.0 validando dependências críticas **antes** de fixar a versão | [spike](spikes/boot-4.2-spike.md) (executado), ADR-0004 |
+| D-10 | **Ajustada** | Fazer **spike curto** com Java 21 + Boot 4.2.0 validando dependências críticas **antes** de fixar a versão | [spike](../engineering/spikes/boot-4.2-spike.md) (executado), ADR-0004 |
 | D-11 | Aprovada | — | agent-kit-plan |
 | D-12 | **Aprovada com ajuste** | Manter 90%, mas **escopo, exclusões e gates separados**; PIT no domínio desejável, **sem** mutation testing da aplicação inteira como bloqueio inicial | ADR-0010 (G1–G3; política do PIT), ADR-0012 |
 | D-13 | Aprovada | `AGENT_EXECUTION.md` **permanece na raiz** | execution-plan |

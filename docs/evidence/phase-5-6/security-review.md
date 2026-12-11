@@ -9,7 +9,7 @@
 
 | # | Tema | Classificação | Evidência principal |
 |---|---|---|---|
-| 1 | Autenticação e autorização | **Fora de escopo (decisão documentada)** — não implementado | PRD, "Não-objetivos" (`docs/prd.md:27`) e ADR-0009 item 7 (`docs/adr/0009-rest-api-contract-and-versioning.md:21`) |
+| 1 | Autenticação e autorização | **Fora de escopo (decisão documentada)** — não implementado | PRD, "Não-objetivos" (`docs/PRD.md:27`) e ADR-0009 item 7 (`docs/adr/0009-rest-api-contract-and-versioning.md:21`) |
 | 2 | Proteção/exposição de endpoints | **Parcial** | `application.yml` `management.endpoints.web.exposure.include: health,info`; `info.env` desligado; sem autenticação (comentário assume o risco) |
 | 3 | Validação e limite de payload | **Parcial** | `RequestBodySizeLimitInterceptor` (1 MiB por `Content-Length`); `RequestBodyLimitIT`; validação no domínio/`PageQuery`; sem Bean Validation nos DTOs (decisão do `api-contract`) |
 | 4 | Dados sensíveis e logs | **Implementado e evidenciado** (escopo delimitado) | `Email`/`PersonName.toString` mascarados; `ApiExceptionHandler` sanitiza; `logServerErrorDetail=false`; `SensitiveDataInLogsIT`, `StructuredLoggingIT` |
@@ -27,13 +27,13 @@
 
 ### 2.1 Autenticação e autorização — fora de escopo (documentado), risco alto se exposto
 - **[F]** Nenhuma dependência de Spring Security nem filtro de autenticação nos `pom.xml`; todos os endpoints REST (`DepartmentController`, `PositionController`, `EmployeeController`) e `/actuator/health|info` respondem sem credencial.
-- **[F]** A ausência é **decisão registrada**: `docs/prd.md:27` ("Autenticação/autorização de usuários da API (registrado como risco e extensão)") e ADR-0009 item 7 ("fora do escopo — risco registrado; extensão natural: Spring Security + OIDC (nova ADR)"). O comentário de `application.yml` também o declara para o Actuator.
+- **[F]** A ausência é **decisão registrada**: `docs/PRD.md:27` ("Autenticação/autorização de usuários da API (registrado como risco e extensão)") e ADR-0009 item 7 ("fora do escopo — risco registrado; extensão natural: Spring Security + OIDC (nova ADR)"). O comentário de `application.yml` também o declara para o Actuator.
 - **[I]** O serviço manipula dados de pessoas (mesmo sintéticos aqui); implantado sem um gateway/camada externa com autenticação, qualquer cliente de rede pode criar e inativar colaboradores.
 - **[R]** Manter como **risco residual explícito** na defesa técnica; se houver requisito, abrir ADR (Spring Security + OIDC) — **não** implementar nesta fase (fora do escopo da 5.6).
 
 ### 2.2 Exposição de endpoints
 - **[F]** REST v1: `POST /departments`, `POST /positions`, `POST /employees`, `GET /employees`, `GET /employees/search`, `DELETE /employees/{id}`. Actuator: apenas `health` e `info`; `show-details: never`; liveness/readiness como probes; `info.env.enabled=false` (decisão da fatia 3.4, para não vazar variáveis `INFO_*`).
-- **[F]** Testes: `HealthEndpointsIT`, `HealthProbeSemanticsIT`. **Não encontrei** teste que prove que `env`, `beans`, `heapdump` etc. respondem 404 (a auditoria da 3.4 verificou isso manualmente — `AI_USAGE.md` §7, rodada 10:28–10:55 — sem teste automatizado versionado).
+- **[F]** Testes: `HealthEndpointsIT`, `HealthProbeSemanticsIT`. **Não encontrei** teste que prove que `env`, `beans`, `heapdump` etc. respondem 404 (a auditoria da 3.4 verificou isso manualmente — diário completo arquivado (`docs/archive/AI_USAGE-diario-completo-2026-12-11.md`) §7, rodada 10:28–10:55 — sem teste automatizado versionado).
 - **[R]** Considerar um IT que garanta a lista de endpoints do Actuator (barato; protege contra regressão de configuração).
 
 ### 2.3 Validação e limite de payload
@@ -51,14 +51,14 @@
 
 ### 2.5 Gestão de segredos
 - **[F]** `application.yml` usa `${DB_URL:…}`, `${DB_USER:…}`, `${DB_PASSWORD:people}`; `docker-compose.yml` usa `${POSTGRES_PASSWORD:-people}` ("padrão sintético de desenvolvimento"). `.gitignore` cobre `.env`, `.env.*`, `*.env` (exceto `.env.example`).
-- **[F]** CI: Gitleaks `v8.30.1` (PR: commits do PR; `main`: histórico completo), Trivy FS `secret,misconfig` bloqueante. Última execução verde conhecida: PR #24 (`gitleaks-report.json` com 0 achados — `docs/engineering/execution-plan.md`, 5.4/5.5).
+- **[F]** CI: Gitleaks `v8.30.1` (PR: commits do PR; `main`: histórico completo), Trivy FS `secret,misconfig` bloqueante. Última execução verde conhecida: PR #24 (`gitleaks-report.json` com 0 achados — `docs/archive/execution-plan.md`, 5.4/5.5).
 - **[F]** Não há `.gitleaks.toml` nem `.trivyignore` (nenhuma exceção silenciosa).
 - **Limite [I]:** existe senha literal de desenvolvimento (`people`) como **padrão**; é sintética, mas em qualquer implantação real a variável deve ser sobrescrita. Não há secret manager nem rotação.
 
 ### 2.6 Dependências e imagem
 - **[F]** `Dockerfile`: build multi-stage (`eclipse-temurin:21-jdk` → `21-jre`), usuário não-root `people` (UID 10001, `USER people`), `HEALTHCHECK`. Workaround **temporário** de `apt-get install --only-upgrade` para `libc*` (CVEs HIGH sem imagem base corrigida na data); overrides de `lz4-java` 1.15.0 e `snappy-java` 1.1.10.12 em `pom.xml` (propriedades `lz4-java.version`/`snappy-java.version`, linhas 57–58; o comentário do próprio POM cita 1.11.4 e 1.1.10.9 como as primeiras versões corrigidas — versões conferidas por leitura em 2026-12-11, sem scanner executado). `dependabot.yml` (Maven e Actions, semanal) e `dependency-review.yml` (`fail-on-severity: high`, só em PR).
 - **[F]** Evidência: PR #24 — Trivy FS/imagem 0 vulnerabilidades HIGH/CRITICAL **com correção disponível**; Dependency Review sem vulneráveis.
-- **Limites [F/I]:** o Trivy roda com `--ignore-unfixed` (vulnerabilidades sem correção ficam só em relatório informativo, `trivy-fs-vuln-unfixed.json`); a imagem base não usa digest fixo; Actions de terceiros do Trivy estão fixadas por SHA, mas `actions/checkout`, `setup-java` etc. usam tags (`@v7`); um achado de licença "não detectada" para `actions/checkout@7.*.*` foi tratado como falso negativo (registrado em `docs/engineering/execution-plan.md`).
+- **Limites [F/I]:** o Trivy roda com `--ignore-unfixed` (vulnerabilidades sem correção ficam só em relatório informativo, `trivy-fs-vuln-unfixed.json`); a imagem base não usa digest fixo; Actions de terceiros do Trivy estão fixadas por SHA, mas `actions/checkout`, `setup-java` etc. usam tags (`@v7`); um achado de licença "não detectada" para `actions/checkout@7.*.*` foi tratado como falso negativo (registrado em `docs/archive/execution-plan.md`).
 
 ### 2.7 CORS, headers e TLS
 - **[F]** Nenhuma configuração de CORS, de headers de segurança (`X-Content-Type-Options`, `Cache-Control`, `Strict-Transport-Security`) nem de TLS (`server.ssl`) no código ou nos YAMLs; Kafka no Compose usa `PLAINTEXT`.
