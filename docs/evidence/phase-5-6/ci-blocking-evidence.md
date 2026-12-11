@@ -90,3 +90,22 @@ gh pr close <n> --delete-branch                    # fechar SEM merge e apagar a
 ```
 
 Resultado esperado: merge **bloqueado** pelos checks obrigatórios; risco: nenhum no código da `main` (a branch é descartável), mas o ruleset exige PR com `strict` e 0 aprovações, então o botão de merge deve aparecer desabilitado só por causa dos checks. Se o merge **não** estiver bloqueado, isso é um achado real a registrar.
+
+## 8. Prova empírica de bloqueio em repositório descartável (2026-12-11, `scripts/ci-blocking-proof.sh`)
+
+**Resultado: o ruleset (cópia fiel das regras do `main-protect`) bloqueou o merge de uma PR com o check `quality` vermelho.** O experimento **não** tocou a `main` real (só leu o ruleset `29246477`) e não enfraqueceu nenhuma proteção. Transcrição completa e sanitizada: [ci-blocking-proof/proof-run1.md](ci-blocking-proof/proof-run1.md).
+
+| Passo | Observado |
+|---|---|
+| Repositório | `silvars/people-ruleset-proof-20261211063407` (público, descartável, **arquivado** ao final; o token não tem `delete_repo`: apagar é ação do dono — `gh repo delete silvars/people-ruleset-proof-20261211063407 --yes`) |
+| Ruleset copiado | `enforcement: active`, `bypass_actors: []`, `deletion`, `non_fast_forward`, `pull_request` (0 aprovações), `required_status_checks` strict com `build-test`, `quality`, `mutation`, `clean-start`, `security` (integração GitHub Actions) |
+| PR com `quality` vermelho (#1) | `gh pr checks`: `quality fail`, os outros 4 + SonarCloud `pass`; **tentativa de merge via API → HTTP 405 `Repository rule violations found — Required status check "quality" is failing`**; PR segue `OPEN` |
+| Push direto na `main` | **Recusado** (`GH013`: "Changes must be made through a pull request" e "5 of 5 required status checks are expected") |
+| Force push na `main` | **Recusado** (`GH013`, mesmas regras) |
+| Deleção da `main` | Recusada, mas a mensagem é `refusing to delete the current branch` (regra padrão do Git/GitHub para a branch default; **não** é evidência isolada do ruleset) |
+| PR toda verde (#2, controle) | todos os checks `pass`; `mergeStateStatus: CLEAN`, `mergeable: MERGEABLE` — o bloqueio é causado pelo check vermelho, não pela estrutura do ruleset. **O merge do controle não foi executado** (só leitura do estado) |
+
+**Limites (honestos):** (1) a prova vale para um repositório **diferente** com o mesmo desenho de ruleset e workflow sintético; a equivalência com a `main` real é por **configuração idêntica**, não por PR na própria `main`; (2) o workflow descartável não executa o CI real; (3) `dependency-review` e SonarCloud continuam fora dos checks obrigatórios (decisão do autor, §6); (4) `required_approving_review_count: 0`.
+
+**Classificação F56-06:** `DONE_WITH_LIMITATION`. Reexecutar: `scripts/ci-blocking-proof.sh --owner <conta>` (cria um novo repositório descartável).
+

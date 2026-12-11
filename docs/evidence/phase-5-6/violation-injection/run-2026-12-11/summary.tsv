@@ -1,0 +1,7 @@
+id	phase	exit_code	expected	verdict	git_status_lines	command
+VI-1	violation	1	fail	OK	1	./mvnw -B -pl app -am test -Dtest=LayerRulesTest -Dsurefire.failIfNoSpecifiedTests=false
+VI-1	restored	0	pass	OK	0	./mvnw -B -pl app -am test -Dtest=LayerRulesTest -Dsurefire.failIfNoSpecifiedTests=false
+VI-2	violation	1	fail	OK	1	./mvnw -B spotless:check
+VI-2	restored	0	pass	OK	0	./mvnw -B spotless:check
+VI-3	violation	1	fail	OK	1	./mvnw -B -pl domain,application test
+VI-3	restored	0	pass	OK	0	./mvnw -B -pl domain,application test

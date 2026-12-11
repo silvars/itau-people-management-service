@@ -1,0 +1,11 @@
+violation-injection (F56-05)
+executado_em_utc=20261211T062851Z
+ref=main (main)
+commit=4cded67c19f17ca1ee8df0e95ea97dc3f7482634
+clone_limpo_no_inicio=sim (git clone --no-hardlinks + checkout --detach; working tree original intocada)
+git_status_do_clone_apos_restauracao_linhas=0
+working_tree_original_inalterada=sim
+os=Darwin x86_64
+java=21.0.13.1, vendor: Eclipse Adoptium, runtime: <HOME>/.sdkman/candidates/java/21.0.13.1+2-tem
+maven=3.10.3 (4234abdc589185140e07bdddc1df8641e20288df)
+veredito=OK: 3 falhas com violação, 3 sucessos após restauração

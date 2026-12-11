@@ -5,6 +5,21 @@
 > Violações controladas anteriores (ArchUnit 18/18 em 2026-12-08; G1–G3, Spotless e migrations na 3.2) estão registradas em [AI_USAGE §7](../../../../AI_USAGE.md) e [quality-gates §6](../../../engineering/quality-gates.md); esta rodada as **complementa**, não as substitui.
 > A partir do "Anexo" (§1 em diante) o texto é o **roteiro original**, escrito antes da execução; suas "falhas esperadas" eram hipóteses. O que vale como resultado é só o que está nesta seção e nos logs.
 
+## 0.0 Reexecução reproduzível e arquivada (2026-12-11, agente, `scripts/violation-injection.sh`)
+
+Complementa os relatos do autor (§0.1–0.5), **sem substituí-los**, e fecha as lacunas "branch@commit", "exit codes" e "git status" que a §0.5 declarava abertas. O script clona o repositório num diretório temporário (`git clone --no-hardlinks` + `checkout --detach`), aplica cada violação **só no clone**, executa o gate, restaura, executa de novo e confere que a working tree original ficou idêntica (`git status --porcelain` antes = depois). Nada é commitado nem empurrado; nenhuma violação existe fora do clone.
+
+- Ref/commit: `main` = `4cded67c19f17ca1ee8df0e95ea97dc3f7482634` · SO `Darwin x86_64` · Java 21.0.13.1 · Maven 3.10.3 · UTC `20261211T062851Z` · comando: `scripts/violation-injection.sh --ref main --out validation-logs/violation-injection/f56-05-run1`
+- Artefatos versionados (sanitizados: caminhos locais mascarados, ANSI removido; `.log` = **últimas 60 linhas**): [`run-2026-12-11/`](run-2026-12-11/) — `metadata.txt`, `summary.tsv`, `VI-{1,2,3}-{violation,restored}.log`.
+
+| ID | Comando (gate) | Com a violação | Após restaurar | `git status` do clone (linhas) |
+|---|---|---|---|---|
+| VI-1 ArchUnit | `./mvnw -B -pl app -am test -Dtest=LayerRulesTest -Dsurefire.failIfNoSpecifiedTests=false` | **exit 1**; `LayerRulesTest` 4 testes, 2 falhas; `ArchViolationProbe.id` com tipo `DepartmentId` (`domain`) | **exit 0** | 1 → 0 |
+| VI-2 Spotless | `./mvnw -B spotless:check` | **exit 1**; `format violations: …SpotlessViolationProbe.java` | **exit 0** | 1 → 0 |
+| VI-3 teste | `./mvnw -B -pl domain,application test` | **exit 1**; `PersonNameTest.doesNotExposeTheNameInToString` com `PersonName[VIOLACAO]` | **exit 0** | 1 → 0 |
+
+Limites: gates executados **localmente** (isto não prova bloqueio de merge: ver [ci-blocking-evidence §8](../ci-blocking-evidence.md)); `PIT`, G1–G3 e migrations seguem sem injeção; as injeções são as mesmas famílias da execução do autor, repetidas num clone e não na árvore do autor.
+
 ## 0. Resultados consolidados
 
 **Fontes e convenções.** Trechos, contagens e horários abaixo vêm **dos logs** (campo `Finished at` e linhas do Maven). Os **códigos de saída** (`exit code`), a descrição da alteração temporária e a restauração (`rm` / `git restore`) são o **relato do autor**: o único código de saída visível em log é `make: *** [test-fast] Error 1` (VI-3), compatível com o `exit code 2` relatado para o `make`. Não constam nos logs e ficam **não confirmados**: `branch@commit` no momento de cada injeção, saída de `git status` depois da restauração e o conteúdo dos arquivos temporários (só o nome/campo aparece na mensagem de falha). Datas são 2026-12-11 (UTC−3).

@@ -92,3 +92,21 @@
 
 ## 4. Limites desta revisão
 Revisão estática; não fiz teste de intrusão, análise de bytecode nem verifiquei configuração de produção (inexistente no repositório). Nenhum scanner foi executado por mim nesta rodada: os resultados de Gitleaks/Trivy citados vêm do CI (PR #24, runs listados em [validation-runs §5](validation-runs/README.md)) e **não** foram reinspecionados; localmente `gitleaks`, `trivy-fs` e `trivy-imagem` ficaram `NOTRUN` nas duas execuções do Validation Kit ([validation-runs](validation-runs/README.md)). A frase "segurança completa" **não** é sustentada; o que o repositório sustenta é a lista da §1 com os limites da §3.
+
+## 5. Scanners executados (2026-12-11, agente, máquina do autor — Intel x86_64)
+
+Binários oficiais baixados de GitHub Releases (via `gh`) para `~/.cache/people-tools/bin` (fora do repositório): ShellCheck 0.12.0, Gitleaks 8.30.1 (mesma versão do CI) e Trivy 0.77.0. Integridade: baixados por TLS do repositório oficial; **checksum/assinatura não verificados** (limitação). Comandos espelham o CI (`.github/workflows/ci.yml`, job `security`).
+
+| Scanner | Comando | Resultado | Leitura |
+|---|---|---|---|
+| ShellCheck | `shellcheck --severity=warning scripts/*.sh .githooks/pre-commit` | **Antes: exit 1** (7 avisos novos do 0.12.0: SC2115 em `test-validate-report.sh`, SC2336 ×3 `cp -r` em `validate.sh`, SC2337 ×3 `echo … \| grep -q` em `.githooks/pre-commit`); **depois da correção: exit 0** | Achado **real** de portabilidade/robustez (o CI usa o ShellCheck do runner, mais antigo, e passava). Corrigido: `${WORK:?}`, `cp -R`, here-string. `scripts/test-validate-report.sh`: 16/16 |
+| Gitleaks (histórico git local) | `gitleaks git --redact --no-banner` | **3 achados `generic-api-key`** em `fase-5.2-evidencias.txt`, commit `b47a726`, alcançável **somente** por `refs/agents/*/checkpoints/*` (refs locais do host do agente; **não** estão em `main`, não foram empurradas) | **Falso positivo**: a linha é um log de erro do Kafka com `key='<UUID>'`. Não é segredo. O CI (histórico de `main`) **não** vê esse commit |
+| Trivy FS vulnerabilidades (bloqueante do CI) | `trivy fs --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln --skip-dirs target,validation-logs .` | **exit 0**, 0 vulnerabilidades nos 5 `pom.xml` | — |
+| Trivy FS sem filtro de correção (informativo) | idem sem `--ignore-unfixed`, `--exit-code 0` | 0 HIGH/CRITICAL nos `pom.xml` | Não afirma ausência de vulnerabilidades: só o que o Trivy 0.77.0 enxerga no manifesto agora |
+| Trivy FS segredos + misconfiguration | `trivy fs --scanners secret,misconfig --exit-code 1 …` | **exit 0**; `Dockerfile` limpo | — |
+| Trivy image | executado no Validation Kit `--full` (ver [validation-runs](validation-runs/README.md)) | ver lá | — |
+
+**Consequência para o Validation Kit local:** `gitleaks detect` (etapa obrigatória do Kit) varre **todas** as refs e reprovaria nesta máquina por causa dos refs `refs/agents/*`. Em clone limpo (como o CI) o achado não existe. As execuções oficiais do Kit desta rodada usam clone limpo de `main` por esse motivo (registrado em validation-runs). Não foi suprimida nenhuma regra nem criado `.gitleaksignore`.
+
+**Riscos residuais (adições):** (a) refs locais `refs/agents/*` contêm logs de sessão; **não devem ser empurrados** (`git push --mirror` os levaria) — recomendação ao autor; (b) a verificação de integridade dos binários dos scanners é manual; (c) `dependency-review` e SonarCloud não são checks obrigatórios (§2.10).
+
