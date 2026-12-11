@@ -86,6 +86,8 @@ compose_running() { # modo completo: a chamada define isso explicitamente com --
   case "$MODE" in
     compose) return 0 ;;
     local) return 1 ;;
+    *) ;; # "" (sem --mode) cai no autodetect abaixo; $MODE já foi validado na linha de comando
+           # (só aceita "", "compose" ou "local"), então outro valor aqui não deveria acontecer
   esac
   command -v docker >/dev/null 2>&1 && [[ -n $(docker compose ps -q kafka 2>/dev/null) ]]
 }

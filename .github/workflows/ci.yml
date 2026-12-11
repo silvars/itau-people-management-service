@@ -149,7 +149,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Trivy FS — vulnerabilidades (HIGH/CRITICAL com correção disponível bloqueia)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -163,7 +163,7 @@ jobs:
 
       - name: Trivy FS — vulnerabilidades sem correção (informativo, não bloqueia)
         if: always()
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -176,7 +176,7 @@ jobs:
           output: trivy-fs-vuln-unfixed.json
 
       - name: Trivy FS — segredos e misconfiguration (sempre bloqueia)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -201,7 +201,7 @@ jobs:
         run: docker build -t people-app:ci .
 
       - name: Trivy image — vulnerabilidades (HIGH/CRITICAL com correção disponível bloqueia)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: people-app:ci
