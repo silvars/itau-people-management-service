@@ -54,3 +54,31 @@
 | `ModuleIsolationRuleProofTest` (GT-3) | Não é de Outbox; citado só porque o `verify` integrado de 2026-12-11 (432 testes, 0 falhas, lido em artefatos locais) o inclui | — |
 
 **Conclusão mantida:** at-least-once do relay ao Kafka + consumidor idempotente por `event_id`; **sem** exactly-once do transporte e **sem** ordem global. A evidência de execução local acima é compatível com isso e **não** o amplia.
+
+## 6. Fechamento técnico do F56-14 (2026-12-11, execução real)
+
+As três inferências **[I]** da §4 foram convertidas em fatos por teste executado (PostgreSQL 17 e Kafka 4.0 reais, Testcontainers; `./mvnw -B -pl app -am test -Dtest=…`: `OutboxRelayIT` 8, `OutboxRetentionIT` 4, `OutboxRelayOrderingIT` 4, `OutboxRelayConcurrencyIT` 1, `OutboxFailedRequeueIT` 3, `EmployeeEventsDeadLetterFailureIT` 1 — todos sem falha).
+
+| Lacuna | Resultado | Teste / artefato | Classificação |
+|---|---|---|---|
+| **A. Ordem com 2 relays** | **Defeito confirmado por execução.** Com o relay A dentro de `publish(E1)` (linha de E1 travada) e E2 do **mesmo agregado** confirmada depois do `SELECT` de A, o relay B pula E1 (`SKIP LOCKED`) e publica E2 **antes** de E1; o mesmo ocorre se a publicação de E1 falha e é refeita no ciclo seguinte. Se E1 e E2 estão no mesmo lote travado, B não vê nenhuma e a ordem é preservada | `OutboxRelayOrderingIT` (latches, sem `sleep`). Os dois testes `knownLimitation*` **caracterizam o defeito** (asserem E2 antes de E1); devem ser **invertidos**, não removidos, quando houver correção | `PENDING_HUMAN_APPROVAL` — a correção muda comportamento e exige ADR nova |
+| **B. Retenção** | Política **já decidida** (spec §7.6, ADR-0006, RET-01): `PUBLISHED` > 7 dias, lotes de 500, `PENDING`/`FAILED` nunca. **Job implementado**: `OutboxRetentionJob` (`@Scheduled` cron horário, transação por lote, `FOR UPDATE SKIP LOCKED`, desligado por padrão e ligado no perfil `docker`). Sem migration (índice `(status, published_at)` já existe na V4) | `OutboxRetentionIT`: vários lotes (3+3+2), preserva `PENDING`/`FAILED` mesmo com `published_at` antigo, preserva `PUBLISHED` recente, 2 instâncias concorrentes sem perda, configuração inválida rejeitada | `DONE` (código + teste); ver nota de divergência abaixo |
+| **C. Reprocessar `FAILED`** | Procedimento **manual e auditável só em parte**: [runbook](../../runbooks/outbox-failed-reprocessing.md) com SQL de reset controlado (1 evento, só `FAILED`, preserva `last_error`). Quem/quando **não** é gravado pela aplicação; opções de *tooling* (tabela de auditoria `V7`, script, endpoint rejeitado) com riscos estão no runbook | `OutboxFailedRequeueIT` executa **o SQL extraído do próprio runbook**: `FAILED` → reset → publicado uma vez; não toca `PENDING`/`PUBLISHED`/desconhecido; só o `id` informado | `PENDING_HUMAN_APPROVAL` (escolha da interface de auditoria) |
+| **D. Garantias** | At-least-once do relay ao Kafka + consumidor idempotente por `event_id`; **sem** exactly-once do transporte; ordem **por agregado só com um relay** (A acima); sem transação PostgreSQL+Kafka; duplicata possível após queda entre ack e `UPDATE` (teste existente `OutboxToKafkaFlowIT`) | §1 e §2 acima, corrigido pelo item A | `DONE_WITH_LIMITATION` |
+
+**Divergência de redação resolvida:** a ADR-0006 dizia "resolvido" para a retenção e a matriz RET-01 dizia "job pendente"; agora o job existe (matriz e ADR atualizadas). A ADR também prometia "ordem por agregado preservada" sem ressalva: com mais de um relay isso **não** vale (item A); a ressalva foi acrescentada à ADR sem mudar seu status (`Proposta`).
+
+### 6.1 Alternativas para a ordem (decisão do autor — nada foi implementado)
+
+| Opção | Como | Trade-off |
+|---|---|---|
+| 1. Relay único (ou *leader election*) | Uma instância publica; as demais ficam em espera | Simples e preserva a ordem; perde escala horizontal e depende de eleição |
+| 2. `pg_advisory_xact_lock(hash(aggregate_id))` por linha antes de publicar | Serializa publicação por agregado entre instâncias | Preserva ordem e escala por agregado; custo de locks, risco de colisão de hash (só serializa a mais) e de segurar o lock durante a chamada ao broker |
+| 3. Elegibilidade por agregado | A linha N+1 só é selecionável se não existe linha anterior do mesmo agregado ainda não `PUBLISHED` (`NOT EXISTS`, lendo também as travadas por outra instância) | Sem lock extra; reduz a vazão por agregado e exige cuidado para que a checagem enxergue linhas em voo (sem `SKIP LOCKED` nela) |
+| 4. Aceitar a limitação e tornar o consumidor tolerante a ordem (`occurredAt`/`seq`) | Documentar no contrato do envelope | Sem custo no relay; o consumidor atual (histórico por `event_id`) já tolera; um consumidor futuro sensível à ordem precisa tratar |
+
+Também fica registrado (não coberto): `seq` é atribuído na inserção, não no *commit*; duas transações concorrentes do mesmo agregado podem confirmar fora da ordem de `seq`. É um limite do Outbox por polling independente do número de relays.
+
+### 6.2 Falha real da publicação no DLT (GT-2 / F56-03)
+
+`EmployeeEventsDeadLetterFailureIT` congela o broker Kafka real quando o listener esgota as tentativas; é o `DeadLetterPublishingRecoverer` do Spring que falha e o próprio Spring que chama `recoveryFailed`. Observado (log capturado): `event.dead_letter_failed … error=TransientDataAccessResourceException recoveryError=KafkaException` (ERROR, MDC `correlationId`, sem pilha); **não** há `event.dead_lettered` nesse momento; com o broker de volta a mensagem é **reentregue do zero** (`attempt=1..3` de novo), vai ao DLT e só então `event.dead_lettered` é registrado; o corpo (com e-mail sintético) permanece no DLT e **não aparece em nenhum log do processo**; nada é gravado em `employee_events`. Consequência operacional: uma indisponibilidade do DLT repete o ciclo de retries completo a cada falha de recuperação (carga extra, ordem por partição preservada porque o listener bloqueia).

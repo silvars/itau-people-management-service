@@ -325,7 +325,7 @@ Todos os testes abaixo executam contra **PostgreSQL e Kafka reais** (Testcontain
 | Duas instâncias do relay | `SKIP LOCKED` evita processamento duplo simultâneo (**provado em PostgreSQL; H2 diverge**, [spike §3.1](engineering/spikes/boot-4.2-spike.md)) | IT concorrência |
 | Falha de mensagem (não broker) num agregado com mais de uma linha pendente no lote | As linhas seguintes do **mesmo** agregado ficam para o próximo ciclo; outros agregados seguem normalmente (Fase 5.2, gap M1 — [ADR-0020](adr/0020-phase-5-quality-hardening-fixes.md)) | `OutboxRelayIT` |
 
-Limitação documentada: com mais de uma instância, a ordem global não é garantida; a ordem por `employeeId` é garantida pela chave de partição **desde que** o relay publique em ordem de `seq` (single-flight por lote) **e** não ultrapasse, no mesmo lote, uma linha do mesmo agregado que já falhou.
+Limitação documentada: com mais de uma instância, a ordem global não é garantida; a ordem por `employeeId` é garantida pela chave de partição **desde que** o relay publique em ordem de `seq` (single-flight por lote) **e** não ultrapasse, no mesmo lote, uma linha do mesmo agregado que já falhou. **Com mais de uma instância do relay a ordem por `employeeId` também não é garantida** (um evento posterior pode ser publicado enquanto o anterior está em voo em outra instância; provado por `OutboxRelayOrderingIT`, alternativas em [outbox-kafka-review §6.1](evidence/phase-5-6/outbox-kafka-review.md)).
 
 ### 7.6 Retenção de dados
 
@@ -337,7 +337,7 @@ Limitação documentada: com mais de uma instância, a ordem global não é gara
 | `employee_events` | **Sem expurgo automático**; apenas identificadores e dados de transição (RN-11) | — | Histórico/auditoria; qualquer prazo é decisão de negócio/jurídica, fora do escopo — extensão via ADR (arquivamento/particionamento) |
 | Tópico Kafka `people.employee-events.v1` | Retenção **7 dias** (explícita na criação do tópico) | `retention.ms=604800000` | Janela de reprocessamento e de recuperação de consumidor |
 
-SQL do job (idempotente e seguro com várias instâncias; **validado em PostgreSQL 17** no spike, `RetentionSqlTest`: lotes de 3 removem 3, 2 e 0 e preservam `PENDING`, `FAILED` e `PUBLISHED` recentes):
+**Implementado** em `OutboxRetentionJob` (Fase 5.6; a subconsulta acrescenta `FOR UPDATE SKIP LOCKED` e usa `limit`, equivalente ao `fetch first`; `people.outbox.retention.enabled` liga o job, desligado por padrão e ligado no perfil `docker`). SQL do job (idempotente e seguro com várias instâncias; **validado em PostgreSQL 17** no spike, `RetentionSqlTest`: lotes de 3 removem 3, 2 e 0 e preservam `PENDING`, `FAILED` e `PUBLISHED` recentes):
 
 ```sql
 delete from outbox_events where id in (
