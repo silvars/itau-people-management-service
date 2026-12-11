@@ -16,7 +16,7 @@ FROM eclipse-temurin:21-jre
 # momento do build). Remover este passo assim que a Eclipse Temurin publicar uma imagem-base com a
 # correção já incorporada, voltando a depender só da imagem oficial.
 RUN apt-get update \
- && apt-get install --only-upgrade -y libc-bin libc-gconv-modules-extra libc6 locales \
+ && apt-get install --only-upgrade --no-install-recommends -y libc-bin libc-gconv-modules-extra libc6 locales \
  && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --no-create-home people
 WORKDIR /app
