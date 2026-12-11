@@ -70,4 +70,23 @@ Para fechar B-02 (depois da sua configuração), a evidência a anexar é: (a) c
 - **Configurado e ativo:** sim (leitura da API).
 - **Check vermelho impede o merge:** **não demonstrado.** Evidência faltante (ação do autor): uma PR **descartável** com um check vermelho (por exemplo, uma das injeções de [violation-injection](violation-injection/README.md) empurrada **numa branch descartável**, nunca na `main`), mostrando o GitHub com "merge blocked"; depois, fechar a PR sem mergear e apagar a branch. Sem isso, a frase correta é "exigido por configuração".
 - **Consequência já conhecida:** falha de infraestrutura (como o `wget` do Wrapper na PR #25) passa a bloquear até reexecutar o job; sem *bypass*, não há atalho.
-- **B-04 (`main` verde no commit final):** ainda **PARCIAL** — o commit final da Fase 5.6 não existe até esta branch ser integrada.
+- **B-04 (`main` verde pós-merge):** **PARCIAL com evidência real** — `main@d8e7803` (merge da PR #28, 2026-12-11T05:23:20Z) teve CI `success` nos 5 jobs ([run 48720300161](https://github.com/silvars/itau-people-management-service/actions/runs/48720300161), `gh run view`). Isto prova CI verde naquele commit, **não** bloqueio de merge: na PR #28 não houve check vermelho (`gh run list`: runs `success` ou `cancelled` por substituição por novo push; `gh pr checks 28`: todos `pass`). Commits de fechamento posteriores ainda não passaram pelo CI.
+
+## 7. Prova de bloqueio — o que falta (nada foi executado nem criado nesta rodada)
+
+Diferença a manter: **check exigido no ruleset** (configuração, lida em §6) ≠ **bloqueio demonstrado** (PR real com check vermelho exibindo o merge impedido). Só o segundo é prova empírica, e ele **não** existe. Criar a PR descartável exige `git commit`, `git push` e `gh pr create`, que dependem de instrução explícita do autor para cada operação (`AGENTS.md` regra 2); o agente não os executa. Roteiro para o autor (usa a violação VI-2, que torna vermelhos `quality` e `build-test`; **não** mergear):
+
+```bash
+git switch -c violation/ci-blocking-proof origin/main
+printf 'package br.com.itau.people.domain.employee;\n\nfinal class SpotlessViolationProbe{\nint x=1;\n}\n' > domain/src/test/java/br/com/itau/people/domain/employee/SpotlessViolationProbe.java
+git add domain/src/test/java/br/com/itau/people/domain/employee/SpotlessViolationProbe.java
+git commit -m "test(violation): arquivo mal formatado para provar bloqueio do CI (NAO MERGEAR)"
+git push -u origin violation/ci-blocking-proof
+gh pr create --base main --head violation/ci-blocking-proof --title "[NAO MERGEAR] prova de bloqueio do CI" --body "PR descartavel: viola o Spotless de proposito. Sera fechada sem merge."
+gh pr checks <n>                                   # esperado: quality e build-test vermelhos
+gh pr view <n> --json mergeStateStatus,mergeable   # esperado: estado de merge bloqueado (BLOCKED)
+# registrar captura da tela "Merging is blocked" e a saida acima em docs/evidence/phase-5-6/ci-blocking-evidence.md
+gh pr close <n> --delete-branch                    # fechar SEM merge e apagar a branch descartavel
+```
+
+Resultado esperado: merge **bloqueado** pelos checks obrigatórios; risco: nenhum no código da `main` (a branch é descartável), mas o ruleset exige PR com `strict` e 0 aprovações, então o botão de merge deve aparecer desabilitado só por causa dos checks. Se o merge **não** estiver bloqueado, isso é um achado real a registrar.

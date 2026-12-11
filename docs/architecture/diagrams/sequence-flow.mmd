@@ -70,3 +70,4 @@ sequenceDiagram
         L->>DLT: esgotadas as tentativas => DLT (log event.dead_lettered), ack so apos publicar no DLT
     end
     Note over DLT: Reprocessamento: procedimento manual documentado (republicar o corpo no topico original), sem ferramenta automatica
+    Note over L,DLT: Se a propria publicacao no DLT falhar: log ERROR event.dead_letter_failed e o offset NAO e confirmado (a mensagem sera reentregue; at-least-once)
