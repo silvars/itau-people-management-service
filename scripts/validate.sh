@@ -42,7 +42,8 @@ execução em validation-logs/<timestamp>-<modo>/ e empacota tudo num ZIP.
            (= make test: ArchUnit, ITs via Testcontainers, JaCoCo G1/G2/G3,
            Spotless, Enforcer — sem duplicar o que o build já faz).
            Acrescenta: Docker Compose build/up/health (make up), smoke
-           completo — HTTP e o fluxo de eventos via Kafka (make smoke),
+           completo — HTTP e o fluxo de eventos via Kafka (equivalente a
+           make smoke, com --mode=compose explícito),
            varredura Trivy da imagem, regressão do modo local (H2) contra o
            defeito histórico de ON CONFLICT, e coleta de logs dos containers
            se algo falhar.
@@ -338,7 +339,8 @@ if [[ "$MODE" == "full" ]]; then
   fi
 
   if [[ "$COMPOSE_UP_OK" == "yes" ]]; then
-    if ! run_step "smoke" "yes" "integration/smoke.log" make smoke; then
+    if ! run_step "smoke" "yes" "integration/smoke.log" \
+        scripts/smoke.sh "http://localhost:${APP_PORT:-8080}" --mode=compose; then
       collect_container_logs
     fi
     run_step "outbox-kafka-evidencia" "no" "integration/kafka-outbox-evidence.log" collect_kafka_outbox_evidence
@@ -368,7 +370,7 @@ if [[ "$MODE" == "full" ]]; then
       done
       if [[ "$LOCAL_HEALTH_OK" == "yes" ]]; then
         run_step "$STEP_LOCAL_MODE_SMOKE" "no" "integration/local-mode/smoke.log" \
-          scripts/smoke.sh "http://localhost:${LOCAL_PORT}"
+          scripts/smoke.sh "http://localhost:${LOCAL_PORT}" --mode=local
         if grep -q -E "BadSqlGrammarException|ON CONFLICT \(event_id\)|Syntax error in SQL statement" "$LOCAL_LOG" 2>/dev/null; then
           echo "==> ${STEP_LOCAL_MODE_REGRESSAO}"
           echo "    FALHOU — o log do modo local contém o erro original (H2 x ON CONFLICT com alvo)"

@@ -46,6 +46,16 @@
     <sonar.issue.ignore.multicriteria>e1</sonar.issue.ignore.multicriteria>
     <sonar.issue.ignore.multicriteria.e1.ruleKey>plsql:VarcharUsageCheck</sonar.issue.ignore.multicriteria.e1.ruleKey>
     <sonar.issue.ignore.multicriteria.e1.resourceKey>**/db/migration/*.sql</sonar.issue.ignore.multicriteria.e1.resourceKey>    
+
+    <!-- Overrides de segurança (Trivy, PR #24): kafka-clients 4.4.0 (versão gerenciada pelo BOM do
+         Spring Boot 4.2.0, kafka.version) declara estas duas dependências de runtime com versões
+         vulneráveis; nenhum kafka-clients mais novo está publicado ainda no Maven Central (4.4.0
+         é o `release`/`latest`, confirmado em 2026-12-10). lz4-java 1.11.2 → CVE-2026-106451
+         (corrigido na 1.11.4); snappy-java 1.1.10.7 → CVE-2026-108106/CVE-2026-93451 (corrigido na
+         1.1.10.9). Reavaliar quando o kafka-clients subir de versão (o BOM pode voltar a gerenciar
+         sozinho). -->
+    <lz4-java.version>1.11.4</lz4-java.version>
+    <snappy-java.version>1.1.10.9</snappy-java.version>
   </properties>
 
   <dependencyManagement>
@@ -84,6 +94,19 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <!-- Overrides de segurança (ver comentário das propriedades acima): força a versão corrigida
+           das duas dependências de runtime vulneráveis do kafka-clients, sem mudar a versão do
+           próprio kafka-clients (gerenciada pelo BOM do Spring Boot). -->
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy-java.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

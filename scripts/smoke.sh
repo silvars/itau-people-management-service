@@ -1,9 +1,27 @@
 #!/usr/bin/env bash
-# Fluxos básicos contra uma API em execução. Uso: scripts/smoke.sh [BASE_URL]  (padrão http://localhost:8080)
+# Fluxos básicos contra uma API em execução.
+# Uso: scripts/smoke.sh [BASE_URL] [--mode=compose|local]  (BASE_URL padrão http://localhost:8080)
 # Pré-requisito: perfil `local` ou `docker` (usa o seed sintético "Recursos Humanos").
+# --mode força a verificação de eventos (Outbox/Kafka/employee_events) a tratar o alvo como modo
+# Compose (--mode=compose) ou a pulá-la (--mode=local), em vez de adivinhar pela existência de
+# QUALQUER contêiner `kafka` no diretório atual (L23, clean-code-lessons.md): sem a flag, mantém o
+# autodetect anterior, para não quebrar chamadas manuais existentes (`make smoke`).
 # Portável para bash 3.2 (macOS): sem aspas aninhadas dentro de $( ).
 set -euo pipefail
-BASE="${1:-http://localhost:8080}"
+BASE="http://localhost:8080"
+MODE=""
+for arg in "$@"; do
+  case "$arg" in
+    --mode=*) MODE="${arg#--mode=}" ;;
+    --mode) echo "uso: $0 [BASE_URL] [--mode=compose|local]" >&2; exit 2 ;;
+    -*) echo "argumento desconhecido: $arg" >&2; exit 2 ;;
+    *) BASE="$arg" ;;
+  esac
+done
+case "$MODE" in
+  ""|compose|local) ;;
+  *) echo "modo inválido: $MODE (use compose ou local)" >&2; exit 2 ;;
+esac
 fail=0
 
 check() { # descrição, esperado, obtido
@@ -62,7 +80,15 @@ json_field() { # JSON, campo -> valor de "campo":"valor" (sem jq; resposta plana
   local field="$2"
   printf '%s' "$json" | grep -o "\"${field}\":\"[^\"]*\"" | head -1 | cut -d'"' -f4
 }
-compose_running() { # modo completo: há contêiner do Kafka neste projeto Compose
+compose_running() { # modo completo: a chamada define isso explicitamente com --mode; sem a flag,
+                     # cai no autodetect antigo (há contêiner do Kafka neste projeto Compose), que
+                     # dá falso positivo se um Compose de outra execução ficou de pé no diretório
+  case "$MODE" in
+    compose) return 0 ;;
+    local) return 1 ;;
+    *) ;; # "" (sem --mode) cai no autodetect abaixo; $MODE já foi validado na linha de comando
+           # (só aceita "", "compose" ou "local"), então outro valor aqui não deveria acontecer
+  esac
   command -v docker >/dev/null 2>&1 && [[ -n $(docker compose ps -q kafka 2>/dev/null) ]]
 }
 history_count() { # employeeId -> linhas em employee_events (só modo Compose, via psql)

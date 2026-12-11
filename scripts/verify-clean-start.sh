@@ -6,6 +6,11 @@
 #   --with-tests   roda também `./mvnw verify` (exige Docker, Testcontainers)
 # Modo local roda com DOCKER_HOST inválido, provando que NÃO depende de Docker.
 # Usa portas altas (LOCAL_PORT=18090, APP_PORT=18091, POSTGRES_PORT=15433, KAFKA_PORT=19092) para não colidir com o seu ambiente.
+# Isolamento do Compose (sem flag nova, interno): cada execução usa um nome de projeto único
+# (PID + timestamp), confere antes de subir que não há contêiner/volume com esse nome (nunca deveria
+# haver; aborta em vez de reaproveitar algo de outra execução) e, ao final, remove só os contêineres
+# e volumes NOMEADOS desse projeto — nunca `docker compose down -v` genérico nem `docker system prune`,
+# para não apagar volumes preexistentes ou compartilhados do desenvolvedor.
 # Requer JDK 21 ativo (veja docs/engineering/development-environment.md). Portável para bash 3.2.
 set -uo pipefail
 
@@ -23,16 +28,39 @@ done
 [[ -n "$SRC" ]] || { echo "uso: $0 <url-ou-caminho-git> [opções]"; exit 2; }
 
 LOCAL_PORT=18090
-export APP_PORT=18091 POSTGRES_PORT=15433 KAFKA_PORT=19092 COMPOSE_PROJECT_NAME=people-verify
+# Nome de projeto único por execução (L23/isolamento): evita colidir com um Compose de outra
+# execução concorrente ou remanescente, e garante que a limpeza no fim só afete o que esta
+# execução criou.
+COMPOSE_PROJECT_NAME="people-verify-$$-$(date +%s)"
+export APP_PORT=18091 POSTGRES_PORT=15433 KAFKA_PORT=19092 COMPOSE_PROJECT_NAME
 WORK="$(mktemp -d)"
 CLONE="$WORK/clone"
 APP_PID=""
 results=""
 failed=0
+COMPOSE_UP_DONE=0
+
+compose_project_resources_exist() { # 0 = já existe contêiner ou volume com este nome de projeto
+  local filter="label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+  local containers
+  local volumes
+  containers=$(docker ps -aq --filter "$filter" 2>/dev/null)
+  volumes=$(docker volume ls -q --filter "$filter" 2>/dev/null)
+  [[ -n "$containers" || -n "$volumes" ]]
+}
+
+teardown_compose() { # remove só contêineres/volumes deste projeto; sem -v genérico, sem prune
+  docker compose down --remove-orphans >/dev/null 2>&1 || true
+  local filter="label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+  local vol
+  for vol in $(docker volume ls -q --filter "$filter" 2>/dev/null); do
+    docker volume rm "$vol" >/dev/null 2>&1 || true
+  done
+}
 
 cleanup() {
   if [[ -n "$APP_PID" ]]; then kill "$APP_PID" 2>/dev/null || true; fi
-  if [[ -d "$CLONE" ]]; then (cd "$CLONE" && docker compose down -v >/dev/null 2>&1) || true; fi
+  if [[ "$COMPOSE_UP_DONE" -eq 1 && -d "$CLONE" ]]; then (cd "$CLONE" && teardown_compose) || true; fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -75,7 +103,7 @@ if [[ "$DO_LOCAL" -eq 1 ]]; then
   DOCKER_HOST=unix:///nonexistent/docker.sock java -jar "$JAR" --spring.profiles.active=local --server.port="$LOCAL_PORT" > "$WORK/local.log" 2>&1 &
   APP_PID=$!
   if wait_health "http://localhost:$LOCAL_PORT" 120; then
-    scripts/smoke.sh "http://localhost:$LOCAL_PORT"; record "local: sobe e smoke" $?
+    scripts/smoke.sh "http://localhost:$LOCAL_PORT" --mode=local; record "local: sobe e smoke" $?
     grep -q "PERFIL LOCAL" "$WORK/local.log"; record "local: aviso 'não prova Outbox/Kafka' no log" $?
   else
     echo "API local não ficou saudável; últimas linhas do log:"; tail -20 "$WORK/local.log"; record "local: sobe e smoke" 1
@@ -84,12 +112,33 @@ if [[ "$DO_LOCAL" -eq 1 ]]; then
 fi
 
 if [[ "$DO_COMPOSE" -eq 1 ]]; then
-  echo "== MODO COMPLETO (docker compose: API + PostgreSQL + Kafka)"
-  docker compose up -d --build --wait; record "compose: up --wait (healthchecks)" $?
-  scripts/smoke.sh "http://localhost:$APP_PORT"; record "compose: smoke" $?
-  docker compose down -v >/dev/null 2>&1; record "compose: down -v (limpeza)" $?
-  left="$(docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" -q | wc -l | tr -d ' ')"
-  [[ "$left" == "0" ]]; record "compose: nenhum contêiner remanescente" $?
+  echo "== MODO COMPLETO (docker compose: API + PostgreSQL + Kafka; projeto $COMPOSE_PROJECT_NAME)"
+  if compose_project_resources_exist; then
+    echo "já existem recursos Docker com o identificador $COMPOSE_PROJECT_NAME (não deveria); abortando o modo Compose para não reutilizar nem limpar algo que esta execução não criou"
+    record "compose: projeto isolado (sem colisão prévia)" 1
+  else
+    docker compose up -d --build --wait; up_status=$?
+    # `up -d` pode criar contêineres mesmo retornando != 0 (--wait expira num healthcheck); a
+    # limpeza abaixo roda sempre que a tentativa aconteceu, nunca só no caminho feliz.
+    COMPOSE_UP_DONE=1
+    record "compose: up --wait (healthchecks)" "$up_status"
+    smoke_status=0
+    if [[ "$up_status" -eq 0 ]]; then
+      scripts/smoke.sh "http://localhost:$APP_PORT" --mode=compose; smoke_status=$?
+      record "compose: smoke" "$smoke_status"
+    else
+      record "compose: smoke" 1
+    fi
+    if [[ "$up_status" -ne 0 || "$smoke_status" -ne 0 ]]; then
+      echo "== Logs dos containers (diagnóstico; up ou smoke falhou) =="
+      docker compose logs --since=30m 2>&1 | tail -200
+    fi
+    teardown_compose; record "compose: limpeza isolada (sem -v genérico, sem prune)" $?
+    COMPOSE_UP_DONE=0
+    project_filter="label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+    left="$(docker ps -a --filter "$project_filter" -q | wc -l | tr -d ' ')"
+    [[ "$left" == "0" ]]; record "compose: nenhum contêiner remanescente" $?
+  fi
 fi
 
 if [[ "$WITH_TESTS" -eq 1 ]]; then
