@@ -1,5 +1,8 @@
 # Plano do Agent Engineering Kit — proposta de skills
 
+> **Documento arquivado em 2026-12-11 (histórico, não atualizado).** Plano do Agent Engineering Kit anterior à criação das skills. Preservado como registro e para rastreabilidade; **não** descreve o estado atual. Estado vigente: [docs/agent-kit/README.md](../agent-kit/README.md).
+
+
 > Status: **Consolidada v0.2 (Fase 1), corrigida em 2026-12-09 (08:24+)**; D-11 aprovada (9 skills; fusão de `domain-modeling` + `application-use-cases` a reavaliar **somente após a Fase 4, com evidência de uso conjunto**). As skills 1–7 foram **mergeadas na 3.4** (PR #12, `d846a53`); a 9ª (`agent-kit-maintenance`) foi **criada e aplicada uma vez na 3.5** (ver atualização abaixo e [docs/agent-kit/README.md](../agent-kit/README.md)). `event-driven-outbox` segue para a Fase 4. Este documento define o que será criado, *quando* e *por quê*; ao ser implementado, evolui para `docs/agent-kit/README.md`. Decisão de formato/local: [ADR-0011](../adr/0011-agent-engineering-kit.md). Dados/permissões: [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md).
 
 > **Atualização (2026-12-09, ~14:33; Fase 3.5 revisada pelo autor):** commit `e5dc7e3`, PR [#13](https://github.com/silvars/itau-people-management-service/pull/13) aberto (sem merge). Implementação **tecnicamente aprovada na revisão**; CI real (run [48362360685](https://github.com/silvars/itau-people-management-service/actions/runs/48362360685)) com `build-test`, `quality` e `SonarCloud Code Analysis` **verdes**. Carregamento real das 8 skills em Claude Code/Copilot CLI segue **PENDENTE**.

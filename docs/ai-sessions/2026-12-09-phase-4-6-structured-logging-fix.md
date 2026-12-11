@@ -43,7 +43,7 @@ Isso elimina qualquer dependência da ordem entre reinicialização do logging e
 
 ## 5. Lição registrada
 
-[`docs/engineering/clean-code-lessons.md` L20](clean-code-lessons.md): não testar o *formato* de logging estruturado lendo `CapturedOutput` num `@SpringBootTest` com `properties` só daquele teste; usar `LogCapture` + o `Encoder` real do `ConsoleAppender`.
+[`docs/engineering/clean-code-lessons.md` L20](../engineering/clean-code-lessons.md): não testar o *formato* de logging estruturado lendo `CapturedOutput` num `@SpringBootTest` com `properties` só daquele teste; usar `LogCapture` + o `Encoder` real do `ConsoleAppender`.
 
 ## 6. Segunda rodada — `ClassCastException` em `flatten()`
 
@@ -83,4 +83,4 @@ Nenhuma assertion foi enfraquecida, nenhum campo foi removido do log de produç�
 
 ## 9. Lição registrada (rodada 3)
 
-[`docs/engineering/clean-code-lessons.md` L21](clean-code-lessons.md): o `LogbackLoggingSystem` do Spring Boot só reconfigura o `LoggerContext` (console, encoder) na primeira vez em que o vê na JVM; contextos de teste cacheados e nunca fechados deixam a marca "já inicializado" presa, e contextos únicos posteriores com `properties` de logging diferentes têm a reconfiguração pulada. Corrigir no teste removendo a marca (`LoggerContext.removeObject(LoggingSystem.class.getName())`) num `@BeforeAll`/`@AfterAll`.
+[`docs/engineering/clean-code-lessons.md` L21](../engineering/clean-code-lessons.md): o `LogbackLoggingSystem` do Spring Boot só reconfigura o `LoggerContext` (console, encoder) na primeira vez em que o vê na JVM; contextos de teste cacheados e nunca fechados deixam a marca "já inicializado" presa, e contextos únicos posteriores com `properties` de logging diferentes têm a reconfiguração pulada. Corrigir no teste removendo a marca (`LoggerContext.removeObject(LoggingSystem.class.getName())`) num `@BeforeAll`/`@AfterAll`.

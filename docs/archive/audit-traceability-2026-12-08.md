@@ -1,5 +1,8 @@
 # Auditoria de rastreabilidade histórica — itau-people-management-service
 
+> **Documento arquivado em 2026-12-11 (histórico, não atualizado).** Auditoria de rastreabilidade de 2026-12-08, 23:50. Preservado como registro e para rastreabilidade; **não** descreve o estado atual. Estado vigente: [AI_USAGE.md](../../AI_USAGE.md) e [docs/ai-sessions/README.md](../ai-sessions/README.md).
+
+
 > Data: 2026-12-08, ~23:50 UTC−3. Escopo: Fases 0 e 1 até a branch `feat/phase-3-3-agent-config` (PR #11, aberto). **Só documentação**: nenhum código, POM, CI ou histórico publicado foi alterado.
 > **Limite declarado:** quem audita é o **mesmo agente** cujas sessões estão sendo auditadas (e que registrou as fatias 3.x com atraso). Esta auditoria **não é independente**; as verificações abaixo trazem o comando para o autor (ou outra revisão) repeti-las.
 
@@ -107,8 +110,8 @@ Legenda das correções: **[C]** corrigido nesta PR · **[A]** pendente do autor
 | G-21 | Logs de baseline/clean start/testes fora do repositório; clean start do autor sem log | **[A]** decidir arquivar (sanitizados) |
 | G-22 | `AI_USAGE` §6, §8, §10 e totais de §9 sem preenchimento do autor | **[A]** (por desenho: "a preencher pelo autor") |
 | G-23 | Refs `refs/agents/*` só neste clone, com a identidade Git do autor, e sua ligação com os ids de sessão **inferida** | **[A]**; descrita como evidência local não versionada |
-| G-24 | Observações achadas ao validar as skills v1, **sem decisão** ([nota §4](2026-12-09-phase-3-4-skills-v1.md)): aviso Flyway/H2 na subida, `app.env`/`prod.env` fora do `.gitignore`, `R__*.sql` fora do check de migrations, ausência de regra ArchUnit para `Instant.now()`/`UUID.randomUUID()` no domínio, mutante sobrevivente do PIT não analisado | **[A]** o autor decide registrar, corrigir ou ignorar |
-| G-26 | **RESOLVIDA em 2026-12-09 (10:41):** o autor decidiu merge = `deny`, `deny` de `git add -f` + `*.env` no `.gitignore` e Actuator sem contribuinte de ambiente (aplicado, [nota §9](2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante)); efeito no Claude Code **PENDENTE**. *Texto original:* Decisões de segurança do autor pendentes após a auditoria da 3.4 ([nota §8](2026-12-09-phase-3-4-skills-v1.md#8-auditoria-técnica-independente-da-34-2026-12-09-1030-a-1055)): política de merge (`ask` × `deny`; ADR-0013 se contradiz), `Bash(git add *)` (`app.env`/`prod.env`, `git add -f`) e `/actuator/info` (`INFO_*`) | **[A]** o autor decide; nada foi aplicado em `settings.json`/ADR-0013/`application.yml` |
+| G-24 | Observações achadas ao validar as skills v1, **sem decisão** ([nota §4](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md)): aviso Flyway/H2 na subida, `app.env`/`prod.env` fora do `.gitignore`, `R__*.sql` fora do check de migrations, ausência de regra ArchUnit para `Instant.now()`/`UUID.randomUUID()` no domínio, mutante sobrevivente do PIT não analisado | **[A]** o autor decide registrar, corrigir ou ignorar |
+| G-26 | **RESOLVIDA em 2026-12-09 (10:41):** o autor decidiu merge = `deny`, `deny` de `git add -f` + `*.env` no `.gitignore` e Actuator sem contribuinte de ambiente (aplicado, [nota §9](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante)); efeito no Claude Code **PENDENTE**. *Texto original:* Decisões de segurança do autor pendentes após a auditoria da 3.4 ([nota §8](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md#8-auditoria-técnica-independente-da-34-2026-12-09-1030-a-1055)): política de merge (`ask` × `deny`; ADR-0013 se contradiz), `Bash(git add *)` (`app.env`/`prod.env`, `git add -f`) e `/actuator/info` (`INFO_*`) | **[A]** o autor decide; nada foi aplicado em `settings.json`/ADR-0013/`application.yml` |
 | G-25 | Skills v1 **sem revisão final do autor e sem prova de uso** (commitadas e publicadas em `cea473b`, sem PR); carregamento no Claude Code não verificado; ADR-0015 ainda cita `ArchitectureTest.applicationHasNoSpring` (revisão pessoal do autor) | **[A]** revisão do diff; prova de uso na Fase 4 |
 
 Observações (não são lacunas de registro): a branch local `feat/phase-3-1-archunit` ainda existe (a remota foi removida); o `.claude/settings.local.json` e os arquivos de sessão não estão no repositório.
@@ -129,7 +132,7 @@ Observações (não são lacunas de registro): a branch local `feat/phase-3-1-ar
 
 Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementação da fatia 3.3, mas ainda há pendências antes da aprovação."):
 
-- **Nota dedicada da 3.3** criada ([2026-12-08-phase-3-3-agent-config](2026-12-08-phase-3-3-agent-config.md)) e índice atualizado. Segue **sem** exportação/sanitização de transcrição.
+- **Nota dedicada da 3.3** criada ([2026-12-08-phase-3-3-agent-config](../ai-sessions/2026-12-08-phase-3-3-agent-config.md)) e índice atualizado. Segue **sem** exportação/sanitização de transcrição.
 - **Taxonomia de estado** (implementado, validado por schema, validado por CI, validado em execução real, revisado, aprovado, mergeado) aplicada a plano, README, matriz, plano do kit e documento de permissões. 3.3: schema ✔, CI de build ✔, **execução real no Claude Code pendente**, revisão do autor **em andamento**, aprovação **não**.
 - **G-20 (permissões):** agora documentado em [data-and-permissions](../agent-kit/data-and-permissions.md) §2.1 (D3-08 posterior à ADR-0013; `ask` ≠ autorização) e §3 c, f, j–m (deploy não é bloqueio universal; `rm -rf /*` casa qualquer caminho absoluto; sobreposição `Edit(/**)`/`Edit(pom.xml)`; `.env`; `JAVA_HOME=*`; alcance de `Edit(/**)`). **Decisões continuam do autor**; `settings.json` e ADR-0013 **não** foram alterados.
 - **Claude Code:** sem acesso nesta sessão (CLI ausente; verificado em 23:55:58). Validação **pendente**; procedimento em §5.3 do documento. Nenhum resultado simulado.
@@ -147,13 +150,13 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 ## 7.2 Atualização de 2026-12-09, 00:45 (encerramento da 3.3)
 
 - PR #11 **mergeada com ressalva** (`9da76e6`); a ressalva (validação real no Claude Code) **continua pendente**; branch da 3.3 apagada após confirmar o merge; `feat/phase-3-1-archunit` (local) preservada.
-- **3.4 iniciada** (rascunho de fundamentação, sem PR); bloqueada pela revisão do autor. Nota: [encerramento e início](2026-12-09-phase-3-3-closure-and-3-4-start.md).
+- **3.4 iniciada** (rascunho de fundamentação, sem PR); bloqueada pela revisão do autor. Nota: [encerramento e início](../ai-sessions/2026-12-09-phase-3-3-closure-and-3-4-start.md).
 - Novos registros: decisões 52–53, Intervenção 9 (candidata), O-27, L17. Candidatas a intervenção: 5 (classificação do autor).
 - Pendentes [A] inalterados: G-01 a G-04, G-09, G-14 a G-23, procedência do `AGENTS.md` e decisão `merge`: `deny` × `ask`.
 
 ## 7.3 Atualização de 2026-12-09, 08:45 (gate da 3.4 e skills v1; histórico quanto a commit/push — ver §7.4)
 
-- O autor **aprovou o gate de fundamentação da 3.4 com ajustes** (08:24; decisões 54–60). As **7 skills v1** foram implementadas no working tree da branch `feat/phase-3-4-agent-skills` (HEAD `cbf38b5`), **sem commit, push ou PR** (o autor pediu o diff antes de qualquer Git de escrita). Nota: [gate e skills v1](2026-12-09-phase-3-4-skills-v1.md).
+- O autor **aprovou o gate de fundamentação da 3.4 com ajustes** (08:24; decisões 54–60). As **7 skills v1** foram implementadas no working tree da branch `feat/phase-3-4-agent-skills` (HEAD `cbf38b5`), **sem commit, push ou PR** (o autor pediu o diff antes de qualquer Git de escrita). Nota: [gate e skills v1](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md).
 - Novos registros: decisões 54–60, Intervenção 10 (candidata; candidatas passam a 6, classificação do autor), O-28, O-29. Lacunas novas: **G-24** (observações sem decisão) e **G-25** (skills sem revisão/prova de uso; ADR-0015).
 - **Skills usadas: nenhuma** (as 7 foram criadas; sem prova de uso). Nenhuma "falha da v1" foi registrada porque não existe.
 - Pendentes [A] inalterados: G-01 a G-04, G-09, G-14 a G-23, procedência do `AGENTS.md` e decisão `merge`: `deny` × `ask`.
@@ -161,7 +164,7 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 ## 7.4 Atualização de 2026-12-09, 10:10 (commit `cea473b` e correção de registros)
 
 - As skills v1 foram **commitadas e publicadas** (`cea473b`, 09:53, instrução "faça o commit e mande para o remote"; 26 arquivos, +932/−30), **sem PR**. O §7.3 descreve o estado anterior (HEAD `cbf38b5`, sem commit), preservado como histórico.
-- **Contagem reconciliada** ([nota §7.3](2026-12-09-phase-3-4-skills-v1.md#7-pós-commit-correção-de-registros-2026-12-09-1010)): GitHub, `numstat` e soma pré-commit dão 26/+932/−30; a contagem apontada na revisão (24/+917/−19) **não consta de registro nem de saída de comando da sessão** e equivale numericamente ao total sem `agent-kit-plan.md` e `phase-3-plan.md` — **origem não determinada**.
+- **Contagem reconciliada** ([nota §7.3](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md#7-pós-commit-correção-de-registros-2026-12-09-1010)): GitHub, `numstat` e soma pré-commit dão 26/+932/−30; a contagem apontada na revisão (24/+917/−19) **não consta de registro nem de saída de comando da sessão** e equivale numericamente ao total sem `agent-kit-plan.md` e `phase-3-plan.md` — **origem não determinada**.
 - **Ressalva preservada:** o clean start rodou sobre o estado **commitado** (`cbf38b5`), não sobre o working tree com as skills; **não valida as skills em Markdown** e não foi reexecutado sobre `cea473b`.
 - Novos registros: decisão 61, Intervenção 11 (candidata; candidatas passam a 7), O-30. Status inalterado: *implementadas* e com *validação documental reportada*; **revisão final do autor pendente**; Claude Code real, prova de uso e `kit-lint` **pendentes**.
 
@@ -173,11 +176,11 @@ Após a revisão do autor ("A revisão do PR #11 encontrou uma boa implementaç�
 
 ## 7.6 Atualização de 2026-12-09, 11:05 (decisões do autor sobre merge, `git add` e Actuator)
 
-- Aplicadas no working tree, **sem commit/push**: merge = `deny` (ADR-0013 por acréscimo), `deny` de `git add -f`, `*.env` no `.gitignore`, Actuator sem contribuinte de ambiente (`ExecutionModeInfo`). **G-20** (conflito `merge`: `deny` × `ask`) **fica resolvido** em favor de `deny`. Efeito real no Claude Code **PENDENTE** (casos 25–29). Novos registros: decisões 63–65. Nota: [§9](2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante).
+- Aplicadas no working tree, **sem commit/push**: merge = `deny` (ADR-0013 por acréscimo), `deny` de `git add -f`, `*.env` no `.gitignore`, Actuator sem contribuinte de ambiente (`ExecutionModeInfo`). **G-20** (conflito `merge`: `deny` × `ask`) **fica resolvido** em favor de `deny`. Efeito real no Claude Code **PENDENTE** (casos 25–29). Novos registros: decisões 63–65. Nota: [§9](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante).
 
 ## 7.7 Atualização de 2026-12-09, 11:15 (`git add -Af` e `git merge` local)
 
-- `git add -Af`/`-fA`/`-uf` contornavam os `deny` (confirmado) e `git merge` não tinha regra; ambos corrigidos no working tree (deny 36 → 51), **sem commit/push** (instrução conflitante, aguardando o autor). Pendentes: `git pull` (merge implícito, decisão do autor) e efeito real no Claude Code (casos 25–32). Nota: [§10](2026-12-09-phase-3-4-skills-v1.md#10-verificação-de-git-add--af-e-git-merge-local-2026-12-09-1106). Novo registro: decisão 66.
+- `git add -Af`/`-fA`/`-uf` contornavam os `deny` (confirmado) e `git merge` não tinha regra; ambos corrigidos no working tree (deny 36 → 51), **sem commit/push** (instrução conflitante, aguardando o autor). Pendentes: `git pull` (merge implícito, decisão do autor) e efeito real no Claude Code (casos 25–32). Nota: [§10](../ai-sessions/2026-12-09-phase-3-4-skills-v1.md#10-verificação-de-git-add--af-e-git-merge-local-2026-12-09-1106). Novo registro: decisão 66.
 
 ## 8. O que esta auditoria **não** provou
 

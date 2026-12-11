@@ -1,7 +1,10 @@
 # Matriz de rastreabilidade de requisitos
 
+> **Documento arquivado em 2026-12-11 (histórico, não atualizado).** Matriz de rastreabilidade de requisitos (estado até a Fase 5.6). Preservado como registro e para rastreabilidade; **não** descreve o estado atual. Estado vigente: [PRD](../PRD.md), [SPEC](../spec.md) e [relatório de fechamento da Fase 5.6](../evidence/phase-5-6/final-closure-report.md).
+
+
 > **Consolidada v0.2 (Fase 1).** Liga cada requisito a PRD → SPEC → ADR → artefato → verificação → fase → status. Ao final do projeto vira a matriz `Requisito | Artefato | Evidência | Status` (AGENT_EXECUTION §13).
-> **Vocabulário de status** (honesto): `Especificado` = PRD/SPEC/ADR definem o requisito e a verificação · `Validado (spike)` = parte tecnicamente comprovada no [spike](spikes/boot-4.2-spike.md) · `Implementado (baseline F2)` = existe código **e** testes executados, com evidência linkada (a revisão do baseline ocorreu em 2026-12-08: ver §N) · `Concluído` = **ainda não usado** (só com evidência verificável e revisão).
+> **Vocabulário de status** (honesto): `Especificado` = PRD/SPEC/ADR definem o requisito e a verificação · `Validado (spike)` = parte tecnicamente comprovada no [spike](../engineering/spikes/boot-4.2-spike.md) · `Implementado (baseline F2)` = existe código **e** testes executados, com evidência linkada (a revisão do baseline ocorreu em 2026-12-08: ver §N) · `Concluído` = **ainda não usado** (só com evidência verificável e revisão).
 > Fonte: **D** desafio · **A** AGENT_EXECUTION · **P** proposta aprovada (D-xx). Verificação "real" = PostgreSQL e Kafka reais (Testcontainers), nunca H2/in-process.
 
 ## A. Entidades e API
@@ -63,7 +66,7 @@
 
 | ID | Fonte | Requisito | PRD | SPEC | ADR | Artefato planejado | Verificação planejada | Fase | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| TST-01 | D | Unitários de alta cobertura (domínio e aplicação) | RNF-05 | §11 | 0010 | Testes `domain`/`application` | **G1/G2 ≥ 90%** linhas / ≥ 80% ramos (unitários do módulo) | 2–4 | **Medido (F2)**: `domain` 100%/95%, `application` 100%/100% (linhas/ramos, unitários); gates G1/G2 só bloqueiam a partir da Fase 3 *[Atualização 23:50: G1/G2 (`domain`, `application`: ≥ 90% linhas / ≥ 80% ramos) e G3 (agregado ≥ 80% linhas) **passaram a bloquear** o build na 3.2 (PR #10); G1/G2/G3 falharam com violação controlada e G3 = 99,53% no baseline; [quality-gates §6](quality-gates.md).]* |
+| TST-01 | D | Unitários de alta cobertura (domínio e aplicação) | RNF-05 | §11 | 0010 | Testes `domain`/`application` | **G1/G2 ≥ 90%** linhas / ≥ 80% ramos (unitários do módulo) | 2–4 | **Medido (F2)**: `domain` 100%/95%, `application` 100%/100% (linhas/ramos, unitários); gates G1/G2 só bloqueiam a partir da Fase 3 *[Atualização 23:50: G1/G2 (`domain`, `application`: ≥ 90% linhas / ≥ 80% ramos) e G3 (agregado ≥ 80% linhas) **passaram a bloquear** o build na 3.2 (PR #10); G1/G2/G3 falharam com violação controlada e G3 = 99,53% no baseline; [quality-gates §6](../engineering/quality-gates.md).]* |
 | TST-02 | D | Integração com banco real (Testcontainers) | RNF-05 | §11 | 0010, 0005 | ITs PG | CI | 2–4 | **Executado (F2)**: 22 ITs contra PostgreSQL 17 real (Testcontainers 2.0.5); Kafka na Fase 4 |
 | TST-03 | D | Testes de eventos (publicação e consumo) | RNF-04 | §7.5, §11 | 0007, 0010 | ITs Kafka real | CI | 4 | Validado em parte (spike) |
 | TST-04 | D | Cobertura mínima 80% | RNF-05 | §11 | 0010 | **G3 ≥ 80%** agregado | `mvn verify` falha abaixo | 3 | **Medido (F2)**: agregado unit + IT **99,5%** (187/188 linhas); gate G3 na Fase 3 |
@@ -90,7 +93,7 @@
 
 | ID | Fonte | Requisito | Artefato | Fase | Status |
 |---|---|---|---|---|---|
-| DOC-04 | D/A | `docs/prd.md`, `docs/spec.md`, `docs/adr/` | PRD v0.2, SPEC v0.2, ADR 0001–0015 | 1 | **Consolidado v0.2 + ajustes pré-Fase 2 (ADR-0015 detalhada, SPEC §15 resolvido); aguarda revisão final da ADR-0015** |
+| DOC-04 | D/A | `docs/PRD.md`, `docs/spec.md`, `docs/adr/` | PRD v0.2, SPEC v0.2, ADR 0001–0015 | 1 | **Consolidado v0.2 + ajustes pré-Fase 2 (ADR-0015 detalhada, SPEC §15 resolvido); aguarda revisão final da ADR-0015** |
 | DOC-05 | D | README completo (arquitetura, build/testes, Docker, exemplos, Swagger, eventos, banco padrão, kit, link `AI_USAGE.md`) | `README.md` | 2b→6 | **Versão inicial (2b)** com seções honestas sobre o que falta (eventos, kit); completo na Fase 6 |
 | DOC-06 | A | `docs/architecture/`, `docs/engineering/`, `docs/ai-sessions/` | Pastas | 1–6 | `engineering/` e `ai-sessions/` criadas; `architecture/` vazia |
 
@@ -103,9 +106,9 @@
 | KIT-03 | D/A | Skills consideradas e **não** criadas | KIT-03 | agent-kit-plan §3 | `docs/agent-kit/README.md` | Revisão | 3 | **Implementado na branch da 3.4** ([README do kit §3](../agent-kit/README.md); não revisado/mergeado) |
 | KIT-04 | D/A | Como o time usa o kit | KIT-08 | agent-kit-plan §4 | `docs/agent-kit/README.md` | Revisão | 3/6 | **Implementado na branch da 3.4** (README do kit §2, sem PR template nem `check-all.sh`; não revisado/mergeado) |
 | KIT-05 | D/A | Dados que nunca chegam ao modelo + permissões | KIT-04 | 0013 | `AGENTS.md` + `.claude/settings.json` | Revisão + `deny` verificado por `kit-lint` | 3 | **Implementado e mergeado com ressalva** na 3.3 (PR #11, `9da76e6`, 2026-12-09; revisado pelo autor; [documento](../agent-kit/data-and-permissions.md)); `settings.json` **validado por schema** (0 erros, reexecutado após o ajuste de 2026-12-09) e CI de build; regras ajustadas por decisão do autor (JAVA_HOME exata, guardas de edição, `*.env`; remoção R0 mantido); **validação em execução real no Claude Code PENDENTE** (casos 1–24); `kit-lint` pendente |
-| KIT-06 | D/A | Prova de uso (PRs, commits, sessões em `docs/ai-sessions/`) | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md) | Índice verificável | Links existem; revisão humana | 2–6 | Especificado; índice com 1 sessão real |
+| KIT-06 | D/A | Prova de uso (PRs, commits, sessões em `docs/ai-sessions/`) | KIT-05 | [ai-proof-of-use](../engineering/ai-proof-of-use.md) | Índice verificável | Links existem; revisão humana | 2–6 | Especificado; índice com 1 sessão real |
 | KIT-07 | D | Registrar o que deu errado na v1 das skills | KIT-09 | ai-proof-of-use §2 | CHANGELOG por skill + `AI_USAGE.md` §5 | Commits datados | 3–5 | Planejado (sem registros) |
-| KIT-08 | D/A | Salvaguardas automáticas e justificativa | KIT-06 | 0012 · [safeguards](safeguards-strategy.md) | CI + *violation injection* | Execuções de CI como evidência | 3/5 | Especificado |
+| KIT-08 | D/A | Salvaguardas automáticas e justificativa | KIT-06 | 0012 · [safeguards](../engineering/safeguards-strategy.md) | CI + *violation injection* | Execuções de CI como evidência | 3/5 | Especificado |
 | KIT-09 | D/A | `AI_USAGE.md` (10 seções, fatos reais) | KIT-09 | — | `AI_USAGE.md` | Revisão humana | 1–6 | Esqueleto com fatos reais até o momento |
 | KIT-10 | A | Checklist de criação/evolução + exemplos de uso | KIT-08 | agent-kit-plan §5–6 | `agent-kit-maintenance` | Revisão | 3 | Especificado |
 | KIT-13 | Autor (2026-12-08) | Skill só existe com ≥ 1 fundamento (problema real / regra arquitetural / necessidade verificável) e 6 pontos documentados | KIT-10 | 0011 · [phase-3-plan §0.5–0.6](phase-3-plan.md) | `docs/agent-kit/foundations.md` + cada skill | Revisão do autor **antes** de criar a skill; `kit-lint` | 3.4 | **Gate aprovado pelo autor com ajustes em 2026-12-09** ([foundations §7](../agent-kit/foundations.md)); 7 skills criadas depois disso; `kit-lint` de conteúdo (3.5) **não existe** |
@@ -127,7 +130,7 @@
 | D-03 | Ajustada: header `API-Version`, caminhos literais | ADR-0009, SPEC §8.2, spike |
 | D-06 | Revisada | **ADR-0015**, SPEC §5.4, spike §4 |
 | D-08 | Ajustada: `DELETE` inexistente → 404; catálogo de erros | PRD RN-05/RN-12, SPEC §8.3, ADR-0009 |
-| D-10 | Ajustada: spike antes de fixar versão | [spike](spikes/boot-4.2-spike.md), ADR-0004 |
+| D-10 | Ajustada: spike antes de fixar versão | [spike](../engineering/spikes/boot-4.2-spike.md), ADR-0004 |
 | D-12 | Ajustada: gates G1–G3 separados; PIT só `domain`, não bloqueante | ADR-0010/0012, SPEC §11 |
 
 
@@ -135,15 +138,15 @@
 
 | ID | Fonte | Requisito | PRD | SPEC / ADR / doc | Artefato | Verificação | Fase | Status |
 |---|---|---|---|---|---|---|---|---|
-| ENV-01 | P (autor) | Build verifica **Java 21** com Java padrão da máquina = 17 | RNF-01 | ADR-0004 · [development-environment](development-environment.md) | `maven-enforcer` `requireJavaVersion [21,22)` + `maven.compiler.release=21` + `.sdkmanrc` | Teste negativo: build com JDK 17 falha em `validate` com mensagem clara; com JDK 21 passa | 2 | **Implementado e verificado (F2)**; achado F4 (mensagem enganosa) corrigido |
-| ENV-02 | P (autor) | Documentar como executar o projeto com Java 21 | RNF-01 | [development-environment](development-environment.md) | Doc (`sdk env`, `sdk use`, `JAVA_HOME`, IDE, armadilhas) | `sdk env` validado em shell limpo; comandos de build/execução executados | 2 | **Implementado (F2)** |
+| ENV-01 | P (autor) | Build verifica **Java 21** com Java padrão da máquina = 17 | RNF-01 | ADR-0004 · [development-environment](../engineering/development-environment.md) | `maven-enforcer` `requireJavaVersion [21,22)` + `maven.compiler.release=21` + `.sdkmanrc` | Teste negativo: build com JDK 17 falha em `validate` com mensagem clara; com JDK 21 passa | 2 | **Implementado e verificado (F2)**; achado F4 (mensagem enganosa) corrigido |
+| ENV-02 | P (autor) | Documentar como executar o projeto com Java 21 | RNF-01 | [development-environment](../engineering/development-environment.md) | Doc (`sdk env`, `sdk use`, `JAVA_HOME`, IDE, armadilhas) | `sdk env` validado em shell limpo; comandos de build/execução executados | 2 | **Implementado (F2)** |
 | ERR-01 | P (autor) | Formato do campo `type` dos erros | RN-12 | SPEC §8.3, ADR-0009 | `<base>/<slug>`, base configurável, slug imutável | `DepartmentApiIT` asserta `type` por código | 2 (4 para o restante) | **Resolvido e implementado (F2) para os erros atuais** |
 | ERR-02 | P (autor) | Status/formato de `UNSUPPORTED_API_VERSION` | RN-12 | SPEC §8.3, ADR-0009 | HTTP 400, `code`, `supportedVersions`, sem eco do valor | Spike + `DepartmentApiIT` | 2 | **Resolvido e verificado (F2)** |
 | RET-01 | P (autor) | Política de retenção das tabelas | RNF-04 | SPEC §7.6, ADR-0006, ADR-0008 | `outbox_events`: remover `PUBLISHED` > 7 dias em lotes; `PENDING`/`FAILED` nunca; `employee_events` sem expurgo; tópico 7 dias | SQL de purga **validado em PostgreSQL 17 no spike** (`RetentionSqlTest`); **job implementado na Fase 5.6** (`OutboxRetentionJob`, desligado por padrão, ligado no perfil `docker`) e provado por `OutboxRetentionIT` (PostgreSQL real) | 5.6 | **Decidido; implementado e testado** (execução local 2026-12-11; CI após o merge) |
-| KIT-11 | P (autor) | Baseline `Department` **sem skills** como etapa controlada; registrar sessão e resultados antes de criar/aplicar skills | KIT-05 | [ai-proof-of-use](ai-proof-of-use.md), [execution-plan](execution-plan.md) | [sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md), [achados](../ai-sessions/baseline-findings.md) | Skills ausentes no repositório (verificável); resultados reais registrados | 2 | **Executado**; revisão humana pendente; **Fase 3 bloqueada até a revisão** · **Atualização (2026-12-08): baseline revisado e Fase 2 aprovada pelo autor; Fase 3 só após liberação explícita do plano** |
+| KIT-11 | P (autor) | Baseline `Department` **sem skills** como etapa controlada; registrar sessão e resultados antes de criar/aplicar skills | KIT-05 | [ai-proof-of-use](../engineering/ai-proof-of-use.md), [execution-plan](execution-plan.md) | [sessão F2](../ai-sessions/2026-12-08-phase-2-baseline.md), [achados](../ai-sessions/baseline-findings.md) | Skills ausentes no repositório (verificável); resultados reais registrados | 2 | **Executado**; revisão humana pendente; **Fase 3 bloqueada até a revisão** · **Atualização (2026-12-08): baseline revisado e Fase 2 aprovada pelo autor; Fase 3 só após liberação explícita do plano** |
 | KIT-12 | P (autor) | Intervenções reais continuam sendo registradas na implementação; as 2 documentais **não** cumprem o mínimo de 5 | KIT-09 | AI_USAGE §4 | `AI_USAGE.md` | Contagem separada: documentais vs. de implementação | 2–6 | **Em andamento**: 2 documentais; **0 de implementação** |
 
-## M. Execução local (critérios de aceite EXE — [PRD §7A](../prd.md#7a-critérios-de-aceite-de-execução-local-bloqueantes), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md))
+## M. Execução local (critérios de aceite EXE — [PRD §7A](../PRD.md#7a-critérios-de-aceite-de-execução-local-bloqueantes), [ADR-0016](../adr/0016-execution-modes-local-and-compose.md))
 
 > Evidência única: [sessão Fase 2b](../ai-sessions/2026-12-08-phase-2b-local-run.md). Clone "novo" = repositório Git **temporário** em `/tmp` com a árvore a commitar; repetir no repositório real após o 1º commit (o repositório real não tem commits).
 
@@ -185,7 +188,7 @@ Histórico preservado: a coluna "Recomendação original" está no plano; aqui s
 | D3-02 | Kafka no Compose e smoke de eventos **na 4.5**; sem antecipar | EXE-11 confirmado (ver linha EXE-11) | 4.5 | **Implementado e confirmado (2026-12-09):** Kafka no Compose, healthcheck, tópico e 2 registros reais via smoke *(antes: Mantido/pendente)* |
 | D3-03 | google-java-format; commit isolado sem mudança funcional | `spotless:check` no `verify`; commit `style:` separado | 3.1 | **Implementado e mergeado (PR #10):** `spotless:check` no `verify`; commit `style:` isolado `93feeb5`. O isolamento só se preserva com *merge commit* (usado no #10) *(antes: Especificado)* |
 | D3-04 | Proteção da `main` pelo autor na UI; nada via API | Nomes dos checks informados ao autor | 3.2 | **Parcial:** nomes dos checks (`build-test`, `quality`) informados no PR #10; configuração na UI pelo autor **não verificada** *(antes: Especificado)* |
-| D3-05 | Sonar informativo; gitleaks/dependency-review/Trivy com critérios bloqueantes | [safeguards §2.1](safeguards-strategy.md), jobs do CI | 3.2 | **Parcial:** jobs `build-test` e `quality` existem; gitleaks, dependency-review e Trivy **não implementados**; Sonar informativo ativo *(antes: Especificado)* |
+| D3-05 | Sonar informativo; gitleaks/dependency-review/Trivy com critérios bloqueantes | [safeguards §2.1](../engineering/safeguards-strategy.md), jobs do CI | 3.2 | **Parcial:** jobs `build-test` e `quality` existem; gitleaks, dependency-review e Trivy **não implementados**; Sonar informativo ativo *(antes: Especificado)* |
 | D3-06 | Registrar a ferramenta realmente usada; sem validação sem evidência | [ai-sessions](../ai-sessions/README.md), `AI_USAGE.md` | contínuo | Vigente |
 | D3-07 | Pre-commit só avisa; gates obrigatórios no CI | hooks + CI | 3.2 | **Implementado (3.2):** pre-commit só avisa se faltar ferramenta; gates obrigatórios no CI *(antes: Especificado)* |
 | D3-08 | Cada commit/push/tag/PR/merge só com instrução explícita | [ADR-0013](../adr/0013-data-handling-and-agent-permissions.md); `ask` em `.claude/settings.json`; [AI_USAGE §3.1](../../AI_USAGE.md) | 3.3 | Vigente (regra); `ask` em `.claude/settings.json` implementado na 3.3 e **mergeado com ressalva** (PR #11, `9da76e6`); **`ask` ≠ autorização do autor** ([documento §2.1](../agent-kit/data-and-permissions.md)); efeito no Claude Code **não verificado** |

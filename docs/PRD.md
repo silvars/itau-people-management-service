@@ -2,7 +2,7 @@
 
 > Status: **Consolidada v0.2 — aguardando revisão final** · Fase 1
 > Fontes: [desafio original](https://gist.github.com/soamazyng/077201ba7c10a549f37419d308dbb0a2) (prevalece) e [AGENT_EXECUTION.md](../AGENT_EXECUTION.md) (mantido na raiz).
-> Relação com os demais documentos: este PRD define **o quê e por quê**; o [spec.md](spec.md) define **como**; as decisões estão em [adr/](adr/README.md). Cada requisito tem um ID (`RF-`, `RN-`, `RNF-`, `KIT-`) rastreado em [engineering/requirements-matrix.md](engineering/requirements-matrix.md).
+> Relação com os demais documentos: este PRD define **o quê e por quê**; o [spec.md](spec.md) define **como**; as decisões estão em [adr/](adr/README.md). Cada requisito tem um ID (`RF-`, `RN-`, `RNF-`, `KIT-`) rastreado em [archive/requirements-matrix.md](archive/requirements-matrix.md).
 
 ## 1. Contexto e problema
 
@@ -26,7 +26,7 @@ Este serviço é o **ponto de partida de um sistema que vai crescer**: novos mó
 
 - Autenticação/autorização de usuários da API (registrado como risco e extensão; ver [ADR-0009](adr/0009-rest-api-contract-and-versioning.md)).
 - Folha de pagamento, benefícios, avaliação de desempenho, hierarquia gerencial.
-- Reativação de colaborador via API (o modelo de status a comporta; é o **cenário de extensão** usado para demonstrar o kit — ver [engineering/agent-kit-plan.md](engineering/agent-kit-plan.md)).
+- Reativação de colaborador via API (o modelo de status a comporta; é o **cenário de extensão** usado para demonstrar o kit — ver [archive/agent-kit-plan.md](archive/agent-kit-plan.md)).
 - Microserviços, CQRS com read-model separado, Event Sourcing.
 - Qualquer dado real de colaboradores/clientes: **somente dados sintéticos**.
 
@@ -105,8 +105,8 @@ O kit **não é documentação final**; é um entregável com o mesmo peso do so
 | KIT-07 | Verificação contínua das skills: `kit-lint` determinístico no CI + tarefas-ouro (*golden tasks*) reexecutáveis. |
 | KIT-08 | Como um(a) colega usa o kit (guia + checklist de criação/evolução de skills). |
 | KIT-09 | `AI_USAGE.md` com os 10 itens exigidos, **apenas fatos reais**. |
-| KIT-10 | *(Decisão do autor, 2026-12-08)* Nenhuma skill é criada sem estar vinculada a ≥ 1 fundamento: problema real observado, regra arquitetural estabelecida ou necessidade verificável; cada skill documenta problema, escopo/quando aplicar, relação com outras skills, regras e exemplos concretos, como validar o uso e como evoluir/manter ([phase-3-plan §0.5–0.6](engineering/phase-3-plan.md)). |
-| KIT-11 | *(Decisão do autor, 2026-12-08)* O `kit-lint` valida **conteúdo, estrutura, referências e consistência**, não só a existência de arquivos, e é provado por fixtures inválidas que falham; `agent-kit-maintenance` orienta a manutenção; **nenhum** registro de falha da v1 sem evidência real ([phase-3-plan §0.7–0.8](engineering/phase-3-plan.md)). |
+| KIT-10 | *(Decisão do autor, 2026-12-08)* Nenhuma skill é criada sem estar vinculada a ≥ 1 fundamento: problema real observado, regra arquitetural estabelecida ou necessidade verificável; cada skill documenta problema, escopo/quando aplicar, relação com outras skills, regras e exemplos concretos, como validar o uso e como evoluir/manter ([phase-3-plan §0.5–0.6](archive/phase-3-plan.md)). |
+| KIT-11 | *(Decisão do autor, 2026-12-08)* O `kit-lint` valida **conteúdo, estrutura, referências e consistência**, não só a existência de arquivos, e é provado por fixtures inválidas que falham; `agent-kit-maintenance` orienta a manutenção; **nenhum** registro de falha da v1 sem evidência real ([phase-3-plan §0.7–0.8](archive/phase-3-plan.md)). |
 
 ## 7A. Critérios de aceite de execução local (bloqueantes)
 
@@ -152,7 +152,7 @@ Estado atual (2026-12-08): EXE-01…EXE-08 e EXE-10 implementados e verificados;
 | R-4 | Ordem de eventos por agregado com múltiplas instâncias do relay. | Chave de partição = `employeeId`; relay com `SKIP LOCKED` e ordenação; limitação documentada ([ADR-0006](adr/0006-transactional-outbox.md)). |
 | R-5 | "Vibe coding": aceitar saída de agente sem verificação. | Salvaguardas automáticas + mutation testing no domínio + revisão humana de todo PR. |
 | R-6 | Histórico do diário (`AI_USAGE.md`) parecer fabricado. | Registro contemporâneo, sem preenchimento retroativo; evidências verificáveis (commits/PRs). |
-| R-7 | Ferramenta usada ≠ ferramenta declarada (ver [phase-0-report](engineering/phase-0-report.md), D-01). | Registrar a ferramenta real em cada sessão. |
+| R-7 | Ferramenta usada ≠ ferramenta declarada (ver [phase-0-report](archive/phase-0-report.md), D-01). | Registrar a ferramenta real em cada sessão. |
 | A-1 | O desafio é avaliado por leitura de repositório + execução local. | README com caminho curto para rodar. |
 
 ## 10. Glossário

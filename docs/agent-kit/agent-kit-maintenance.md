@@ -5,7 +5,7 @@
 ## Fundamentação (phase-3-plan §0.5)
 | Tipo | Evidência (existe no repositório) | O que prova | O que **não** prova |
 |---|---|---|---|
-| **N** | [agent-kit-plan.md §2.9](../engineering/agent-kit-plan.md), [phase-3-plan.md §0.8](../engineering/phase-3-plan.md): "sem falha real observada — registrada como derivada de política/necessidade" | O kit precisa de um procedimento de manutenção mesmo sem ter quebrado ainda | Que alguma skill real já falhou por falta desta skill (não falhou: é a 1ª revisão) |
+| **N** | [agent-kit-plan.md §2.9](../archive/agent-kit-plan.md), [phase-3-plan.md §0.8](../archive/phase-3-plan.md): "sem falha real observada — registrada como derivada de política/necessidade" | O kit precisa de um procedimento de manutenção mesmo sem ter quebrado ainda | Que alguma skill real já falhou por falta desta skill (não falhou: é a 1ª revisão) |
 
 Esta é a única das 8 skills **sem** evidência tipo R (ADR) ou P (achado real). É intencional: o próprio plano já registra isso como aceitável para uma meta-skill de manutenção (phase-3-plan §0.8), desde que não se **finja** uma falha que não ocorreu.
 

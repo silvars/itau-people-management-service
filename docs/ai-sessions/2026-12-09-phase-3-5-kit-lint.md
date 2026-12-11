@@ -14,7 +14,7 @@
 
 ## 1. Ponto de partida (verificado nesta sessão, não assumido do histórico de conversa)
 
-Antes de qualquer alteração, os arquivos reais foram lidos (não o histórico de chat): `docs/engineering/phase-3-plan.md` (§0.6–0.8, §3.5, §5), `docs/engineering/agent-kit-plan.md` (§2.9, §5, §6), `docs/agent-kit/README.md`, `AGENT_EXECUTION.md` (§6), `AI_USAGE.md`, `.github/workflows/ci.yml`, `.githooks/pre-commit`, `.claude/settings.json` e as 7 skills + 7 docs de projeto. Confirmado: `scripts/kit-lint.py`, fixtures, `agent-kit-maintenance`, integração de CI/pre-commit **não existiam**; `main` continha só as 7 skills v1 da fatia 3.4 (mergeada).
+Antes de qualquer alteração, os arquivos reais foram lidos (não o histórico de chat): `docs/archive/phase-3-plan.md` (§0.6–0.8, §3.5, §5), `docs/archive/agent-kit-plan.md` (§2.9, §5, §6), `docs/agent-kit/README.md`, `AGENT_EXECUTION.md` (§6), `AI_USAGE.md`, `.github/workflows/ci.yml`, `.githooks/pre-commit`, `.claude/settings.json` e as 7 skills + 7 docs de projeto. Confirmado: `scripts/kit-lint.py`, fixtures, `agent-kit-maintenance`, integração de CI/pre-commit **não existiam**; `main` continha só as 7 skills v1 da fatia 3.4 (mergeada).
 
 ## 2. `scripts/kit-lint.py` — o que foi implementado
 

@@ -2,7 +2,7 @@
 
 - Status: Proposta
 - Data: 2026-12-08
-- Requisitos: EXE-01…EXE-12 ([PRD §7A](../prd.md)), RNF-08, RF-12
+- Requisitos: EXE-01…EXE-12 ([PRD §7A](../PRD.md)), RNF-08, RF-12
 - Evidência: [sessão Fase 2b](../ai-sessions/2026-12-08-phase-2b-local-run.md)
 
 ## Contexto

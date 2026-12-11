@@ -18,7 +18,7 @@ Diagnóstico da configuração do PIT no módulo `domain`, preparação do coman
 ## Correções aplicadas (documentação apenas)
 
 - [development-environment.md](../engineering/development-environment.md): comando agora é `./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false`; caminho do relatório ajustado para `domain/target/pit-reports/index.html` e `mutations.xml`.
-- [execution-plan.md](../engineering/execution-plan.md), Fase 5: nova entrada "Etapa 5.3" registrando o diagnóstico, as divergências encontradas e o que ainda depende do relatório real.
+- [execution-plan.md](../archive/execution-plan.md), Fase 5: nova entrada "Etapa 5.3" registrando o diagnóstico, as divergências encontradas e o que ainda depende do relatório real.
 
 ## Execução real (autor, 2026-12-10)
 
