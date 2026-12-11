@@ -1,0 +1,12 @@
+Mutações totais: 129
+Mutation score: 97.67% (126/129)
+Test strength: 97.67%
+
+Por status:
+  KILLED: 126
+  SURVIVED: 3
+
+Sobreviventes (revisar manualmente: lacuna real x equivalente):
+  br.com.itau.people.domain.employee.Employee#hashCode:125 (PrimitiveReturnsMutator)
+  br.com.itau.people.domain.organization.Position#hashCode:55 (PrimitiveReturnsMutator)
+  br.com.itau.people.domain.organization.Department#hashCode:56 (PrimitiveReturnsMutator)

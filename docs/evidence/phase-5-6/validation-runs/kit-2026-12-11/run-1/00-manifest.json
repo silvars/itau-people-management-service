@@ -1,0 +1,171 @@
+{
+  "stamp": "20261211-034441-57396",
+  "mode": "full",
+  "overall_exit_code": 0,
+  "overall_status": "PASS",
+  "step_count": 18,
+  "steps": [
+    {
+      "name": "ambiente",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 0,
+      "log": "env/versions.txt",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "git",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 0,
+      "log": "env/git.txt",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "migrations-imutaveis",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 1,
+      "log": "build/migrations.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "maven-verify",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 137,
+      "log": "build/verify.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "copiar-relatorios-jacoco",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 0,
+      "log": "build/jacoco*",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "shellcheck",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 1,
+      "log": "build/shellcheck.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "pit-domain",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 36,
+      "log": "mutation/pit.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "resumo-mutacoes",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 0,
+      "log": "mutation/mutation-summary.txt",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "docker-compose-up",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 64,
+      "log": "integration/compose-up.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "smoke",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 24,
+      "log": "integration/smoke.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "outbox-kafka-evidencia",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 20,
+      "log": "integration/kafka-outbox-evidence.log",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "local-mode-package",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 21,
+      "log": "integration/local-mode/package.log",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "local-mode-smoke",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 2,
+      "log": "integration/local-mode/smoke.log",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "local-mode-regressao-historica",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 0,
+      "log": "integration/local-mode/app.log",
+      "mandatory": false,
+      "reason": null
+    },
+    {
+      "name": "gitleaks",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 4,
+      "log": "security/gitleaks.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "trivy-fs",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 4,
+      "log": "security/trivy-fs.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "trivy-imagem",
+      "status": "OK",
+      "exit_code": 0,
+      "duration_s": 75,
+      "log": "security/trivy-image.log",
+      "mandatory": true,
+      "reason": null
+    },
+    {
+      "name": "dependency-review",
+      "status": "NOTRUN",
+      "exit_code": null,
+      "duration_s": null,
+      "log": null,
+      "mandatory": false,
+      "reason": "só roda no GitHub Actions (dependency-review-action); sem equivalente local, por decisão de design"
+    }
+  ]
+}

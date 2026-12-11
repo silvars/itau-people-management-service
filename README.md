@@ -12,7 +12,7 @@ Serviço backend do time de **Gente & Gestão**: colaboradores, departamentos e 
 
 **Arquitetura e tecnologias.** Java 21, Spring Boot 4.2, PostgreSQL, Flyway, Kafka, hexagonal + DDD em 5 módulos Maven (`domain`, `application`, `infrastructure`, `interfaces`, `app`); dependências **impostas** por Maven Enforcer e ArchUnit. Diagramas: [sequência do fluxo real](docs/architecture/diagrams/sequence-flow.mmd) · [módulos e dependências](docs/architecture/diagrams/module-dependencies.mmd) ([notas e fontes](docs/architecture/diagrams/README.md)).
 
-**Garantia de entrega (sem exagero).** *At-least-once* do relay ao Kafka com consumidor idempotente (`UNIQUE(event_id)`); **não** é exactly-once e **não** há ordem global (só por agregado, com limites). Detalhe, testes e riscos: [revisão Outbox/Kafka](docs/evidence/phase-5-6/outbox-kafka-review.md).
+**Garantia de entrega (sem exagero).** *At-least-once* do relay ao Kafka com consumidor idempotente (`UNIQUE(event_id)`); **não** é exactly-once e **não** há ordem global (só por agregado, e **com um único relay**: com ≥2 instâncias um evento posterior pode ser publicado antes do anterior, defeito provado por `OutboxRelayOrderingIT` e pendente de decisão em ADR). Detalhe, testes e riscos: [revisão Outbox/Kafka](docs/evidence/phase-5-6/outbox-kafka-review.md).
 
 **Como executar e validar.** `make local` (H2, sem Docker) ou `make up` (Compose: API + PostgreSQL + Kafka); `make smoke`; `make test` (= `./mvnw verify`). Ver [Começar em 2 minutos](#começar-em-2-minutos) e [Testes](#testes).
 

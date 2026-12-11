@@ -1,8 +1,10 @@
 # A-03 — Revisão de skills e instruções
 
-> **Atualização de 2026-12-11:** a rodada 1 (abaixo) foi mantida; acrescentei a edição **v3** de `architecture-boundaries` (§1), o estado de `kit-lint` (P6) e a §5 com o que as Golden Tasks mostraram. Nenhuma skill nova foi criada. `kit-lint` **não** foi executado por mim.
+> **Atualização de 2026-12-11:** a rodada 1 (abaixo) foi mantida; acrescentei a edição **v3** de `architecture-boundaries` (§1), o estado de `kit-lint` (P6) e a §5 com o que as Golden Tasks mostraram. Nenhuma skill nova foi criada. `kit-lint` **não** foi executado por mim **naquela atualização** **[superado pela §6]**.
 
-> Revisão por leitura (rodada 1 da Fase 5.6). **`kit-lint` e `test-kit-lint.sh` não foram executados por mim** (spec: o agente não roda scripts do projeto): as alterações abaixo **precisam** de `python3 scripts/kit-lint.py` verde, executado pelo autor, antes de serem aceitas. Metodologia: ciclo de [agent-kit-maintenance](../../../.claude/skills/agent-kit-maintenance/SKILL.md) (evidência de origem, exemplos reais, CHANGELOG, sem skill redundante).
+> **Estado vigente (atualização de 2026-12-11, PR #30; detalhe na §6):** `python3 scripts/kit-lint.py` → OK e `scripts/test-kit-lint.sh` → 14/14 **foram executados** (pelo agente, na máquina do autor — não é relato do autor), e os checks `quality` e demais da PR #30 passaram no CI. O **carregamento real das skills pelo Claude Code continua sem nenhuma evidência** (F56-10 = `PENDING_EXTERNAL`). O texto abaixo é o registro histórico da rodada 1.
+
+> Revisão por leitura (rodada 1 da Fase 5.6, **histórico**). **`kit-lint` e `test-kit-lint.sh` não foram executados por mim** (naquela rodada) (spec: o agente não roda scripts do projeto): as alterações abaixo **precisam** de `python3 scripts/kit-lint.py` verde, executado pelo autor, antes de serem aceitas. Metodologia: ciclo de [agent-kit-maintenance](../../../.claude/skills/agent-kit-maintenance/SKILL.md) (evidência de origem, exemplos reais, CHANGELOG, sem skill redundante).
 
 ## 1. O que foi revisado
 
@@ -75,3 +77,24 @@ Fonte: os READMEs de [GT-1](golden-tasks/GT-1/README.md), [GT-2](golden-tasks/GT
 **Limites (valem para as três):** execuções relatadas pelo autor sem log bruto; o agente é da mesma família do que escreveu as skills; GT-3 registra um desvio de processo (Git de escrita pontual, revertido) e GT-2 outro (`python3` por heredoc) — ambos nos próprios READMEs. **Não** provam que um agente *externo* decida melhor com as skills, nem que o Claude Code as carregue (**P4**, pendente).
 
 **Problemas novos observados e não corrigidos:** (i) `event-driven-outbox` não menciona o contrato `event.*` de retry/DLT (`EmployeeEventsRetryLogger`, `EmployeeEventsRetryLoggerTest`); sugestão de CHANGELOG v4, **decisão do autor** (a skill já é extensa); (ii) o doc [docs/agent-kit/architecture-boundaries.md](../../agent-kit/architecture-boundaries.md) ainda abre com "versão **1** · estado: implementada na branch `feat/phase-3-4-agent-skills`" (rótulo histórico, não corrigido por ser cabeçalho de 3.4 já superado pelo CHANGELOG).
+
+## 6. Rodada de fechamento (2026-12-11): o que foi executado e o que **não** pode ser afirmado
+
+**Resumo vigente (2026-12-11), cada item com a sua origem:**
+
+| Verificação | Resultado | Origem |
+|---|---|---|
+| `python3 scripts/kit-lint.py` | `OK: kit-lint sem violações bloqueantes` | **Execução local pelo agente** (máquina do autor), HEAD `a505c2c`; saída vista na sessão, **sem log versionado** |
+| `/bin/bash scripts/test-kit-lint.sh` | 14 passaram, 0 falharam | idem |
+| `kit-lint` e `Testes do kit-lint` no CI | job `quality` da PR #30 = `pass` ([run 48785473961](https://github.com/silvars/itau-people-management-service/actions/runs/48785473961), `gh pr checks 30`) | **CI**; não detalhei os passos individuais do job nesta revisão |
+| Carregamento real das skills e efeito de `.claude/settings.json` no **Claude Code** | **sem evidência** | `PENDING_EXTERNAL`; `kit-lint` valida a estrutura dos arquivos, **não** prova que o Claude Code os carregou ou obedeceu |
+
+Detalhe da execução local:
+
+**Executado localmente pelo agente** (Python 3, máquina do autor): `python3 scripts/kit-lint.py` → `OK: kit-lint sem violações bloqueantes`; `/bin/bash scripts/test-kit-lint.sh` → **14 passaram, 0 falharam** (fixtures positivas e negativas do `kit-lint`). Isto cobre o item "kit-lint após a v3 de `architecture-boundaries`" que a rodada anterior deixara sem execução local. ShellCheck sobre os scripts do kit: ver [security-review §5](security-review.md).
+
+**Prova de que as regras que a skill `architecture-boundaries` descreve realmente reprovam** (independente de qualquer agente carregar a skill): `ModuleIsolationRuleProofTest` (GT-3, fixture violadora detectada; agora também prova que a fixture **não** está nas classes de produção) e a Violation Injection **VI-1** reexecutada e arquivada ([violation-injection](violation-injection/README.md) §0.0): `LayerRulesTest` reprova `interfaces → domain` e volta a passar após a restauração.
+
+**Não executado / não comprovável aqui (`PENDING_EXTERNAL`):** o carregamento real das skills pelo **Claude Code** e a aplicação efetiva de `.claude/settings.json` (permissões, negações de `merge`/`push`). Este ambiente é o GitHub Copilot (Copilot SDK no VS Code), não o Claude Code; **nenhuma skill foi "carregada" nem "aplicada" por mim como prova**. Roteiro para o autor, no Claude Code: abrir uma sessão no repositório, pedir uma tarefa que exija mover uma classe entre módulos e registrar (a) se a skill `architecture-boundaries` aparece como carregada, (b) se uma instrução `git push`/`merge` é bloqueada por `.claude/settings.json`; arquivar a transcrição em `docs/ai-sessions/`.
+
+**Pendência técnica menor (não alterada para não contornar `agent-kit-maintenance`):** a skill `event-driven-outbox` (v3) afirma "chave de partição é o `aggregateId` (ordem por colaborador)" sem a ressalva de que, com ≥2 relays, a ordem pode inverter ([outbox-kafka-review §6](outbox-kafka-review.md)), e não cita o `OutboxRetentionJob`. Atualizar (versão + CHANGELOG + `kit-lint`) **depois** da decisão do autor sobre a ordem, para não editar duas vezes.

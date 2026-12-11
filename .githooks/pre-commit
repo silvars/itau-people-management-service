@@ -10,7 +10,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 STAGED="$(git diff --cached --no-renames --name-only --diff-filter=ACMRD)"
 status=0
 
-if echo "$STAGED" | grep -q '\.java$'; then
+if grep -q '\.java$' <<<"$STAGED"; then
   if command -v java >/dev/null 2>&1; then
     echo "[pre-commit] Spotless (formatação)..."
     if ! ./mvnw -q -B spotless:check; then
@@ -22,7 +22,7 @@ if echo "$STAGED" | grep -q '\.java$'; then
   fi
 fi
 
-if echo "$STAGED" | grep -qE 'db/migration/V[0-9]+__.*\.sql$'; then
+if grep -qE 'db/migration/V[0-9]+__.*\.sql$' <<<"$STAGED"; then
   echo "[pre-commit] migrations imutáveis..."
   scripts/check-migrations-immutable.sh
   rc=$?
@@ -33,7 +33,7 @@ if echo "$STAGED" | grep -qE 'db/migration/V[0-9]+__.*\.sql$'; then
   fi
 fi
 
-if echo "$STAGED" | grep -qE '^(\.claude/skills/|docs/agent-kit/)|^\.claude/settings\.json$'; then
+if grep -qE '^(\.claude/skills/|docs/agent-kit/)|^\.claude/settings\.json$' <<<"$STAGED"; then
   if command -v python3 >/dev/null 2>&1; then
     echo "[pre-commit] kit-lint (Agent Engineering Kit)..."
     if ! python3 scripts/kit-lint.py; then

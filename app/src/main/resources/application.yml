@@ -67,6 +67,13 @@ people:
       fixed-delay-ms: 500
       batch-size: 50
       max-attempts: 5
+    retention:
+      # Desligado por padrão (como o relay); ativado no perfil `docker` e nos testes do job.
+      # Política decidida em spec §7.6 / ADR-0006: só `PUBLISHED` com mais de N dias, em lotes.
+      enabled: false
+      published-days: 7
+      batch-size: 500
+      cron: "0 0 * * * *"
 
 springdoc:
   swagger-ui:

@@ -276,12 +276,12 @@ else
   for module in domain application infrastructure interfaces app; do
     if [[ -d "${module}/target/site/jacoco" ]]; then
       mkdir -p "${RUN_DIR}/build/jacoco/${module}"
-      cp -r "${module}/target/site/jacoco/." "${RUN_DIR}/build/jacoco/${module}/" 2>/dev/null || true
+      cp -R "${module}/target/site/jacoco/." "${RUN_DIR}/build/jacoco/${module}/" 2>/dev/null || true
     fi
   done
   if [[ -d "app/target/site/jacoco-aggregate" ]]; then
     mkdir -p "${RUN_DIR}/build/jacoco-aggregate"
-    cp -r "app/target/site/jacoco-aggregate/." "${RUN_DIR}/build/jacoco-aggregate/" 2>/dev/null || true
+    cp -R "app/target/site/jacoco-aggregate/." "${RUN_DIR}/build/jacoco-aggregate/" 2>/dev/null || true
   fi
   echo "==> copiar-relatorios-jacoco"
   echo "    OK — melhor esforço (não falha se algum módulo não tiver relatório)"
@@ -302,7 +302,7 @@ run_step "pit-domain" "yes" "mutation/pit.log" \
   ./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false
 
 if [[ -d "domain/target/pit-reports" ]]; then
-  cp -r domain/target/pit-reports/. "${RUN_DIR}/mutation/pit-reports/" 2>/dev/null || true
+  cp -R domain/target/pit-reports/. "${RUN_DIR}/mutation/pit-reports/" 2>/dev/null || true
 fi
 if [[ -f "${RUN_DIR}/mutation/pit-reports/mutations.xml" ]]; then
   python3 scripts/validate-report.py mutations \

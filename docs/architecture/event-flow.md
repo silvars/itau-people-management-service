@@ -111,6 +111,8 @@ flowchart TD
 | Retenção | tópico 7 dias; DLT 30 dias (proposta) |
 | Observabilidade | logs `event.consume_failed` (WARN, por tentativa), `event.dead_lettered` (ERROR) e `event.dead_letter_failed` (ERROR), com id, tipo, tópico, partição, *offset* e classe do erro — nunca o corpo (RN-11) |
 
+**Falha do próprio DLT (provada por execução, `EmployeeEventsDeadLetterFailureIT`, 2026-12-11):** o Spring chama `recoveryFailed` → `event.dead_letter_failed` (ERROR, sem corpo/PII); o offset **não** é confirmado, a mensagem é reentregue e os retries **recomeçam do zero**; só quando o DLT volta é que `event.dead_lettered` é registrado. O ciclo se repete enquanto o DLT estiver indisponível (a partição fica bloqueada, o que preserva a ordem).
+
 ### Reprocessamento a partir do DLT
 
 O DLT preserva tudo o que é preciso. Depois de corrigir a causa (por exemplo, o banco voltou):

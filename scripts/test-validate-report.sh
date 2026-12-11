@@ -20,7 +20,7 @@ passed=0
 failed=0
 
 new_run_dir() {
-  rm -rf "$WORK/run"
+  rm -rf "${WORK:?}/run"
   mkdir -p "$WORK/run"
   : >"$WORK/run/00-steps.tsv"
 }

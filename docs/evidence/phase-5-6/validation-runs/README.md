@@ -1,5 +1,7 @@
 # Execuções reais de validação (F56-07)
 
+> **Atualização (2026-12-11, rodada de execução):** existem agora **3 execuções distintas do Validation Kit `--full` com `overall_status: PASS`**, em `5f746ff` e árvore limpa, com manifest, passos, resumo e ambiente versionados em [kit-2026-12-11](kit-2026-12-11/) (`dependency-review` `NOTRUN` por desenho). O texto abaixo é o **registro anterior** (2026-12-10/11, execuções `INCOMPLETE` por ferramentas ausentes) e permanece como histórico; o resumo vigente está em [final-closure-report §0](../final-closure-report.md).
+
 > Registro de **três execuções reais**, todas **executadas pelo autor** na sua máquina; o agente só **leu** os artefatos resultantes (nenhum comando de build/teste/scanner foi executado por ele). Cada campo abaixo vem de `00-manifest.json`, `00-steps.tsv`, `00-summary.md`, `env/*.txt`, `build/verify.log`, `mutation/mutation-summary.txt`, `integration/*.log` ou de artefato de build local, conforme indicado; o que é **relato do autor** está marcado como tal. Onde um campo não está nos artefatos, está escrito "não comprovado".
 > **Nenhuma destas execuções é um `PASS` completo do Validation Kit** (§3). O resultado correto de cada uma está na coluna "Resultado".
 

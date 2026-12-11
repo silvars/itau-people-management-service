@@ -1,0 +1,20 @@
+--- Data/hora e SO ---
+Fri Dec 11 03:44:41 -03 2026
+Darwin <HOST> 25.6.0 Darwin Kernel Version 25.6.0: Fri Nov 20 16:07:39 PST 2026; root:xnu-12377.161.15.702.20~3/RELEASE_X86_64 x86_64
+
+--- Java ---
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode)
+
+--- Maven Wrapper ---
+Apache Maven 3.10.3 (4234abdc589185140e07bdddc1df8641e20288df)
+Maven home: <HOME>/.m2/wrapper/dists/apache-maven-3.10.3/13a69af3
+Java version: 21.0.13.1, vendor: Eclipse Adoptium, runtime: <HOME>/.sdkman/candidates/java/21.0.13.1+2-tem
+Default locale: pt_BR, platform encoding: UTF-8, time zone: America/Sao_Paulo
+OS name: "mac os x", version: "26.7.4", arch: "x86_64", family: "mac"
+
+--- Docker ---
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+docker daemon: acessível

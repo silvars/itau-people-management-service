@@ -12,6 +12,8 @@ people:
   outbox:
     relay:
       enabled: true
+    retention:
+      enabled: true
 
 logging:
   structured:

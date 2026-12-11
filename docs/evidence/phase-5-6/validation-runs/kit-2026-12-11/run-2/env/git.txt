@@ -1,0 +1,6 @@
+--- Branch e commit ---
+5f746ff92920e8a966a53f52c115118dfef72bcf
+
+--- Working tree (git status --porcelain) ---
+
+--- Alterações pendentes (git diff --stat; sem conteúdo de arquivo) ---

@@ -1,8 +1,41 @@
-# Fase 5.6 — relatório de fechamento (rodada de 2026-12-11, pós-merge da PR #28)
+# Fase 5.6 — relatório de fechamento (rodada de 2026-12-11, pós-merge da PR #28; **§0 = estado vigente, PR #30**)
 
+> **[Histórico — rodada documental pós-PR #28; vale a §0 onde divergir.]** A frase "o agente **não** executou …" abaixo descreve **aquela** rodada; na rodada da PR #30 o agente executou Maven, scanners, scripts e `gh` (§0).
+>
 > **Nada aqui é aprovação.** A Fase 5.6 **não é declarada concluída**: restam aceites humanos, uma prova empírica de bloqueio de CI e validações locais. Este relatório consolida só o que foi **lido, consultado em modo leitura ou editado em `docs/`**. O agente **não** executou Maven, Docker, testes, scripts do projeto, scanners, `gh api`, `curl`, `commit`, `push`, `tag`, PR, merge, rebase nem alterou rulesets. Relato do autor continua sendo relato (não virou evidência independente).
 
-## 1. SHA, branch e estado da PR
+## 0. Atualização final (2026-12-11, rodada de execução) — leia esta seção primeiro
+
+> **Fechamento técnico, não encerramento absoluto.** O que depende de aceite do autor está marcado `PENDING_HUMAN_APPROVAL`; nada foi aprovado em nome dele. As seções 1 em diante são o registro **anterior** (rodada só documental) e ficam como histórico onde divergem desta.
+
+**Base e evidências desta rodada.** PR [#30](https://github.com/silvars/itau-people-management-service/pull/30), branch `chore/phase-5-6-closure-evidence`, base `main@4cded67` (merge da PR #29). **CI da PR #30 em `a505c2c`** (`gh pr checks 30`, evento `pull_request`): `build-test`, `quality`, `mutation`, `clean-start`, `security`, `dependency-review` e SonarCloud = `pass` (os 5 primeiros são os obrigatórios do ruleset; `dependency-review` e SonarCloud **não** são obrigatórios). **Origem:** o comando local de cada execução abaixo foi rodado **pelo agente na máquina do autor** (não é relato do autor), exceto as 3 execuções do Kit, cujo executor **não** está registrado nos manifests (ambiente e commit estão). Validation Kit `--full` executado **3 vezes** em `5f746ff` com árvore limpa: [validation-runs/kit-2026-12-11](validation-runs/kit-2026-12-11/) (manifest, passos, resumo e ambiente de cada execução; **todas `PASS`, 17 etapas OK, `dependency-review` `NOTRUN` por desenho**, só roda no GitHub Actions). Outras execuções (comando → resultado): `./mvnw -B verify` → `BUILD SUCCESS`, 6 módulos; `python3 scripts/kit-lint.py` → OK; `scripts/test-kit-lint.sh` → 14/14; `scripts/test-validate-report.sh` → 16/16; ShellCheck 0.12.0 (`--severity=warning`, mesmos arquivos do CI) → 0 achados após correções; Trivy 0.77.0 fs (`HIGH,CRITICAL`, `--ignore-unfixed`) → 0; Gitleaks 8.30.1 em `git` → 3 achados **somente** em refs `refs/agents/*` locais (checkpoints de sessão de agente, fora de `main` e do que é empurrado), **nenhum** na `main`; Gitleaks `dir` → achados só em artefatos ignorados pelo Git (`target/`, `validation-logs/`: IDs de cluster/linhas de log).
+
+| Item | Classificação | Evidência / observação |
+|---|---|---|
+| F56-01 | `PENDING_HUMAN_APPROVAL` | 3 casos de [AI_USAGE §6.1](../../../AI_USAGE.md): prompts dos turnos citados **conferidos literalmente** contra o histórico local de sessões (uma divergência de 1 caractere em transcrição, corrigida). Seleção, intervenções e decisões não delegadas aguardam confirmação do autor; nada foi inventado |
+| F56-02 | `PENDING_HUMAN_APPROVAL` | [GT-1](golden-tasks/GT-1/README.md) (resultado negativo) **preservado**; não foi reauditado a fundo nesta rodada |
+| F56-03 | `DONE` | `EmployeeEventsDeadLetterFailureIT` (Kafka e PostgreSQL reais; broker pausado no instante em que o listener esgota as tentativas): o Spring invoca `recoveryFailed`, loga `event.dead_letter_failed` (ERROR, só nomes de classe, MDC), nenhum log do processo contém o corpo/PII, o offset não é confirmado, a mensagem é reentregue e vai ao DLT quando o broker volta. 1 teste, 0 falhas |
+| F56-04 | `DONE` | Regra, fixture e violação detectada preservadas; teste novo prova que a fixture **não** está nas classes de produção analisadas pela regra real e que ela segue sem violação. Coberto pelo `verify` e pelo Kit |
+| F56-05 | `DONE_WITH_LIMITATION` | `scripts/violation-injection.sh` roda VI-1/2/3 num **clone descartável** (working tree intocada, conferido): violação → exit 1; restauração → exit 0; commit, ambiente e exit codes em [violation-injection/run-2026-12-11](violation-injection/run-2026-12-11/). Limitação: só `metadata.txt` e `summary.tsv` foram versionados; os logs completos ficam locais |
+| F56-06 | `DONE_WITH_LIMITATION` | `scripts/ci-blocking-proof.sh` + [transcrição](ci-blocking-proof/proof-run1.md): em repositório **descartável** com o mesmo ruleset (5 checks, strict, PR obrigatória, sem bypass), PR com `quality` vermelho → **merge recusado (HTTP 405, "Required status check quality is failing")**; push direto, force push e deleção recusados; PR verde → `CLEAN`. A `main` real não foi alterada (só leitura do ruleset). Limitação: prova feita no clone do ruleset, não na `main` real; o repositório descartável foi **arquivado** e não apagado (falta o escopo `delete_repo`) |
+| F56-07 | `DONE` | 3 execuções distintas do Kit `--full` (stamps `20261211-034441-57396`, `-035148-60168`, `-035550-62207`), cada uma com manifest próprio, `5f746ff`, árvore limpa |
+| F56-08 | `DONE` | `main@4cded67` (merge da PR #29), [run 48725100241](https://github.com/silvars/itau-people-management-service/actions/runs/48725100241), `push`, 2026-12-11T06:01:48Z; `build-test`, `quality`, `mutation`, `clean-start`, `security` = `success` (`gh run view`). O CI da PR #30 em `a505c2c` passou (acima), mas é evento `pull_request`, **não** o `push` pós-merge na `main` |
+| F56-09 | `DONE_WITH_LIMITATION` | `overall_status: PASS` nas 3 execuções, sem alterar a regra de classificação. Limitação: `dependency-review` fica `NOTRUN` localmente (não obrigatório; roda na PR) |
+| F56-10 | `PENDING_EXTERNAL` | `kit-lint` OK e 14/14 localmente; o **carregamento real pelo Claude Code** continua sem evidência de execução |
+| F56-11 | `PENDING_HUMAN_APPROVAL` | ADR-0020 segue `Proposta` |
+| F56-12 | `PENDING_HUMAN_APPROVAL` | Divergências comprovadas corrigidas (retenção do Outbox em ADR-0006/spec/matriz; fluxo de `dead_letter_failed`); PRD/SPEC seguem "v0.2, aguardando revisão final" |
+| F56-13 | `DONE_WITH_LIMITATION` | Scanners executados (acima); [security-review](security-review.md) atualizada com riscos residuais para revisão humana. Limitação: ausência de findings **não** prova ausência de vulnerabilidades |
+| F56-14 | `PENDING_HUMAN_APPROVAL` | **A (ordem):** `OutboxRelayOrderingIT` **confirma o defeito** (com 2 relays e `SKIP LOCKED`, N+1 pode ser publicado antes de N, inclusive em falha+retry); testes `knownLimitation*` o caracterizam; **correção não escolhida** (advisory lock/serialização/relay único exigem ADR). **B (retenção, `DONE_WITH_LIMITATION`):** política já decidida (7 dias, lotes, só `PUBLISHED`) → `OutboxRetentionJob` + `OutboxRetentionIT` (PostgreSQL real, lotes, `PENDING`/`FAILED` preservados, 2 instâncias); **não coberto:** disparo pelo agendador, convivência com o relay ativo e execução no Compose. **C (`FAILED`):** [runbook](../../runbooks/outbox-failed-reprocessing.md) cujo SQL é extraído e executado por `OutboxFailedRequeueIT` (via JDBC; sem `psql`; **sem** registro de quem/quando); interface de tooling (opções A–D) aguarda decisão. **D:** garantias at-least-once, sem exactly-once e sem ordem global em [outbox-kafka-review](outbox-kafka-review.md) |
+| F56-15 | `DONE_WITH_LIMITATION` | Diagramas atualizados (limite de ordem, falha do DLT, retenção, reprocessamento manual de `FAILED`). Renderização no GitHub **não conferida**: o parser Mermaid aceitar a sintaxe **não** é validação visual (conferência humana na aba "Files" da PR) |
+| F56-16 | `PENDING_HUMAN_APPROVAL` | README e [defense-notes](../../engineering/defense-notes.md) atualizados; a fala e o aceite são do autor |
+
+**Decisões que dependem do autor:** (1) como tratar a ordem por agregado com mais de um relay (alternativas na revisão Outbox/Kafka; exige ADR); (2) interface de reprocessamento de `FAILED` (runbook atual ou tabela de auditoria); (3) ativar a retenção em outros perfis além de `docker`; (4) aprovar ADR-0020 e as demais `Proposta`; (5) revisar PRD/SPEC, AI_USAGE §6.1, GT-1, README e defense-notes; (6) apagar o repositório descartável de prova (`gh repo delete`, escopo `delete_repo`).
+
+---
+
+## 1. SHA, branch e estado da PR *(histórico — rodada pós-PR #28)*
+
+> As seções 1 em diante (inclusive a matriz da §2, com status `PARCIAL`/`PENDENTE`) são o **registro histórico** e **não** refletem o estado vigente da §0 onde divergem (ex.: F56-06, F56-07, F56-09, F56-14).
 
 | Item | Valor | Fonte |
 |---|---|---|
@@ -110,14 +143,16 @@ scripts/validate.sh --full        # continuará INCOMPLETE sem shellcheck/gitlea
 
 ## 10. Validações **não** executadas
 
+> **[Histórico — rodada pós-PR #28.]** Na rodada da PR #30 foram executados: Maven (`verify`), Docker/Compose (Kit), `scripts/*` (`kit-lint`, `validate.sh`, `test-validate-report.sh`), ShellCheck, Gitleaks, Trivy e a prova de bloqueio em repositório descartável (§0). **Continuam não executados/não comprovados:** a renderização visual dos diagramas no GitHub, o carregamento de skills no Claude Code e o teste de bloqueio por PR na `main` real.
+
 Maven (`verify`, testes, PIT, Spotless, ArchUnit), Docker/Compose, `scripts/*` (incluindo `kit-lint`, `validate.sh`, `smoke.sh`), ShellCheck, Gitleaks, Trivy, qualquer teste de bloqueio de PR, renderização Mermaid, carregamento de skills no Claude Code.
 
 ## 11. Riscos e limitações remanescentes
 
-- **Entrega:** *at-least-once*; sem exactly-once nem ordem global. **Ordem por agregado com ≥2 relays: janela de inversão plausível por leitura estática, não provada nem refutada.** Outbox cresce sem expurgo; `FAILED` sem reprocessamento operacional.
+- **Entrega:** *at-least-once*; sem exactly-once nem ordem global. **[Histórico — superado pela §0 e outbox-kafka-review §6]** A ordem por agregado com ≥2 relays foi confirmada como defeito por teste; a retenção foi implementada com limitações; o reprocessamento de `FAILED` continua manual, sem auditoria de quem/quando.
 - **CI:** checks obrigatórios configurados ≠ bloqueio demonstrado; `dependency-review` e SonarCloud não obrigatórios; 0 aprovações exigidas.
 - **Evidência local não versionada** (logs, `verify`); relatos do autor não são evidência independente.
-- **Validation Kit:** `INCOMPLETE` nas execuções locais; o CI executou **verificações individuais** equivalentes (ShellCheck, Gitleaks, Trivy), mas **não** o Kit completo como execução única — são evidências diferentes e não há `PASS` do Kit.
+- **Validation Kit:** **[superado por §0: 3 execuções `PASS`]** `INCOMPLETE` nas execuções locais da rodada anterior; o CI executou **verificações individuais** equivalentes (ShellCheck, Gitleaks, Trivy), mas **não** o Kit completo como execução única — são evidências diferentes e não há `PASS` do Kit.
 - **GT-2:** contrato de logging dos métodos exercitados, não falha real de DLT; PII só do e-mail sintético. **ADR-0020 e demais ADRs `Proposta`; PRD/SPEC aguardam revisão final.**
 - **Segurança:** sem autenticação/autorização (decisão documentada), sem TLS/CORS/headers, Swagger em todos os perfis, Kafka `PLAINTEXT` no compose — **riscos não aceitos em nome do autor**; sem declaração de segurança abrangente.
 - **Skills:** efeito no Claude Code não validado; independência das GT parcial.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.EvaluationResult;
 import org.junit.jupiter.api.Test;
 
@@ -35,5 +36,23 @@ class ModuleIsolationRuleProofTest {
     assertThat(result.getFailureReport().getDetails())
         .anySatisfy(
             detail -> assertThat(detail).contains("OrganizationModuleIsolationViolationFixture"));
+  }
+
+  @Test
+  void theViolationFixtureIsNotPartOfTheProductionClassesTheRealRuleAnalyzes() {
+    JavaClasses production =
+        new ClassFileImporter()
+            .withImportOption(new ImportOption.DoNotIncludeTests())
+            .importPackages(Packages.BASE);
+
+    assertThat(production.stream().map(javaClass -> javaClass.getName()))
+        .as("fixture só existe em src/test/java; a regra de produção não pode enxergá-la")
+        .noneMatch(name -> name.contains("ViolationFixture"));
+    assertThat(
+            ModuleIsolationRulesTest.organizationDoesNotDependOnEmployee
+                .evaluate(production)
+                .hasViolation())
+        .as("a regra real segue sem violação nas classes de produção")
+        .isFalse();
   }
 }
