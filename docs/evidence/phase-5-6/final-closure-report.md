@@ -15,7 +15,7 @@
 | CI pós-merge (`main@d8e7803`) | [run 48720300161](https://github.com/silvars/itau-people-management-service/actions/runs/48720300161), `push`, 5 jobs `success`; passos: `kit-lint`, `Testes do kit-lint`, testes do Validation Kit, ShellCheck, Spotless, Gitleaks (push), Trivy FS e Trivy image, Verify (testes + Spotless + JaCoCo G1–G3), PIT, Clean Start — todos `success` (conclusões de passo; **logs não lidos**) | `gh run view 48720300161 --json jobs` |
 | PRs abertas | nenhuma | `gh pr list --state open` |
 
-**Atenção operacional:** a branch `chore/phase-5-6-final-closure` parte de `3dc6603`, **anterior** ao merge. Para entrar na `main` ela precisa ser reconstruída sobre `origin/main` (`d8e7803`). O agente não executa `fetch`/`rebase`/`merge`; os arquivos de `docs/` alterados aqui não coincidem com os arquivos de `scripts/`/`ci.yml` alterados pelos três commits novos, então o conflito é improvável, mas **não foi verificado**.
+**Atenção operacional (estado original; superado — ver §12):** a branch `chore/phase-5-6-final-closure` partia de `3dc6603`, **anterior** ao merge da PR #28, e estava 4 commits atrás de `origin/main` (`d8e7803`). Ela **já foi atualizada por merge** com `origin/main` (merge commit `cd2ff2978e7f9a22738ee27fd980ce2bbb47d883`, executado pelo autor; o agente não executa merge) e **não** precisa mais ser reconstruída. Os arquivos de `docs/` alterados aqui não coincidem com os de `scripts/`/`ci.yml` trazidos pelos três commits novos, e o merge integrou sem alterar documentos.
 
 ## 2. Matriz F56-01 a F56-16
 
@@ -72,7 +72,7 @@ Para dar rastreabilidade sem versionar logs (não usar `git add -f`, que é proi
 
 | # | Operação | Por que é necessária | Risco / resultado esperado |
 |---|---|---|---|
-| A1 | `commit`, `push` e PR da branch `chore/phase-5-6-final-closure` (e reconstruí-la sobre `origin/main@d8e7803`) | Entregar estas atualizações de `docs/` | Baixo (só Markdown e uma nota Mermaid); CI deve passar; confirmar `gh pr checks` e Sonar antes do merge (`AGENTS.md` L9). **Merge: só o autor** |
+| A1 | PR da branch `chore/phase-5-6-final-closure` (o `commit` e o `push` já foram feitos por instrução do autor; a branch **já está atualizada por merge** com `origin/main` — merge commit `cd2ff2978e7f9a22738ee27fd980ce2bbb47d883` — e **não** precisa ser reconstruída) | Entregar estas atualizações de `docs/` | Baixo (só Markdown e uma nota Mermaid); CI deve passar; confirmar `gh pr checks` e Sonar antes do merge (`AGENTS.md` L9). **Merge: só o autor** |
 | A2 | PR descartável com check vermelho ([ci-blocking-evidence §7](ci-blocking-evidence.md)) | Única prova empírica de bloqueio (F56-06) | Branch descartável; esperado: merge bloqueado por `quality`/`build-test`; fechar sem merge |
 | A3 | Instalar ShellCheck, Gitleaks e Trivy (`brew install …`, `ask`) e rodar `scripts/validate.sh --full` | Obter um `PASS` local do Kit (F56-07/09), se o autor não aceitar o CI como equivalente | Instalação de ferramentas na máquina do autor; o resultado correto continua `INCOMPLETE` sem elas |
 | A4 | Editar `docs/adr/0006-transactional-outbox.md` e/ou ADR-0020 (guarda `ask`) | ADR-0006 diz "resolvido" para a retenção, mas o job não existe; ADR-0020 sem critérios explícitos de 406/413 | Só redação; **não** muda o status `Proposta` |
@@ -82,8 +82,8 @@ Para dar rastreabilidade sem versionar logs (não usar `git add -f`, que é proi
 ## 7. Comandos exatos para o autor (nenhum foi executado pelo agente)
 
 ```bash
-# 1) Trazer esta branch para cima da main (merge/rebase são do autor)
-git fetch origin && git rebase origin/main            # ou: git merge origin/main (conflitos improváveis)
+# 1) (JÁ REALIZADO pelo autor) Atualizar a branch com a main: `git merge origin/main` → merge commit cd2ff2978e7f9a22738ee27fd980ce2bbb47d883.
+#    O comando `git rebase origin/main` NÃO foi usado e não é mais necessário (rebase exigiria force push).
 
 # 2) Rastreabilidade dos logs de Violation Injection (não versionar os logs)
 shasum -a 256 validation-logs/violation-injection/*.log
@@ -126,7 +126,8 @@ Maven (`verify`, testes, PIT, Spotless, ArchUnit), Docker/Compose, `scripts/*` (
 ## 12. Atualização posterior (2026-12-11, depois do commit e do push)
 
 - **Commit e push:** as alterações deste relatório foram commitadas como `3e7f408` (`docs(phase-5.6): relatório de fechamento pós-merge da PR #28`) na branch `chore/phase-5-6-final-closure`, e a branch foi enviada a `origin` (branch nova, sem force push). O `commit` e o `push` foram feitos **por instrução explícita do autor** para cada operação (o autor confirmou cada uma).
-- **PR:** **ainda não foi criada.** O autor foi consultado e respondeu que não queria abri-la naquele momento. Nada foi mergeado.
+- **PR (à época do commit `3e7f408`):** **ainda não havia sido criada**; o autor foi consultado e respondeu que não queria abri-la naquele momento. Depois disso a PR #29 foi aberta (ver o item "PR e CI do novo HEAD" abaixo). Nada foi mergeado por este agente.
 - **CI do commit `3e7f408`:** **não validado.** O workflow `CI` só dispara em `pull_request` para `main` e em `push` na `main` (`.github/workflows/ci.yml`), e `gh run list --branch chore/phase-5-6-final-closure` não retornou runs. O CI verde conhecido continua sendo o da `main@d8e7803` (run 48720300161), que **não** inclui este commit.
-- **Atualização sobre `origin/main`:** a branch continua **precisando ser atualizada sobre `origin/main`**. Depois do `git fetch`, ela está **4 commits atrás** (`2a8c9c5`, `695bbf7`, `854fba9` e o merge `d8e7803`), que alteram `scripts/` e o CI. Uma simulação de merge com `git merge-tree` (sem alterar a árvore) não apontou conflito, mas isso **não** substitui a atualização real nem a execução do CI. Rebase e merge são do autor (rebase exigiria force push, negado a este agente).
+- **Atualização sobre `origin/main` (corrigido):** a branch **já está atualizada por merge** com `origin/main`, sem reescrever o histórico anterior: merge commit **`cd2ff2978e7f9a22738ee27fd980ce2bbb47d883`** (pais `80c09aa` e `d8e7803`; "Merge remote-tracking branch 'origin/main' into chore/phase-5-6-final-closure"), feito pelo autor em 2026-12-11 02:50:23 -03 e já enviado ao remoto. Verificação por leitura (`git rev-list --left-right --count origin/main...HEAD` = `0 4`): **0 commits atrás e 4 à frente** de `origin/main` — `3e7f408`, `db042fc`, `80c09aa` e `cd2ff29`. O merge trouxe `.github/workflows/ci.yml`, `scripts/test-validate-report.sh` e `scripts/validate-report.py` (os 3 commits `2a8c9c5`, `695bbf7`, `854fba9` da PR #28). Antes do merge a branch estava 4 commits atrás; não houve rebase nem force push.
+- **PR e CI do novo HEAD (`cd2ff29`):** consulta somente leitura (`gh pr list`/`gh run list`) mostra a **PR #29** aberta em 2026-12-11T05:53:08Z (**não criada por este agente**) e, para o head `cd2ff29`, o workflow `Dependency Review` `success` e o workflow `CI` **`in_progress`** no momento da consulta. **O CI do novo HEAD não terminou:** não há resultado de CI para `cd2ff29` e **nada aqui afirma que ele passou**; o CI verde conhecido continua sendo o da `main@d8e7803` (run 48720300161), que não inclui os commits desta branch.
 - **Estado inalterado:** a classificação da matriz do §2 não muda por causa do commit e do push; F56-09 segue `PENDENTE DE VALIDAÇÃO` e não há `PASS` do Validation Kit.
