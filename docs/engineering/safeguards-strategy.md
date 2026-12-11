@@ -70,6 +70,8 @@ Para cada regra relevante, um commit descartável (em branch `violation/…`, **
 
 Resultado de cada tentativa registrado (link da execução do CI) em `docs/ai-sessions/evals/`. **Só afirmar que a regra funciona depois disso.**
 
+> **Atualização (Fase 5.6, 2026-12-10):** a especificação da 5.6 define a evidência da *violation injection* em `docs/evidence/phase-5-6/violation-injection/` (por violação: objetivo, alteração temporária, gate, trecho do log, exit code, restauração e validação posterior), com **≥3 violações** em ambiente isolado, **executadas pelo autor**; o local `docs/ai-sessions/evals/` acima não foi criado. Violações pontuais anteriores (ArchUnit, G1–G3, Spotless, migrations) estão em [quality-gates §6](quality-gates.md) — **não** substituem esta prova sistemática, que segue **pendente**.
+
 ## 5. Quando uma salvaguarda gera falso positivo
 
 Exceção exige: comentário justificando + issue/ADR + revisão humana. Exceções silenciosas (`@SuppressWarnings` genérico, `excludes` amplos) são proibidas e tratadas como violação na revisão.

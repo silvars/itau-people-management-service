@@ -55,7 +55,7 @@ make test          # = ./mvnw verify: tudo, inclusive gates (exige Docker)
 ## 5. Limitações (o que isto não garante)
 
 - **`-DskipTests` desliga os gates de cobertura por módulo:** sem `jacoco.exec` o `check` do JaCoCo é pulado ("Skipping JaCoCo execution due to missing execution data file", verificado). O CI não usa skip.
-- Cobertura mede execução, não qualidade dos asserts (PIT, informativo até a Fase 5, cobre isso no `domain`).
+- Cobertura mede execução, não qualidade dos asserts (o PIT do `domain` cobre isso: limiar bloqueante 90% no job `mutation` desde a Fase 5.4).
 - Spotless cobre **apenas Java**; SQL, YAML e Markdown não são formatados.
 - O estilo adotado reformatou 25 arquivos num commit `style:` isolado. Se o PR for integrado por *squash*, esse commit deixa de existir no histórico da `main` (o isolamento só se preserva com *merge commit* ou *rebase*). Não foi criado `.git-blame-ignore-revs` (o hash não é estável sob squash).
 - O check de migrations compara o **índice** (commitado + staged) com o ancestral comum da base. Alterações só no disco, sem `git add`, não são avaliadas (não entram no commit). Migrations já em `main` são imutáveis, mas uma migration nova ruim só é pega na revisão.
@@ -104,4 +104,4 @@ O PR #10 foi mergeado em 2026-12-08 às 23:32:46 (merge commit `5246c19`).
 
 ## 7. Fora desta fatia (pendente)
 
-Segurança no CI (gitleaks, dependency-review, Trivy; verificação do [plano §0.11](phase-3-plan.md)), `clean-start` no CI, job de PIT (informativo), Dependabot, PR template e `CODEOWNERS`.
+Segurança no CI, `clean-start` no CI, job de PIT e Dependabot **foram implementados nas Fases 5.4/5.5** (ver §2). **Ainda pendentes:** PR template, `CODEOWNERS` e a **proteção da `main` com checks obrigatórios** — verificada em 2026-12-10 por `gh api` (`branches/main/protection` → 404 "Branch not protected"; `rulesets` → `[]`): os checks rodam e passam, mas **nenhum é exigido para merge** (lacuna B-02 da Fase 5.6; configuração é do autor, na UI). Proposta em [ci-blocking-evidence](../evidence/phase-5-6/ci-blocking-evidence.md).

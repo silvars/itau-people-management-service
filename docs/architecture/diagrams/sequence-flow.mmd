@@ -1,0 +1,72 @@
+%% Fluxo real: POST /employees (e DELETE /employees/{id}) -> Outbox -> Relay -> Kafka -> Consumidor -> employee_events
+%% Nomes de classe e métodos conforme o código (ver docs/architecture/diagrams/README.md para fontes e simplificações).
+sequenceDiagram
+    autonumber
+    actor C as Cliente HTTP
+    participant F as CorrelationIdFilter + RequestBodySizeLimitInterceptor (interfaces)
+    participant EC as EmployeeController (interfaces)
+    participant TX as Advisor transacional + UseCaseLoggingInterceptor (infrastructure)
+    participant UC as CreateEmployee / DeactivateEmployee (application)
+    participant D as Employee / EmployeeHiringService (domain)
+    participant R as EmployeeRepository -> JpaEmployeeRepository
+    participant P as DomainEventPublisher -> OutboxDomainEventPublisher
+    participant DB as PostgreSQL (employees, outbox_events, employee_events)
+    participant RL as OutboxRelay (@Scheduled)
+    participant K as KafkaMessagePublisher -> topico people.employee-events.v1
+    participant L as EmployeeEventsKafkaListener -> EmployeeEventConsumer
+    participant H as RecordEmployeeHistory -> JdbcEmployeeHistoryRepository
+    participant DLT as DefaultErrorHandler -> people.employee-events.v1.dlt
+
+    C->>F: POST /employees (API-Version, X-Correlation-ID opcional)
+    F->>F: valida Content-Length <= 1 MiB (413 se maior), le ou gera X-Correlation-ID e poe no MDC
+    F->>EC: requisicao
+    EC->>TX: CreateEmployee.execute(command)
+
+    rect rgb(235, 245, 235)
+    Note over TX,DB: UMA transacao PostgreSQL (fronteira do caso de uso, ADR-0015)
+    TX->>UC: execute(command)
+    UC->>D: hiring.hire(...) valida e cria o agregado (registra EmployeeCreatedEvent)
+    UC->>R: employees.save(employee)
+    R->>DB: INSERT employees
+    UC->>D: employee.pullDomainEvents()
+    UC->>P: eventPublisher.publish(event)
+    P->>DB: saveAndFlush outbox_events (status PENDING, correlation_id do MDC)
+    TX->>DB: COMMIT (employees + outbox_events juntos, excecao => rollback dos dois)
+    end
+
+    UC-->>EC: EmployeeView
+    EC-->>C: 201 + X-Correlation-ID
+
+    Note over RL,K: Assincrono, fora da requisicao HTTP, transacao propria do relay (TransactionTemplate)
+    loop a cada people.outbox.relay.fixed-delay-ms (500 ms)
+        RL->>DB: SELECT PENDING ORDER BY seq LIMIT batch FOR UPDATE SKIP LOCKED
+        RL->>K: MessagePublisher.publish(OutboundMessage) chave=aggregateId, header correlation-id
+        K-->>RL: ack (acks=all, produtor idempotente, espera sincrona)
+        alt ack recebido
+            RL->>DB: marca PUBLISHED
+        else falha de publicacao
+            RL->>DB: attempts++ (PENDING, FAILED ao atingir max-attempts=5), eventos posteriores do mesmo agregado adiados
+        else broker indisponivel (BrokerUnavailableException)
+            RL->>DB: registra erro SEM consumir tentativa e interrompe o lote
+        end
+    end
+    Note over RL,K: Janela conhecida: queda entre o ack do Kafka e o UPDATE PUBLISHED => reenvio (at-least-once)
+
+    K->>L: registro (chave=employeeId, header correlation-id)
+    L->>L: CorrelationScope.open(header) -> MDC
+    L->>H: EmployeeEventConsumer.consume(json) -> RecordEmployeeHistory.execute
+    H->>DB: INSERT employee_events ... ON CONFLICT DO NOTHING (UNIQUE event_id)
+    alt 1 linha inserida
+        H-->>L: RECORDED (log event.recorded)
+    else 0 linhas (duplicata)
+        H-->>L: DUPLICATE_IGNORED (log event.duplicate_ignored)
+    end
+    L->>K: acknowledgment.acknowledge() (so apos o retorno do consumo)
+
+    alt erro nao recuperavel (MalformedEventException / UnsupportedEventException)
+        L->>DLT: publica no DLT na 1a falha (mesma particao, headers originais + kafka_dlt-*)
+    else erro recuperavel (ex.: banco fora)
+        L->>L: backoff exponencial 1s x2, teto 15s, 4 retries (5 entregas)
+        L->>DLT: esgotadas as tentativas => DLT (log event.dead_lettered), ack so apos publicar no DLT
+    end
+    Note over DLT: Reprocessamento: procedimento manual documentado (republicar o corpo no topico original), sem ferramenta automatica

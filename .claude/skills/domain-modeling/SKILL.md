@@ -2,13 +2,13 @@
 name: domain-modeling
 description: Modela e altera o domínio Java puro do People Management Service (módulo `domain`) — agregados, value objects, invariantes, serviços de domínio, exceções de negócio e seus testes unitários. Use ao criar ou mudar uma regra de negócio, um VO, um agregado, uma exceção de domínio ou a porta de repositório de um agregado. Não use para caso de uso, transação ou tradução de erro (`application-use-cases`), nem para JPA/SQL (`persistence-and-migrations`).
 metadata:
-  version: "1"
+  version: "2"
   owner: engineering
 ---
 
 # domain-modeling — domínio puro e determinístico
 
-Problema: regra de negócio espalhada em controller/caso de uso, modelo anêmico, domínio acoplado a framework, relógio e UUID globais. Decisões: ADR-0002 (itens 3, 4 e 6) e ADR-0017, ambas `Proposta` — cite, não trate como aceitas. Hoje só existe o módulo `organization` (agregado `Department`): os padrões abaixo vêm **dele**, não de um catálogo genérico de DDD.
+Problema: regra de negócio espalhada em controller/caso de uso, modelo anêmico, domínio acoplado a framework, relógio e UUID globais. Decisões: ADR-0002 (itens 3, 4 e 6) e ADR-0017, ambas `Proposta` — cite, não trate como aceitas. Hoje existem os módulos `organization` (`Department`, `Position`) e `employee` (`Employee`, `EmployeeHiringService`, `Email`, `PersonName`, `EmployeeCreatedEvent`, `EmployeeStatusChangedEvent`): os padrões abaixo vêm **deles**, não de um catálogo genérico de DDD (os exemplos usam `Department` por ser o mais simples; `Employee` acrescenta eventos de domínio via `pullDomainEvents()`).
 
 ## Quando aplicar
 - Nova invariante, VO, agregado, exceção de negócio, serviço de domínio ou porta de repositório.
@@ -34,7 +34,7 @@ export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
 ./mvnw -pl domain verify                       # testes + gate G1 (>= 90% linhas / 80% ramos)
 ./mvnw -pl app -am test                        # ArchUnit: domainIsFrameworkFree, domainThrowablesAreUnchecked
 grep -rnE "Instant\.now|UUID\.randomUUID|LocalDate(Time)?\.now" domain/src/main   # sem saída = ok (não há regra ArchUnit para isto)
-./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage   # PIT, sob demanda, só relatório
+./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false   # PIT: falha abaixo de mutationThreshold=90 (domain/pom.xml); roda também no job `mutation` do CI
 ```
 G1 e ArchUnit **não** provam que a regra de negócio está certa; só os testes do comportamento provam.
 

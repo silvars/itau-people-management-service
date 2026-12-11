@@ -2,7 +2,7 @@
 name: application-use-cases
 description: Cria ou altera casos de uso do People Management Service (módulo `application`, Java puro) — comandos, views, marcador de transação `CommandUseCase`/`QueryUseCase`, portas de aplicação, tradução de exceções de domínio em erros estáveis, e seus testes com fakes. Use ao adicionar um caso de uso, mudar a fronteira transacional, mapear um novo erro de negócio ou quando falhar `useCases*`/`executeDoesNotDeclareCheckedExceptions` no ArchUnit. Não use para regra de negócio (`domain-modeling`), SQL/JPA ou resposta HTTP.
 metadata:
-  version: "1"
+  version: "2"
   owner: engineering
 ---
 
@@ -27,7 +27,7 @@ Problema: lógica de negócio no controller, transação declarada com `@Transac
 9. **Testes com fakes das portas, não mocks de interação** (ADR-0010): `CreateDepartmentTest` com `InMemoryDepartmentRepository`; o tradutor tem teste próprio (`OrganizationErrorsTest`).
 
 ## Proibido
-Importar Spring/Jakarta/JPA/web/Kafka; `@Transactional`; classe `final` ou abstrata; mais de um marcador; chamar outro caso de uso; devolver tipo de `domain`; decidir status HTTP; publicar direto em broker (evento é Fase 4).
+Importar Spring/Jakarta/JPA/web/Kafka; `@Transactional`; classe `final` ou abstrata; mais de um marcador; chamar outro caso de uso; devolver tipo de `domain`; decidir status HTTP; publicar direto em broker (o evento sai por `DomainEventPublisher`, que grava no Outbox; ver `event-driven-outbox`).
 
 ## Como validar
 ```bash

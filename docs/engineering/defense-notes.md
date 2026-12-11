@@ -1,0 +1,86 @@
+# Roteiro de defesa técnica (Fase 5.6, C-04)
+
+> Respostas **preparadas a partir de evidência já no repositório**. Quando uma evidência ainda não existe (Golden Tasks, Violation Injection, branch protection), o roteiro diz isso — **não** responda como se existisse. Cada cenário: pergunta provável → resposta estruturada → o que mostrar → evidência → o que reconhecer.
+> Preparado pelo agente a partir de leitura; **a fala é do autor**. Os números citados têm fonte (link ou arquivo).
+
+## Cenário 1 — Arquitetura hexagonal, módulos e direção das dependências
+
+**Pergunta provável:** "Como você garante que o domínio não depende de framework e que a camada REST não conhece o domínio?"
+
+**Resposta estruturada**
+1. Cinco módulos Maven: `domain` (Java puro) ← `application` (casos de uso, sem Spring) ← `infrastructure` (JPA, Flyway, Kafka, transação) e `interfaces` (REST) ← `app` (composição).
+2. A regra não é convenção: é **imposta** por duas camadas — Maven Enforcer (`bannedDependencies` em `domain`/`application`) e ArchUnit (`LayerRulesTest`, `FrameworkIsolationRulesTest`, `DesignConventionsRulesTest`, `ModuleIsolationRulesTest`).
+3. Portas: repositórios de agregado são interfaces em `domain`; portas de aplicação (`DomainEventPublisher`, `IdGenerator`, `EmployeeHistoryRepository`) em `application`; adaptadores em `infrastructure`.
+4. A transação é de `infrastructure` (marcadores `CommandUseCase`/`QueryUseCase` + advisor), não `@Transactional` em `application` (ADR-0015).
+5. `interfaces` só importa `application`; erros chegam traduzidos (ADR-0017).
+
+**Mostrar:** [module-dependencies.mmd](../architecture/diagrams/module-dependencies.mmd); `app/src/test/java/br/com/itau/people/architecture/LayerRulesTest.java`; `pom.xml` de `interfaces` (sem `people-domain`).
+**Evidência:** regras ArchUnit no job `build-test`; violação controlada das 18 regras iniciais registrada em [AI_USAGE §7](../../AI_USAGE.md) ("Fatia 3.1: 18 de 18 falharam"); Violation Injection **final da 5.6: pendente**.
+**Reconhecer:** ADRs estão `Proposta` (não aprovadas formalmente); a regra `organizationDoesNotDependOnEmployee` ainda não tem violação controlada registrada ([skills-review](../evidence/phase-5-6/skills-review.md) §2 item 8); ArchUnit prova as regras codificadas, não que o desenho é bom.
+
+## Cenário 2 — Consistência transacional e o problema que o Outbox resolve
+
+**Pergunta provável:** "Por que não publicar no Kafka direto do caso de uso?"
+
+**Resposta estruturada**
+1. Problema: dupla escrita (banco + broker) sem transação distribuída — ou perde evento, ou publica evento de algo que sofreu rollback.
+2. Solução: o caso de uso grava o colaborador e a linha em `outbox_events` **na mesma transação** (`CreateEmployee.execute`: `save` → `pullDomainEvents()` → `DomainEventPublisher.publish` → `OutboxDomainEventPublisher`). Falha na escrita do Outbox derruba o colaborador também.
+3. A publicação é assíncrona, depois do commit, pelo relay (polling com `SELECT … FOR UPDATE SKIP LOCKED`); se o broker cai, o evento fica `PENDING` e a API continua gravando.
+4. Custo aceito: latência de até um intervalo de polling, duplicatas possíveis (tratadas no consumidor), tabela que cresce.
+
+**Mostrar:** [sequence-flow.mmd](../architecture/diagrams/sequence-flow.mmd) (retângulo verde = uma transação); `CreateEmployee.java`, `OutboxDomainEventPublisher.java`.
+**Evidência (testes que existem; rodam no `build-test` do CI):** `OutboxAtomicityFailureIT#aFailureWhileWritingTheOutboxRollsBackTheEmployeeToo`, `OutboxToKafkaFlowIT#whileTheBrokerIsDownTheApiKeepsWorkingAndTheEventIsDeliveredAfterItRecovers`. Detalhe: [outbox-kafka-review](../evidence/phase-5-6/outbox-kafka-review.md) §2 cenários 1 e 4.
+**Reconhecer:** não há transação distribuída; não existe rotina de limpeza do Outbox (inferência, busca limitada).
+
+## Cenário 3 — Relay, Kafka, consumidores, idempotência, retry e DLT
+
+**Pergunta provável:** "É exactly-once? E se o consumidor receber duas vezes? E a ordem?"
+
+**Resposta estruturada**
+1. **Não é exactly-once.** É *at-least-once* do relay ao Kafka (`acks=all`, produtor idempotente, ack síncrono, `PUBLISHED` só depois do ack): uma queda entre o ack e o `UPDATE` reenvia.
+2. O consumidor é **idempotente**: `employee_events.event_id` é `UNIQUE` e o `INSERT … ON CONFLICT DO NOTHING` devolve `RECORDED` ou `DUPLICATE_IGNORED`; o `ack` ao Kafka só depois do processamento.
+3. Falhas: não recuperáveis (`MalformedEventException`, `UnsupportedEventException`) vão ao DLT na 1ª; recuperáveis têm 4 retries com backoff exponencial (1 s × 2, teto 15 s) e depois DLT (`people.employee-events.v1.dlt`). No relay, broker indisponível **não** consome tentativa; recusa da mensagem faz `attempts++` até `FAILED` (5).
+4. Ordem: chave Kafka = `aggregateId` ⇒ ordem **por agregado**; **não há ordem global**.
+5. Replay do DLT: manual (republicar o corpo no tópico original), exercitado em teste.
+
+**Mostrar:** `OutboxRelay.java`, `KafkaMessagingConfiguration.java`, `JdbcEmployeeHistoryRepository.java`, [event-flow.md](../architecture/event-flow.md).
+**Evidência:** `EmployeeEventsConsumerIT` (`aRedeliveredMessageProducesASingleHistoryRow`, `concurrentAttemptsToRecordTheSameEventIdResultInExactlyOneRowInPostgres`, `exhaustedRetriesOfARecoverableFailureGoToTheDeadLetterTopic`, `aDeadLetteredMessageCanBeReprocessedAfterTheCauseIsFixed`), `OutboxRelayIT`, `CorrelationFlowIT`.
+**Reconhecer (riscos residuais, da [revisão](../evidence/phase-5-6/outbox-kafka-review.md)):** com ≥2 instâncias do relay a ordem por agregado **não está provada** por teste (hipótese); linhas `FAILED` do Outbox não têm reprocessamento automático; sem métricas de fluxo nem alerta de DLT; sem ferramenta de replay.
+
+## Cenário 4 — Qualidade, mutation testing, Violation Injection e CI bloqueante
+
+**Pergunta provável:** "Como você sabe que seus testes e gates funcionam? O CI realmente impede código ruim?"
+
+**Resposta estruturada**
+1. Camadas: Spotless, G1/G2/G3 de cobertura, ArchUnit, ITs com PostgreSQL e Kafka reais, migrations imutáveis, ShellCheck, `kit-lint`.
+2. Cobertura mede execução, não asserts ⇒ **PIT no `domain`**: 94,57% na 1ª medição, 4 lacunas reais corrigidas, limiar bloqueante 90%; 97,67% (126/129) no CI, com 3 sobreviventes equivalentes (`hashCode`) justificados.
+3. Segurança no CI: Gitleaks, Trivy FS/imagem, Dependency Review, Dependabot.
+4. O CI **detectou** problemas reais: CVEs HIGH em `lz4-java`/`snappy-java`/glibc e uma misconfiguration na PR #24 — corrigidos até ficar verde.
+5. **Violation Injection:** a prova sistemática (≥3 violações, log, exit code, restauração) é **pendente nesta fase**; antes houve violações controladas pontuais (ArchUnit 18/18, G1–G3, Spotless, migrations) registradas em [quality-gates §6](quality-gates.md).
+
+**Mostrar:** `.github/workflows/ci.yml`; [quality-gates](quality-gates.md); [ci-blocking-evidence](../evidence/phase-5-6/ci-blocking-evidence.md).
+**Evidência:** runs [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) (PR #24 verde), [48685472492](https://github.com/silvars/itau-people-management-service/actions/runs/48685472492) (`main@3e164a7` verde), [48677624093](https://github.com/silvars/itau-people-management-service/actions/runs/48677624093) e [48680979159](https://github.com/silvars/itau-people-management-service/actions/runs/48680979159) (falhas reais detectadas).
+**Reconhecer (importante):** o CI **detecta**, mas **não bloqueia o merge**: a `main` não tem branch protection/ruleset — a PR #25 foi mergeada com o check `mutation` vermelho (falha de download do Maven Wrapper). Proposta de configuração pronta, aguardando decisão do autor. Violation Injection final, Golden Tasks e validação final reproduzível: pendentes.
+
+## Cenário 5 — Engenharia assistida por IA, AI_USAGE, Golden Tasks, skills e intervenções humanas
+
+**Pergunta provável:** "O que a IA fez, o que você decidiu, e como prova que outro agente consegue evoluir o projeto?"
+
+**Resposta estruturada**
+1. Divisão: o agente levantou, implementou e testou; o autor decidiu arquitetura (ex.: ADR-0015, não `@Transactional` em `application`), escopo, segurança/permissões (agente **não** faz `merge`, `commit`/`push`/PR só sob instrução explícita) e aceitou/rejeitou propostas. Registro factual: [AI_USAGE.md](../../AI_USAGE.md) (12 intervenções documentadas, §4; decisões não delegadas, §8).
+2. Falhas reais viraram teste/regra antes de virar texto (ADR-0012): ex.: gap A2 (tentativa com `@Version` falhou por *rollback-only*, registrada na [ADR-0020](../adr/0020-phase-5-quality-hardening-fixes.md)); flaky de CI por `@Scheduled` (L22 em [clean-code-lessons](clean-code-lessons.md)).
+3. Kit: 9 skills + `kit-lint` no CI; revisadas contra o código na 5.6 ([skills-review](../evidence/phase-5-6/skills-review.md)), com CHANGELOG e evidência por alteração.
+4. Prova de evolução por terceiro: **Golden Tasks GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura)** — definidas pela especificação da 5.6; **ainda não executadas**.
+
+**Mostrar:** `AGENTS.md`, `.claude/settings.json`, `docs/agent-kit/README.md`, [AI_USAGE.md](../../AI_USAGE.md) §4 e §8, [candidatos de casos reais](../evidence/phase-5-6/ai-usage/candidates.md) (a confirmar pelo autor).
+**Evidência:** `kit-lint` no CI; CHANGELOG das skills; notas em `docs/ai-sessions/`.
+**Reconhecer:** os dois prompts bem-sucedidos e o malsucedido exigidos em A-01 **ainda não estão no `AI_USAGE.md`** (candidatos aguardam sua confirmação); as skills **nunca foram carregadas/testadas no Claude Code** e o efeito das permissões é **não validado**; sem prova de uso por agente independente até as Golden Tasks.
+
+## Perguntas-relâmpago (respostas curtas)
+
+| Pergunta | Resposta honesta |
+|---|---|
+| Autenticação? | Fora de escopo por decisão documentada (PRD, ADR-0009); risco residual alto se exposto sem gateway — [security-review](../evidence/phase-5-6/security-review.md) |
+| Por que H2 no modo local? | Demonstração sem Docker; **não** prova concorrência/Outbox/Kafka (ADR-0016) |
+| As ADRs estão aceitas? | Não: todas `Proposta`; critérios de aceite da ADR-0020 estão na própria ADR |
+| O CI está 100% verde? | `main@3e164a7` e `main@3f84798` verdes nos runs citados; "100% verde no commit final desta fase" **ainda não verificado** |

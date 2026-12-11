@@ -2,7 +2,35 @@
 
 Serviço backend do time de **Gente & Gestão**: colaboradores, departamentos e cargos, com eventos assíncronos de domínio. Java 21 · Spring Boot 4.2 · arquitetura hexagonal + DDD · PostgreSQL · Flyway.
 
-> **Estado do projeto (honesto):** em construção por fases. Existem o esqueleto, departamentos, cargos, colaboradores, o Transactional Outbox (fatia 4.4) e os dois modos de execução abaixo. **Kafka, consumidores, idempotência e DLT (fatia 4.5) estão implementados e validados** na branch `feat/phase-4-5-kafka-consumers`: 305 testes aprovados (0 falhas/erros/ignorados), `./mvnw verify` com `BUILD SUCCESS`, e o fluxo completo (Outbox → Relay → Kafka → Consumidor → PostgreSQL) confirmado contra PostgreSQL e Kafka reais via Docker Compose (`make smoke`: 15/15) — veja [Estado](#estado-do-projeto) e o [plano](docs/engineering/execution-plan.md). **API governance e observabilidade (fatia 4.6)** — política de `API-Version`, OpenAPI por operação, `correlationId` ponta a ponta, liveness/readiness e logs JSON — estão **implementadas com testes escritos, mas NÃO executadas** (branch `feat/phase-4-6-api-observability`, revisão e execução pendentes do autor): veja [Observabilidade](#observabilidade-e-rastreabilidade). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
+> **Estado (2026-12-11, `main@3f84798`):** fases 1 a 5.5 integradas; **Fase 5.6 (prova final de qualidade e conformidade) em andamento** — [índice de evidências](docs/evidence/phase-5-6/README.md). O CI roda `build-test`, `quality`, `mutation`, `clean-start` e `security` mais o Dependency Review em PR; **a `main` ainda não exige esses checks para merge** (lacuna registrada em [ci-blocking-evidence](docs/evidence/phase-5-6/ci-blocking-evidence.md)). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
+
+## Visão executiva
+
+**Problema.** O time de Gente & Gestão precisa cadastrar e inativar colaboradores com regras de negócio validadas, saber o que mudou e propagar essas mudanças de forma confiável e assíncrona ([PRD](docs/prd.md)).
+
+**Capacidades implementadas.** API REST versionada por cabeçalho (`API-Version`) para departamentos, cargos e colaboradores (criar, listar, buscar, inativar), erros RFC 9457 com código estável e `correlationId`; eventos `EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` por **Transactional Outbox → relay → Kafka → consumidor idempotente → `employee_events`**, com retry, backoff e DLT; liveness/readiness e logs estruturados.
+
+**Arquitetura e tecnologias.** Java 21, Spring Boot 4.2, PostgreSQL, Flyway, Kafka, hexagonal + DDD em 5 módulos Maven (`domain`, `application`, `infrastructure`, `interfaces`, `app`); dependências **impostas** por Maven Enforcer e ArchUnit. Diagramas: [sequência do fluxo real](docs/architecture/diagrams/sequence-flow.mmd) · [módulos e dependências](docs/architecture/diagrams/module-dependencies.mmd) ([notas e fontes](docs/architecture/diagrams/README.md)).
+
+**Garantia de entrega (sem exagero).** *At-least-once* do relay ao Kafka com consumidor idempotente (`UNIQUE(event_id)`); **não** é exactly-once e **não** há ordem global (só por agregado, com limites). Detalhe, testes e riscos: [revisão Outbox/Kafka](docs/evidence/phase-5-6/outbox-kafka-review.md).
+
+**Como executar e validar.** `make local` (H2, sem Docker) ou `make up` (Compose: API + PostgreSQL + Kafka); `make smoke`; `make test` (= `./mvnw verify`). Ver [Começar em 2 minutos](#começar-em-2-minutos) e [Testes](#testes).
+
+**Controles de qualidade e segurança (o que existe e o que prova).**
+
+| Controle | Onde | Evidência |
+|---|---|---|
+| Testes unitários, ITs com PostgreSQL/Kafka reais (Testcontainers), ArchUnit, Spotless, cobertura G1–G3 | job `build-test` | [quality-gates](docs/engineering/quality-gates.md) |
+| Mutation testing (PIT, só `domain`, limiar 90%) | job `mutation` | score 97,67% (126/129) no [run 48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851), segundo o [plano](docs/engineering/execution-plan.md) |
+| Clean start (modo local + Compose) | job `clean-start` | mesmo run |
+| Gitleaks, Trivy (FS e imagem), Dependency Review, Dependabot | job `security`, `dependency-review.yml` | [safeguards-strategy](docs/engineering/safeguards-strategy.md) §2.1 |
+| Migrations imutáveis, ShellCheck, `kit-lint` | job `quality` | [quality-gates §2](docs/engineering/quality-gates.md) |
+
+Estes controles **detectam**; não é afirmado que sejam suficientes. Limites e riscos residuais de segurança (sem autenticação/autorização por decisão documentada, sem TLS/CORS/headers, Swagger em todos os perfis): [revisão de segurança](docs/evidence/phase-5-6/security-review.md).
+
+**Decisões técnicas.** [ADRs](docs/adr/README.md) (todas `Proposta`, aguardando aprovação formal), [SPEC](docs/spec.md), [PRD](docs/prd.md). **Uso de IA e evidências:** [AI_USAGE.md](AI_USAGE.md), [Agent Engineering Kit](docs/agent-kit/README.md), [roteiro de defesa técnica](docs/engineering/defense-notes.md), [evidências da Fase 5.6](docs/evidence/phase-5-6/README.md).
+
+**Ainda pendente na Fase 5.6** (não declarado como feito): Golden Tasks, Violation Injection, registro de execuções reais, validação final reproduzível, `main` verde no commit final, branch protection.
 
 ## Começar em 2 minutos
 
@@ -98,11 +126,11 @@ curl -s -X POST localhost:8080/departments -H 'Content-Type: application/json' -
 curl -si localhost:8080/employees -H 'X-Correlation-ID: minha-chamada-001'
 ```
 
-Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio: `POST /departments`, `POST /positions` e, a partir da fatia 4.2, `POST/GET /employees`, `GET /employees/search` e `DELETE /employees/{id}` (**testes escritos, ainda não executados**: ver a [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-2-employee.md)). Listagens devolvem `{content, page, size, totalElements, totalPages}` (`page` 0-based, `size` 1–100, padrão 20). Cada operação está documentada no Swagger UI (parâmetros, respostas, erros e exemplos).
+Catálogo completo de erros: [spec §8.3](docs/spec.md). Endpoints do desafio: `POST /departments`, `POST /positions`, `POST/GET /employees`, `GET /employees/search` e `DELETE /employees/{id}` (fatias 4.1, 4.2 e 4.6, mergeadas — PRs #14, #15, #20; cobertos por ITs em `app/src/test/.../integration/`, executados no job `build-test` do CI). Listagens devolvem `{content, page, size, totalElements, totalPages}` (`page` 0-based, `size` 1–100, padrão 20). Cada operação está documentada no Swagger UI (parâmetros, respostas, erros e exemplos).
 
 ## Observabilidade e rastreabilidade
 
-*Fatia 4.6 — implementada, testes escritos, **não executados** (revisão do autor pendente).* Guia completo, exemplos HTTP e como configurar local/produção: [docs/architecture/observability.md](docs/architecture/observability.md). Decisões: [ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md) (proposta).
+*Fatia 4.6 — mergeada (PR #20); testes no job `build-test` do CI.* Guia completo, exemplos HTTP e como configurar local/produção: [docs/architecture/observability.md](docs/architecture/observability.md). Decisões: [ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md) (proposta).
 
 | O quê | Como |
 |---|---|
@@ -133,11 +161,11 @@ make test         # build completo: unitários + integração com PostgreSQL e K
 ./mvnw -pl app -am test -Dtest=LocalModeSmokeTest -Dsurefire.failIfNoSpecifiedTests=false   # smoke do modo local (H2), sem Docker
 ```
 
-Relatórios de cobertura: `app/target/site/jacoco-aggregate/index.html`. Mutation testing do domínio (sob demanda): `./mvnw -pl domain org.pitest:pitest-maven:mutationCoverage`.
+Relatórios de cobertura: `app/target/site/jacoco-aggregate/index.html`. Mutation testing do domínio (limiar 90%, também no CI): `./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false`.
 
 ### Quality gates
 
-`make test` (= `./mvnw verify`) também executa **Spotless** (formatação), os gates de cobertura **G1/G2** (`domain` e `application`: ≥ 90% linhas / ≥ 80% ramos) e **G3** (agregado ≥ 80% linhas). Atalhos: `make format` (aplica a formatação), `make format-check`, `make check-migrations` e `make hooks` (pre-commit opcional). O CI (`build-test` e `quality`) roda os mesmos comandos. Detalhes, limitações e evidências: [quality-gates](docs/engineering/quality-gates.md).
+`make test` (= `./mvnw verify`) também executa **Spotless** (formatação), os gates de cobertura **G1/G2** (`domain` e `application`: ≥ 90% linhas / ≥ 80% ramos) e **G3** (agregado ≥ 80% linhas). Atalhos: `make format` (aplica a formatação), `make format-check`, `make check-migrations` e `make hooks` (pre-commit opcional). O CI roda os mesmos comandos nos jobs `build-test`, `quality`, `mutation`, `clean-start` e `security` (e o Dependency Review em PR). Detalhes, limitações e evidências: [quality-gates](docs/engineering/quality-gates.md).
 
 ### Validar um "clone novo"
 
@@ -184,11 +212,11 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Eventos assíncronos
 
-`EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` seguem **Transactional Outbox → relay → Kafka → consumidor idempotente → `employee_events`**, com retry, **DLT** (`people.employee-events.v1.dlt`) e log estruturado por evento. **Implementado e validado na fatia 4.5** (branch `feat/phase-4-5-kafka-consumers`): `./mvnw verify` com `BUILD SUCCESS` (305 testes, 0 falhas/erros/ignorados); `make up` + `make smoke` confirmaram PostgreSQL, Kafka e a aplicação saudáveis, `outbox_events` com 4 eventos `PUBLISHED`, `employee_events` com 1 `EmployeeCreatedEvent` e 1 `EmployeeStatusChangedEvent` (cada um com `event_id` distinto — idempotência íntegra), e os tópicos (`people.employee-events.v1`, 3 partições, retenção de 7 dias; DLT declarado). Reentrega e idempotência sob concorrência real estão cobertas pelos testes existentes (`JdbcEmployeeHistoryRepositoryH2Test`, `EmployeeEventsConsumerIT`). Evidência completa: [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md). Fluxo completo, diagramas e reprocessamento: [docs/architecture/event-flow.md](docs/architecture/event-flow.md). Decisões: [spec §7](docs/spec.md), [ADR-0006](docs/adr/0006-transactional-outbox.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md), [ADR-0008](docs/adr/0008-idempotent-consumers-and-history.md), [ADR-0018](docs/adr/0018-kafka-retry-dlt-and-broker-unavailability.md) (todas `Proposta` — itens específicos aguardam revisão humana, ver ADR-0018). O modo local usa um adaptador em processo, só para demonstração.
+`EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` seguem **Transactional Outbox → relay → Kafka → consumidor idempotente → `employee_events`**, com retry, **DLT** (`people.employee-events.v1.dlt`) e log estruturado por evento. **Implementado na fatia 4.5 e mergeado (PR #19).** Validação reportada na época pelo autor (`./mvnw verify` `BUILD SUCCESS`, 305 testes; `make up` + `make smoke` 15/15 com PostgreSQL e Kafka reais — [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)); hoje os ITs de mensageria rodam no job `build-test` do CI. Reentrega e idempotência sob concorrência real estão cobertas por `JdbcEmployeeHistoryRepositoryH2Test` e `EmployeeEventsConsumerIT`. Fluxo completo, diagramas e reprocessamento: [docs/architecture/event-flow.md](docs/architecture/event-flow.md). Decisões: [spec §7](docs/spec.md), [ADR-0006](docs/adr/0006-transactional-outbox.md), [ADR-0007](docs/adr/0007-kafka-and-message-ports.md), [ADR-0008](docs/adr/0008-idempotent-consumers-and-history.md), [ADR-0018](docs/adr/0018-kafka-retry-dlt-and-broker-unavailability.md) (todas `Proposta` — itens específicos aguardam revisão humana, ver ADR-0018). O modo local usa um adaptador em processo, só para demonstração.
 
 ## Agent Engineering Kit
 
-**Parcialmente criado — em revisão.** Plano da Fase 3 **aprovado com ajustes** em 2026-12-08 (execução por fatia, cada operação Git/GitHub com autorização explícita do autor): [phase-3-plan](docs/engineering/phase-3-plan.md). Mergeadas as fatias 3.1 (ArchUnit) e 3.2 ([quality gates](docs/engineering/quality-gates.md)); a 3.3 (`AGENTS.md`, `CLAUDE.md`, [permissões](docs/agent-kit/data-and-permissions.md)) foi **mergeada com ressalva** (PR #11, `9da76e6`; efeito das permissões no Claude Code ainda não testado); a 3.4 está **implementada na branch `feat/phase-3-4-agent-skills`** (7 skills v1 + [kit](docs/agent-kit/README.md); sem PR, **não revisada, não mergeada**, validada por referência e comando, **sem prova de uso** e não carregada/testada no Claude Code), após o gate de [fundamentação](docs/agent-kit/foundations.md) **aprovado pelo autor com ajustes** em 2026-12-09; cada skill foi criada só depois de vinculada a um fundamento aprovado pelo autor (gate de 2026-12-09). Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md). Evidências de uso: [docs/ai-sessions/](docs/ai-sessions/README.md) (auditoria de rastreabilidade: [audit-traceability-2026-12-08](docs/ai-sessions/audit-traceability-2026-12-08.md)). Diário: [AI_USAGE.md](AI_USAGE.md).
+**Skills 3.4/3.5/4.x mergeadas** (PRs #12, #13, #16): 9 skills em `.claude/skills/` (7 de camada, `agent-kit-maintenance` e `event-driven-outbox`), `kit-lint` no CI, `AGENTS.md`/`CLAUDE.md`/`.claude/settings.json` (PR #11, mergeada com ressalva). **Revisadas na Fase 5.6 (A-03)** contra o código real: [skills-review](docs/evidence/phase-5-6/skills-review.md). **Pendentes:** carregamento real das skills e efeito das permissões **no Claude Code** (nunca validados) e as Golden Tasks (prova de uso por agente independente, ainda não executadas). Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md); índice: [docs/agent-kit](docs/agent-kit/README.md); evidências: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
 
 ## Estado do projeto
 
@@ -197,13 +225,16 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | Esqueleto Maven (5 módulos), Java 21 verificado pelo build | ✅ |
 | `POST /departments` (domínio, caso de uso, JPA, REST, erros RFC 9457) | ✅ Fase 2 encerrada e aprovada (baseline revisado) |
 | Modo local (H2) e modo Compose (API + PostgreSQL), smoke e validação de clone | ✅ ([evidência](docs/ai-sessions/2026-12-08-phase-2b-local-run.md)) |
-| Kafka no Compose (healthcheck, tópico, `depends_on`), consumidores, idempotência, DLT, fluxo de evento no smoke (fatia 4.5) | ✅ **implementado e validado** na branch `feat/phase-4-5-kafka-consumers`: 305 testes aprovados (0 falhas), `./mvnw verify` `BUILD SUCCESS`, `make up` + `make smoke` (15/15) com PostgreSQL/Kafka/app saudáveis e fluxo de evento confirmado — **EXE-11 confirmado** ([evidência](docs/ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)) |
+| Kafka no Compose, consumidores, idempotência, DLT, fluxo de evento no smoke (fatia 4.5) | ✅ **mergeado (PR #19)**; validação local reportada pelo autor (305 testes, `make smoke` 15/15 — **EXE-11 confirmado**, [evidência](docs/ai-sessions/2026-12-09-phase-4-5-kafka-consumers.md)); ITs de mensageria rodam hoje no `build-test` do CI |
 | Colaboradores, cargos e Outbox (fatias 4.1, 4.2, 4.4) | ✅ mergeados na `main` |
-| API governance e observabilidade (fatia 4.6): política de `API-Version`, OpenAPI por operação, `correlationId`, liveness/readiness, logs JSON | 🟡 **implementada na branch `feat/phase-4-6-api-observability`; testes escritos, NÃO executados** (sem Maven, Docker, build ou smoke nesta rodada); revisão e execução do autor pendentes; snapshot `openapi.json`, métricas e atualização das skills **fora** desta fatia ([ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md)) |
+| API governance e observabilidade (fatia 4.6): `API-Version`, OpenAPI por operação, `correlationId`, liveness/readiness, logs JSON | ✅ **mergeada (PR #20)**; métricas Micrometer e tracing distribuído seguem **fora** ([ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md)) |
+| Fase 5.1/5.2 — gaps de concorrência, ordem do outbox, PII em log, 406/413 | ✅ **mergeada (PR #21)**; decisões na [ADR-0020](docs/adr/0020-phase-5-quality-hardening-fixes.md) (`Proposta`) |
+| Fase 5.3 — mutation testing (PIT) do `domain`, limiar 90% | ✅ **mergeada (PR #22)** |
+| Fases 5.4/5.5 — CI (`mutation`, `clean-start`, `security`), Dependency Review, Dependabot | ✅ **mergeadas (PR #24)**; checks **não exigidos** para merge (sem branch protection) |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
-| Spotless, gates de cobertura G1–G3, CI (`build-test`, `quality`) e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); segurança no CI (gitleaks, dependency-review, Trivy), `clean-start`, Dependabot, PR template e `CODEOWNERS` ainda pendentes |
-| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **mergeado com ressalva** (PR #11, `9da76e6`, 2026-12-09; revisado pelo autor; [permissões](docs/agent-kit/data-and-permissions.md)). Regras de permissão ajustadas por decisão do autor em 2026-12-09. Validado **por schema** e **por CI de build**; **validação em execução real no Claude Code pendente** |
-| Skills (3.4) | 🟡 **implementada na branch** `feat/phase-3-4-agent-skills` (sem PR; **não revisada nem mergeada**): 7 skills v1 em `.claude/skills/`, docs de projeto e [README do kit](docs/agent-kit/README.md); gate de [fundamentação](docs/agent-kit/foundations.md) aprovado pelo autor com ajustes (2026-12-09). Validada por referência e comando; **sem prova de uso** (Fase 4) e **não testada no Claude Code** |
-| `kit-lint` (3.5) | ⏳ não iniciado |
+| Spotless, gates de cobertura G1–G3, CI `build-test`/`quality` e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); PR template e `CODEOWNERS` seguem pendentes |
+| `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **mergeado com ressalva** (PR #11): validado **por schema** e **por CI de build**; **efeito real no Claude Code pendente** ([permissões](docs/agent-kit/data-and-permissions.md)) |
+| Skills e `kit-lint` (fatias 3.4, 3.5, 4.3) | 🟡 **mergeados** (PRs #12, #13, #16); `kit-lint` no CI; revisadas na 5.6 ([skills-review](docs/evidence/phase-5-6/skills-review.md)); **sem prova de uso por agente independente** (Golden Tasks pendentes) e **não carregadas/testadas no Claude Code** |
+| **Fase 5.6** — prova final (AI_USAGE, Golden Tasks, Violation Injection, CI bloqueante, validação final) | 🟡 **em andamento**; rodada 1 (diagramas, revisões, sincronização) feita; o resto **pendente** — [índice](docs/evidence/phase-5-6/README.md) |
 
-Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md).
+Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md) · [diagramas](docs/architecture/diagrams/README.md) · [evidências da Fase 5.6](docs/evidence/phase-5-6/README.md) · [roteiro de defesa técnica](docs/engineering/defense-notes.md).

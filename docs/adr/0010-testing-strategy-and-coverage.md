@@ -34,7 +34,8 @@ O desafio exige testes unitários (alta cobertura em domínio e aplicação), in
 
 ## Consequências
 - (+) Cobertura é piso, não prova; PIT e ITs ancoram a confiança.
-- (−) CI mais lento (Testcontainers + PIT) → jobs paralelos; PIT apenas em `domain` e não bloqueante até a Fase 5.
+- (−) CI mais lento (Testcontainers + PIT) → jobs paralelos; PIT apenas em `domain`.
+- *(Acréscimo, 2026-12-10, Fase 5.6 — o texto original da política (i)–(ii) acima permanece como histórico)*: o limiar bloqueante foi definido em **90%** (`mutationThreshold` em `domain/pom.xml`; score medido 94,57% → 97,67% após os testes da 5.3) e o job `mutation` do CI o aplica desde a Fase 5.4; o "alvo inicial 70%" foi superado pela medição. Status da ADR continua `Proposta`.
 - **Não garante**: que a spec esteja certa (revisão humana dos testes de regra de negócio).
 
 ## Proteção e skills

@@ -34,5 +34,5 @@ Implementado como decidido, com estes ajustes (detalhes em [ADR-0018](0018-kafka
 - `MessagePublisher.publish(OutboundMessage)` (chave, `eventId`, `eventType`, `schemaVersion`, corpo) em `infrastructure.messaging` — **sem** subpacotes `kafka/`/`inprocess/`: as classes são pacote-privadas num só pacote e o ArchUnit impede `org.apache.kafka`/`org.springframework.kafka` fora dele.
 - Perfis `kafka` e `inprocess` ativados por **grupo de perfis** (`docker` ⇒ `kafka`; `local` ⇒ `inprocess`).
 - O consumo é `EmployeeEventsKafkaListener` → `EmployeeEventConsumer` (lê o envelope, chama `RecordEmployeeHistory`, loga) — o *listener* só confirma a mensagem depois.
-- Header `correlation-id`: **não** emitido ainda (depende do filtro de correlação da fatia 4.6); `event-id`, `event-type` e `schema-version`, sim.
+- Header `correlation-id`: *(texto da fatia 4.5, histórico: "**não** emitido ainda")* — **emitido desde a fatia 4.6** quando há correlação no MDC (`KafkaMessagePublisher`, ADR-0019; `CorrelationFlowIT`); `event-id`, `event-type` e `schema-version`, sim.
 - O DLT usa a mesma partição da mensagem original e retenção de 30 dias (item 7 da ADR-0018, proposta).

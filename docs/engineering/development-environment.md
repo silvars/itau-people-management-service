@@ -62,7 +62,7 @@ Se esquecer, o build avisa e para:
 ./mvnw verify                       # tudo: unitários + integração (exige Docker) + Spotless + JaCoCo (gates G1–G3)
 ./mvnw spotless:apply               # aplica a formatação (google-java-format); `spotless:check` só verifica
 ./mvnw -pl domain,application test  # rápido, sem Docker (unitários do núcleo)
-./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false   # relatório PIT do domínio (não bloqueante)
+./mvnw -pl domain clean test-compile org.pitest:pitest-maven:mutationCoverage -DtimestampedReports=false   # relatório PIT do domínio; falha abaixo de mutationThreshold=90 (bloqueante no job `mutation` do CI)
 ```
 
 Relatórios: `*/target/site/jacoco/index.html` (por módulo, unitários) e `app/target/site/jacoco-aggregate/index.html` (agregado unit + integração); PIT em `domain/target/pit-reports/index.html` e `domain/target/pit-reports/mutations.xml` (use `clean test-compile` antes e `-DtimestampedReports=false`, senão o PIT analisa classes antigas e cria uma subpasta com timestamp a cada execução).
