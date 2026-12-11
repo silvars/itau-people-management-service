@@ -36,6 +36,10 @@ O autor relatou uma falha recente nesse passo e pediu identificação da causa (
 | `docs/engineering/safeguards-strategy.md` | §2.1 e tabela do §3 atualizadas (jobs novos, status real); S4/S13/S15/S22 do catálogo atualizados para refletir o que existe hoje |
 | `docs/engineering/quality-gates.md` | Tabela do pipeline (§2) com os 4 checks novos e seu status |
 | `docs/ai-sessions/README.md` | Nova linha no índice de sessões (abaixo) |
+| `.github/workflows/ci.yml` (commit `bd14d34`) | 4× `aquasecurity/trivy-action@v0.36.0` pinado por SHA completo (`ed142fd0673e97e23eac54620cfb913e5ce36c25`), achado real do SonarCloud |
+| `scripts/smoke.sh` (commit `bd14d34`) | `*)` adicionado ao `case "$MODE"` de `compose_running()`, achado real do SonarCloud (sem efeito funcional) |
+| `pom.xml` (commit `b14b064`) | Override em `dependencyManagement`: `at.yawk.lz4:lz4-java` → `1.11.4`, `org.xerial.snappy:snappy-java` → `1.1.10.9` — CVEs HIGH reais achados pelo Trivy image na 1ª execução da CI (run 48677624093), origem rastreada sem executar Maven (jars em cache local) até `org.apache.kafka:kafka-clients:4.4.0` (BOM do Spring Boot 4.2.0) |
+| `Dockerfile` (commits `b14b064`, `d9e58af`) | Workaround temporário e documentado: `apt-get install --only-upgrade --no-install-recommends` escopado a `libc-bin`/`libc-gconv-modules-extra`/`libc6`/`locales` (CVE-2026-136270, glibc; nenhuma tag/digest oficial do `eclipse-temurin:21-jre` publicada ainda com a correção); `--no-install-recommends` acrescentado depois (achado real de misconfiguration do próprio Trivy, `DS-0029`) |
 
 ## Decisões técnicas e por quê
 
@@ -49,8 +53,8 @@ O autor relatou uma falha recente nesse passo e pediu identificação da causa (
 
 ## Confirmações explícitas pedidas pelo autor
 
-1. **Nenhuma execução de Maven, Docker, teste ou script do projeto foi realizada nesta sessão.** As únicas verificações feitas foram estáticas: `bash -n` (checagem de sintaxe, sem executar lógica) nos 3 scripts alterados/criados, e `python3 -c "import yaml; yaml.safe_load(...)"` (parse, não execução) nos 3 arquivos YAML novos/alterados.
-2. **Nenhum commit, push, PR ou merge foi realizado.** A árvore de trabalho segue com as alterações acima, não commitadas.
+1. **Nenhuma execução de Maven, Docker, teste ou script do projeto foi realizada em nenhum momento desta sessão** (incluindo as rodadas de correção pós-CI relatadas acima). As verificações feitas pelo agente foram: estáticas (`bash -n`, parse YAML/XML — sem executar lógica do projeto), consultas de leitura à API pública do GitHub/Maven Central/Docker Hub (resolução de SHA de tags, versões disponíveis, licença de repositório), inspeção de `.pom`/jars já em cache local de builds anteriores do autor (sem invocar `mvn`), e `gh run download`/`gh run view` para baixar e ler artefatos (JSON) de execuções reais da CI feitas pelo próprio GitHub Actions — não pelo agente.
+2. **Commit e push foram feitos nesta sessão, cada um sob instrução explícita do autor para aquela operação** (`bd14d34`, `b14b064`, `d9e58af`, na branch `feat/phase-5-4-5-5-ci-security-hardening`). **Nenhum merge foi realizado** — PR #24 segue aberta, aguardando revisão e autorização do autor.
 
 ## Comandos exatos para validação local (a cargo do autor)
 
@@ -85,11 +89,33 @@ scripts/validate.sh --full
 - Nos logs do job `security`: confirmar que o Gitleaks rodou com o escopo certo (diff do PR ou histórico completo, conforme o evento) e que os 3 relatórios Trivy foram publicados como artefato.
 - No PR: confirmar o comentário do Dependency Review (se houver dependência nova/alterada no diff).
 
+## 1ª execução real no GitHub Actions (2026-12-10, PR #24) — todos os 7 checks passaram
+
+Depois de duas rodadas de correção real (ver abaixo), todos os checks da PR #24 passaram ([`gh pr checks 24`](https://github.com/silvars/itau-people-management-service/pull/24)). Evidência verificada pelo agente (artefatos baixados via `gh run download` e inspecionados com Python, não só o rótulo verde do check):
+
+| Job | Run | Evidência real inspecionada |
+|---|---|---|
+| `build-test`, `quality` | [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) | sem mudança nesta etapa; passaram como já esperado |
+| `mutation` | [job](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851/job/149633972014), 41s | `mutations.xml` baixado: **97,67% (126/129 `KILLED`, 3 `SURVIVED`)** — os 3 sobreviventes são exatamente os equivalentes de `hashCode` já previstos na análise da 5.3; as 4 lacunas reais corrigidas na 5.3 foram mortas. Threshold 90% atendido com folga |
+| `clean-start` | [job](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851/job/149633970286), passou | modo local + Compose, sem contêiner remanescente |
+| `security` | [job](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851/job/149633969904), 2m30s | `gitleaks-report.json` baixado: **0 achados**. `trivy-fs-vuln.json` baixado: **0 vulnerabilidades** HIGH/CRITICAL com correção disponível. `trivy-image.json` baixado: **0 vulnerabilidades** HIGH/CRITICAL com correção disponível na imagem reconstruída |
+| `dependency-review` | [job](https://github.com/silvars/itau-people-management-service/actions/runs/48681702897/job/149633970305), 6s | log real: 0 pacotes vulneráveis, 0 licenças incompatíveis, 0 SPDX inválido; 1 licença "não detectada" — `.github/workflows/dependency-review.yml » actions/checkout@7.*.*` — investigada: `api.github.com/repos/actions/checkout/license` confirma **MIT**; falso negativo do scanner para range de versão de Action (`7.*.*`), não uma licença de fato incompatível ou desconhecida. Nenhuma allowlist criada |
+| SonarCloud Code Analysis | — | passou (Quality Gate aprovado) |
+
+### Correções reais feitas até chegar ao verde (3 rodadas de CI)
+
+1. **SonarCloud (commit `bd14d34`)**: 5 issues reais na 1ª análise — 4× `aquasecurity/trivy-action@v0.36.0` referenciado por tag mutável em vez de SHA completo (hotspot de segurança para dependência de terceiro); 1× `case "$MODE"` em `compose_running()` (`smoke.sh`) sem ramo `*)` (manutenibilidade). Corrigido: SHA resolvido via API do GitHub (`ed142fd0673e97e23eac54620cfb913e5ce36c25`, tag anotada `v0.36.0`, assinatura verificada); `*)` adicionado como no-op documentado.
+2. **Trivy image (commit `b14b064`)**: 1ª execução real do job `security` (run 48677624093) achou **7 ocorrências HIGH em 3 CVEs reais** na imagem `people-app:ci` — `CVE-2026-106451` (`at.yawk.lz4:lz4-java` 1.11.2) e `CVE-2026-108106`/`CVE-2026-93451` (`org.xerial.snappy:snappy-java` 1.1.10.7), ambos dependências diretas de `org.apache.kafka:kafka-clients:4.4.0` (versão gerenciada pelo BOM do Spring Boot 4.2.0; confirmado no Maven Central que não há release mais novo do `kafka-clients` para herdar a correção via BOM) — e `CVE-2026-136270` (glibc: `libc-bin`/`libc-gconv-modules-extra`/`libc6`/`locales`) na imagem base `eclipse-temurin:21-jre` (confirmado via Docker Hub API que nenhuma tag/digest oficial publicada depois do aviso traz o pacote corrigido ainda). Origem dos dois CVEs Java rastreada **sem executar Maven**: os jars já estavam em cache local (`~/.m2`) de um build anterior do autor; o `.pom` do `kafka-clients` foi lido diretamente. Corrigido: override em `dependencyManagement` do `pom.xml` (`lz4-java` → `1.11.4`, `snappy-java` → `1.1.10.9`); workaround temporário e documentado no `Dockerfile` (`apt-get install --only-upgrade` escopado aos 4 pacotes, sem upgrade geral do sistema, limpeza na mesma camada, com nota para remover quando a Eclipse Temurin publicar imagem corrigida).
+3. **Misconfiguration do Trivy no próprio workaround (commit `d9e58af`)**: a correção acima introduziu um achado novo — `DS-0029` (HIGH), `apt-get` sem `--no-install-recommends`, no `RUN` do item 2. Corrigido adicionando a flag (sem efeito funcional: `--only-upgrade` nunca instala pacote novo, então não há "recomendado" a puxar).
+
+Depois dessas 3 correções, a execução seguinte (`48681702851`/`48681702897`) passou em todos os 7 checks, com os números reais na tabela acima.
+
 ## Pendências conhecidas e riscos residuais
 
-1. **Nenhum dos jobs novos rodou de verdade ainda** — só revisão estática (sintaxe/YAML) pelo agente. A primeira execução real no GitHub Actions é evidência obrigatória antes de declarar as Fases 5.4/5.5 concluídas.
-2. **Validação local do autor pendente** para todos os comandos acima, inclusive a confirmação de que `scripts/test-smoke-mode-detection.sh` realmente prova a correção (a extração da função via `sed` depende da assinatura atual de `compose_running()` em `smoke.sh`; se a função mudar de formato no futuro, o teste precisa ser revisado).
-3. **Tempo de CI**: `clean-start` (build completo duas vezes, local + Compose) e `mutation` são potencialmente os jobs mais longos; o `timeout-minutes` de cada um (25 e 15) é uma estimativa, não medida — pode precisar de ajuste após a 1ª execução real.
+1. ~~Nenhum dos jobs novos rodou de verdade ainda~~ — **resolvido**: 1ª execução real confirmada acima, com evidência inspecionada (não só o rótulo verde).
+2. **Validação local do autor** (rebuild sem cache + `dpkg-query` dos 4 pacotes da glibc + Trivy image) segue como dupla confirmação opcional — a CI já comprovou a imagem construída no runner do GitHub Actions, mas não a reprodutibilidade local do autor.
+3. **Tempo de CI**: `clean-start` e `mutation` rodaram em bem menos que o `timeout-minutes` estimado (41s e tempo não isolado dentro de `security`/`clean-start`); os limites configurados (25 e 15 min) têm folga, não precisam de ajuste por ora.
 4. **Permissão do Dependabot**: nenhum merge automático configurado (por decisão), então os PRs de dependência exigem revisão humana — volume de PRs real só se conhece após a 1ª execução semanal.
 5. **`docker-smoke` (tabela de `safeguards-strategy.md`)**: hoje coberto pelo `clean-start` e pelo smoke do modo Compose; decisão se ainda é um job distinto fica para a Fase 6.
-6. **Allowlist/exceções**: nenhuma criada; se a 1ª execução real do Gitleaks/Trivy apontar um falso positivo, ele precisa ser avaliado e, só então, uma allowlist/exceção justificada e rastreável é criada (não antes).
+6. **Allowlist/exceções**: nenhuma criada — o único achado de licença (item `dependency-review` acima) foi investigado e resolvido como falso negativo do scanner, não como exceção a documentar.
+7. **CI verde na `main` após merge**: a evidência acima vale para a branch do PR #24 (commit `d9e58af`); só se comprova depois do merge autorizado, verificando os checks do commit resultante na `main`.
