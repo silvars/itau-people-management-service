@@ -31,7 +31,7 @@ Planos e decisões: [agent-kit-plan](../engineering/agent-kit-plan.md) · [phase
 4. Antes de dizer "pronto": seguir `testing-and-verification` (`./mvnw -B clean verify`) e relatar comando, saída e o que **não** foi executado.
 5. Se o agente errou de um modo que uma skill deveria ter evitado: **primeiro** criar teste/regra automática (ADR-0012); **depois** ajustar a skill e registrar no CHANGELOG do doc dela, com a evidência. **Não registre "falha da v1" que não aconteceu.**
 
-Ainda **não existem**: PR template, `scripts/check-all.sh`, `kit-lint`, golden tasks. Não os cite como disponíveis.
+Ainda **não existem**: PR template, `scripts/check-all.sh` e **execuções registradas de golden tasks** (GT-1/GT-2/GT-3 são definidas pela especificação da Fase 5.6; ver [docs/evidence/phase-5-6](../evidence/phase-5-6/README.md)). Não os cite como disponíveis. `kit-lint` existe desde a 3.5 e roda no CI (`quality`).
 
 ## 3. Skills consideradas e **não** criadas (nesta fatia)
 | Candidata | Decisão | Motivo |
@@ -65,7 +65,7 @@ Fonte: [agent-kit-plan §3](../engineering/agent-kit-plan.md).
 6. `SKILL.md` ≤ ~150 linhas, frontmatter portável (`name` = pasta, `description`, `metadata`).
 7. `docs/agent-kit/<skill>.md` com os 14 itens, §0.6 e CHANGELOG citando a **evidência de origem**.
 8. Linha neste índice; registro em `AI_USAGE.md` e `docs/ai-sessions/`.
-9. *(3.5, não existe)* `kit-lint` verde; *(Fase 4)* prova de uso e golden task.
+9. `python3 scripts/kit-lint.py` verde (existe desde a 3.5; roda no CI); prova de uso e golden task (Fase 5.6, ainda não executadas).
 
 ## 6. Validação da v1 (executada em 2026-12-09; logs de execução em `files/` da sessão, **não versionados**)
 | Verificação | Resultado |

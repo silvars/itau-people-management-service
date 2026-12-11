@@ -63,4 +63,4 @@ Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-
 
 ## Execuções de golden tasks
 
-Sem registros ainda (`evals/` será criada na Fase 5).
+Sem registros ainda. Definição vigente: GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura), pela especificação da Fase 5.6; as golden tasks antigas do [agent-kit-plan](../engineering/agent-kit-plan.md) estão **superadas**. Evidência em [docs/evidence/phase-5-6](../evidence/phase-5-6/README.md) (convenção da Fase 5.6; a pasta `evals/` prevista antes não foi criada).

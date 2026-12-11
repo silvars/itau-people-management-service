@@ -479,7 +479,7 @@ Decisões e justificativas: [ADR-0014](adr/0014-observability.md) e [ADR-0019](a
 | Integração de eventos (**real**) | Atomicidade, relay, Kafka, falhas, idempotência, DLT, concorrência | Testcontainers PostgreSQL + Kafka | `infrastructure`/`app` |
 | Adaptador em processo | Entrega e consumo no perfil `local` (não conta como evidência de MSG-03/06/08) | JUnit | `infrastructure` |
 | Contrato HTTP | Status, corpo, códigos de erro (§8.3), versionamento, OpenAPI | MockMvc/`RestTestClient` | `interfaces`/`app` |
-| Mutação (domínio) | Qualidade dos testes, não só cobertura; **não bloqueante até a Fase 5** | PIT | `domain` |
+| Mutação (domínio) | Qualidade dos testes, não só cobertura; limiar **bloqueante** de 90% (`mutationThreshold`) no job `mutation` do CI desde a Fase 5.4 (era "não bloqueante até a Fase 5") | PIT | `domain` |
 | Smoke | `docker compose up` + fluxo ponta a ponta; smoke do perfil `local` (H2) | script | `app` |
 
 Cobertura (JaCoCo), com escopo e gates separados ([ADR-0010](adr/0010-testing-strategy-and-coverage.md)): **G1** `domain` ≥90% linhas/≥80% ramos e **G2** `application` ≥90%/≥80%, medidos só por testes unitários do próprio módulo; **G3** agregado ≥80% linhas (requisito do desafio). Exclusões em lista fechada na ADR; nenhuma em `domain`/`application`. Fase 2 mede; gates bloqueiam a partir do fim da Fase 3.
@@ -493,7 +493,7 @@ Resumo em [engineering/safeguards-strategy.md](engineering/safeguards-strategy.m
 - Comandos canônicos: `make test` (= `./mvnw verify`), `make test-fast`, `make local`, `make up`/`make down`, `make smoke` (wrappers dos comandos reais listados no README).
 - `Dockerfile` multi-stage (JDK 21 → JRE 21, usuário não-root, camadas do Spring Boot).
 - `docker-compose.yml`: `postgres` e `app` com *healthchecks* e `depends_on: service_healthy` (✅ Fase 2b); `kafka` (KRaft, 1 nó, healthcheck, tópico criado) entra na fatia 4.5.
-- GitHub Actions: `build-test` (verify + JaCoCo G1–G3), `quality` (Spotless, gitleaks, migration-immutability, kit-lint), `mutation` (PIT só no `domain`, **não bloqueante** até a decisão da Fase 5), `security` (Trivy, dependency-review), `docker` (build + smoke), `clean-start` (`scripts/verify-clean-start.sh` em checkout limpo, EXE-09), PR com *checks* obrigatórios.
+- GitHub Actions (estado real em `.github/workflows/`, 2026-12-10): `ci.yml` com `build-test` (verify + JaCoCo G1–G3), `quality` (Spotless, migration-immutability, ShellCheck, kit-lint), `mutation` (PIT só no `domain`, `mutationThreshold=90`, **bloqueante**), `clean-start` (`scripts/verify-clean-start.sh`, modo local + Compose, EXE-09) e `security` (Gitleaks, Trivy FS e imagem); `dependency-review.yml` (só em PR). *(Texto de v0.2, histórico: previa job `docker` e Gitleaks em `quality`; não existem assim — o build da imagem e o smoke ocorrem em `security` e `clean-start`.)* **Checks obrigatórios para merge: NÃO configurados** (a `main` não tem branch protection nem ruleset; decisão e configuração são do autor — [ci-blocking-evidence](evidence/phase-5-6/ci-blocking-evidence.md)).
 
 ## 14. Rastreabilidade
 

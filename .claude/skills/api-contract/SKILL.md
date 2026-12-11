@@ -2,7 +2,7 @@
 name: api-contract
 description: Mantém o contrato HTTP do People Management Service (módulo `interfaces`) — departamentos, cargos e colaboradores (criar, listar, buscar, inativar), versionamento estrito pelo cabeçalho `API-Version` (`ApiVersions`/`MajorApiVersionParser`), correlação (`X-Correlation-ID`), erros RFC 9457 com `ProblemCode`/`ProblemResponse`, DTOs sem Bean Validation, OpenAPI por operação e o único `@RestControllerAdvice`. Use ao criar ou mudar um controller, DTO, código de erro, status HTTP, anotação OpenAPI, ou ao mapear um novo `ErrorCode` da aplicação. Não cobre regra de negócio, persistência nem o fluxo de eventos (Outbox/Kafka).
 metadata:
-  version: "2"
+  version: "3"
   owner: engineering
 ---
 
@@ -30,11 +30,12 @@ Novo/alterado controller, DTO, status, `code` de erro, anotação `@Operation`/`
 8. **Sem PII em erro**: `detail` fixo, sem eco de campo, valor ou query.
 9. **Regra de status** (ADR-0009, item 4): 404 recurso do caminho inexistente; 422 referência no corpo inexistente; 409 conflito de unicidade; 400 requisição inválida.
 10. **OpenAPI por camadas**: o que é específico de uma operação (resumo, parâmetros, respostas, `@ExampleObject` com `ProblemExamples.*`) vive nas anotações do controller/DTO; o que é transversal (cabeçalhos `API-Version`/`X-Correlation-ID` em toda operação, a resposta 500 quando a operação não a declara, tags) vive em `OpenApiConfiguration` (`app/.../config`, um `GlobalOperationCustomizer`) — **não repita** o cabeçalho transversal em cada controller.
+11. **406 e 413 saem pelo mesmo caminho dos demais erros** (ADR-0020 §5–6, `Proposta`): `ApiExceptionHandler` sobrescreve `handleHttpMediaTypeNotAcceptable` → `ProblemCode.NOT_ACCEPTABLE`; `RequestBodySizeLimitInterceptor` rejeita `Content-Length` > 1 MiB com `PayloadTooLargeException` → `ProblemCode.PAYLOAD_TOO_LARGE`. Prova: `MvcErrorMappingIT`, `RequestBodyLimitIT`. Limite conhecido: `Content-Length` falso e `chunked` não são barrados.
 
 ## Como validar
 ```bash
 export JAVA_HOME="$HOME/.sdkman/candidates/java/21.0.13.1+2-tem"
-./mvnw -pl app -am test -Dtest='*RulesTest,ApiVersioningIT,ApiErrorContractIT,OpenApiContractIT,CorrelationIdApiIT,UnexpectedErrorIT' -Dsurefire.failIfNoSpecifiedTests=false
+./mvnw -pl app -am test -Dtest='*RulesTest,ApiVersioningIT,ApiErrorContractIT,OpenApiContractIT,CorrelationIdApiIT,UnexpectedErrorIT,MvcErrorMappingIT,RequestBodyLimitIT' -Dsurefire.failIfNoSpecifiedTests=false
 ```
 Um erro novo deve ganhar asserção de `status`, `code`, `type`, `instance` e `correlationId` no IT. Verde **não prova** compatibilidade futura entre versões: `docs/api/openapi.json` existe como snapshot, mas nenhum teste o compara por diff a cada execução.
 

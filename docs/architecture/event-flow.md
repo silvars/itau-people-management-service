@@ -2,6 +2,8 @@
 
 > Fatia 4.5. **Implementado e validado por execução real** (`./mvnw verify` → `BUILD SUCCESS`, 305 testes; `make up` + `make smoke` → 15/15 com PostgreSQL e Kafka reais em Docker Compose): os diagramas abaixo refletem o fluxo efetivamente exercitado, não apenas o desenho. Detalhe em §8. Decisões: [ADR-0006](../adr/0006-transactional-outbox.md), [ADR-0007](../adr/0007-kafka-and-message-ports.md), [ADR-0008](../adr/0008-idempotent-consumers-and-history.md), [ADR-0018](../adr/0018-kafka-retry-dlt-and-broker-unavailability.md) (todas `Proposta` — a validação de testes confirma o comportamento implementado, não aprova as decisões de design em aberto). Contrato do envelope: [spec §7.2](../spec.md).
 
+> **Atualização (Fase 5.6, 2026-12-10):** o cabeçalho abaixo ("testes escritos, não executados") está desatualizado: `CorrelationFlowIT` e o restante da fatia 4.6 foram mergeados (PR #20) com o CI verde. A correlação HTTP → Outbox → Kafka → consumidor está desenhada em [diagrams/sequence-flow.mmd](diagrams/sequence-flow.mmd); garantias, limites e testes por cenário: [outbox-kafka-review](../evidence/phase-5-6/outbox-kafka-review.md).
+
 > **Fatia 4.6 (testes escritos, não executados):** a correlação da requisição HTTP (`X-Correlation-ID`) é gravada em `outbox_events.correlation_id` (migration `V6`), viaja como header Kafka `correlation-id` (também preservado no DLT) e é aberta no MDC pelo relay, pelo listener e pelo logger de retry/DLT. O envelope do evento **não** muda. Detalhe: [observability](observability.md).
 
 ## 1. Visão geral

@@ -144,10 +144,17 @@ Legenda: **B** = nasce de baseline observado · **P** = derivada de política/AD
 | **Golden tasks** (`kit-evals/`) | O agente, com o kit, executa tarefas-padrão em *worktree* limpa; **checagens automáticas** decidem aprovado/reprovado: build verde, ArchUnit verde, arquivos esperados tocados e *somente* eles, evento novo tem teste de contrato, sem PII, cobertura mantida | Parcial (agente é não-determinístico) | Manual/`workflow_dispatch` e em PRs que alterem uma skill; ≥3 execuções, reporta *pass@k* |
 | Evidência | Resultado datado em `docs/ai-sessions/evals/` | — | A cada execução |
 
-Golden tasks planejadas (todas **sintéticas**, sobre o próprio sistema):
-- **GT-1 — Reativar colaborador** (cenário de extensão): novo caso de uso + `PATCH`/endpoint + `EmployeeStatusChangedEvent` com transição inversa + histórico. Exercita 1, 2, 3, 5, 6, 7.
-- **GT-2 — Novo campo opcional no colaborador** (ex.: `registrationNumber`): migration + JPA + DTO + OpenAPI diff intencional. Exercita 4, 5.
-- **GT-3 — Novo consumidor interno** (ex.: notificação de auditoria idempotente): Exercita 6, 8.
+Golden tasks **originalmente planejadas** (todas **sintéticas**, sobre o próprio sistema) — **SUPERADAS pela Fase 5.6** (2026-12-10, decisão do autor; histórico preservado, **não** são requisito da Fase 5.6 e **não** devem ser executadas a menos que haja outra exigência independente documentada):
+- ~~**GT-1 — Reativar colaborador**~~ *(superada)* (cenário de extensão): novo caso de uso + `PATCH`/endpoint + `EmployeeStatusChangedEvent` com transição inversa + histórico. Exercita 1, 2, 3, 5, 6, 7. *Observação: reativação via API é **não-objetivo** do PRD.*
+- ~~**GT-2 — Novo campo opcional no colaborador**~~ *(superada)* (ex.: `registrationNumber`): migration + JPA + DTO + OpenAPI diff intencional. Exercita 4, 5.
+- ~~**GT-3 — Novo consumidor interno**~~ *(superada)* (ex.: notificação de auditoria idempotente): Exercita 6, 8.
+
+**Definição vigente (fonte normativa: especificação da Fase 5.6, §5)** — preservada integralmente; detalhes, prompts, critérios e resultados em [docs/evidence/phase-5-6/golden-tasks](../evidence/phase-5-6/README.md) quando forem criados:
+- **GT-1 — Evolução de domínio**: entidades/VOs, invariantes, regras, limites de dependência e testes unitários; mudança pequena e isolada, sem infraestrutura no domínio.
+- **GT-2 — Integração e Outbox/Kafka**: Outbox transacional, relay, Kafka, consumidor, idempotência, falhas, retry, DLT e observabilidade; sem afirmar *exactly-once*.
+- **GT-3 — Qualidade e arquitetura**: identificar e corrigir uma lacuna pequena (arquitetura, skills, testes, ArchUnit/gates, documentação), sem mudanças fora do escopo.
+
+A tabela de camadas acima (`kit-lint`, golden tasks, evidência) continua valendo; o local da evidência segue a convenção da Fase 5.6 (`docs/evidence/phase-5-6/`) em vez de `docs/ai-sessions/evals/`.
 
 Limite honesto: golden tasks medem aderência aos padrões automatizáveis, não a "qualidade" subjetiva do design (isso é revisão humana).
 

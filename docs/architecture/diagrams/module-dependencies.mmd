@@ -1,0 +1,52 @@
+%% Modulos Maven, camadas hexagonais e dependencias reais (poms + regras ArchUnit em app/src/test/.../architecture).
+%% Setas = "depende de". Ver docs/architecture/diagrams/README.md para fontes e simplificacoes.
+flowchart TB
+    subgraph APP["app - composicao (Bootstrap: PeopleApplication + config.*)"]
+        CFG["UseCaseConfiguration, OpenApiConfiguration,<br/>ExecutionModeInfo, LocalModeNotice<br/>ITs (Testcontainers) e testes ArchUnit"]
+    end
+
+    subgraph IF["interfaces - adaptador de ENTRADA (REST, RFC 9457)"]
+        CTRL["DepartmentController, PositionController, EmployeeController<br/>ApiExceptionHandler, ProblemCode, CorrelationIdFilter,<br/>RequestBodySizeLimitInterceptor, API-Version"]
+    end
+
+    subgraph APPL["application - casos de uso (Java puro, sem Spring)"]
+        UCS["usecase.*: CreateEmployee, DeactivateEmployee, ListEmployees,<br/>SearchEmployeesByDepartment, RecordEmployeeHistory, ..."]
+        PORTS["Portas de aplicacao: DomainEventPublisher, IdGenerator,<br/>EmployeeHistoryRepository, CommandUseCase/QueryUseCase (marcadores)"]
+        ERR["ErrorCode, ConflictException, NotFoundException, ..."]
+    end
+
+    subgraph DOM["domain - Java puro (agregados, VOs, regras que lancam excecao)"]
+        AGG["Employee, Department, Position, EmployeeHiringService,<br/>VOs (Email, PersonName, ...), EmployeeCreatedEvent,<br/>EmployeeStatusChangedEvent"]
+        DPORTS["Portas de repositorio: EmployeeRepository,<br/>DepartmentRepository, PositionRepository"]
+    end
+
+    subgraph INFRA["infrastructure - adaptadores de SAIDA"]
+        PERS["persistence.*: Jpa*Repository, JdbcEmployeeHistoryRepository,<br/>entidades JPA, Flyway V1..V6"]
+        OUTB["outbox.*: OutboxDomainEventPublisher, OutboxRelay,<br/>DomainEventEnvelopeMapper"]
+        MSG["messaging.*: MessagePublisher -> KafkaMessagePublisher /<br/>InProcessMessagePublisher, EmployeeEventsKafkaListener,<br/>EmployeeEventConsumer"]
+        TXN["transaction.* e logging.*: advisor transacional (ADR-0015),<br/>UseCaseLoggingInterceptor, CorrelationScope"]
+    end
+
+    PG[("PostgreSQL<br/>(H2 so no perfil local)")]
+    KF[["Kafka<br/>people.employee-events.v1 e .dlt<br/>(adaptador em processo so no perfil local)"]]
+
+    APP --> IF
+    APP --> INFRA
+    APP --> APPL
+    APP --> DOM
+    IF --> APPL
+    INFRA --> APPL
+    INFRA --> DOM
+    APPL --> DOM
+
+    PERS --> PG
+    OUTB --> PG
+    MSG --> KF
+    MSG --> UCS
+
+    PERS -. "implementa" .-> DPORTS
+    PERS -. "implementa" .-> PORTS
+    OUTB -. "implementa DomainEventPublisher" .-> PORTS
+
+
+    RULES["Regras impostas (ArchUnit + enforcer):<br/>- camadas so dependem para dentro (LayerRulesTest)<br/>- interfaces NAO importa domain nem infrastructure (ADR-0017)<br/>- infrastructure NAO importa interfaces<br/>- domain e application sem framework (FrameworkIsolationRulesTest, bannedDependencies)<br/>- Kafka so em infrastructure.messaging; @Transactional so em infrastructure<br/>- organization NAO depende de employee (ModuleIsolationRulesTest)"]

@@ -2,7 +2,7 @@
 name: architecture-boundaries
 description: Decide em qual módulo e camada do People Management Service (domain, application, infrastructure, interfaces, app) um código novo pertence, e como corrigir uma violação das regras ArchUnit ou do enforcer. Use ao criar ou mover classes e pacotes, ao adicionar dependência entre módulos, ou quando `./mvnw -pl app -am test` falhar em LayerRulesTest, FrameworkIsolationRulesTest, DesignConventionsRulesTest ou ModuleIsolationRulesTest. Não use para decidir modelagem, SQL ou contrato HTTP (skills irmãs).
 metadata:
-  version: "1"
+  version: "2"
   owner: engineering
 ---
 
@@ -16,7 +16,7 @@ Problema: o agente coloca código na camada errada ou importa o que não pode. O
 
 **Não aplique** para: modelar o agregado (`domain-modeling`), escrever o caso de uso (`application-use-cases`), SQL/JPA (`persistence-and-migrations`), controller/erro HTTP (`api-contract`).
 
-## Onde fica o quê (exemplos reais, módulo `organization`)
+## Onde fica o quê (exemplos reais, módulos `organization` e `employee`)
 | Preciso de… | Fica em | Exemplo real |
 |---|---|---|
 | Agregado, VO, regra e exceção de negócio | `domain` | `Department`, `DepartmentName`, `CostCenterAlreadyRegisteredException` |
@@ -24,6 +24,7 @@ Problema: o agente coloca código na camada errada ou importa o que não pode. O
 | Porta que **não** é de agregado (ids, relógio) | `application` | `application/shared/IdGenerator` |
 | Caso de uso, comando, view, tradução de erro | `application` | `usecase/CreateDepartment`, `CreateDepartmentCommand`, `OrganizationErrors` |
 | Entidade JPA, Spring Data, adaptador de porta, transação, Flyway | `infrastructure` | `DepartmentJpaEntity`, `JpaDepartmentRepository`, `TransactionalUseCaseConfig` |
+| Outbox, relay, Kafka, consumidor | `infrastructure` (`outbox`, `messaging`) | `OutboxDomainEventPublisher`, `OutboxRelay`, `KafkaMessagePublisher`, `EmployeeEventsKafkaListener` |
 | Controller, DTO HTTP, erro HTTP | `interfaces` | `DepartmentController`, `ApiExceptionHandler`, `ProblemCode` |
 | Montar beans (única camada que vê todas) | `app` (`config`) | `UseCaseConfiguration` |
 
@@ -41,14 +42,15 @@ Código em `app/src/test/java/br/com/itau/people/architecture/`; a mensagem do t
 | `applicationIsFrameworkFree` | Spring/Jakarta em `application` | injete por construtor, sem anotação; o bean nasce em `config` (módulo `app`) |
 | `transactionalClassesOnlyInInfrastructure`, `transactionalMethodsOnlyInInfrastructure` | `@Transactional` fora de `infrastructure` | **remova**; o marcador do caso de uso decide (`application-use-cases`) |
 | `entitiesOnlyInInfrastructure` | `@Entity` fora de `infrastructure` | crie `...JpaEntity` em `infrastructure` e mapeie (`persistence-and-migrations`) |
-| `useCases*`, `executeDoesNotDeclareCheckedExceptions`, `*ThrowablesAreUnchecked`, `repositoryPortsAreInterfaces` (DesignConventions) | convenções de caso de uso, exceção e porta | `application-use-cases` e `domain-modeling` |
-| `organizationDoesNotDependOnEmployee` (ModuleIsolation) | `organization` depender de `employee` | **vacuosa hoje** (`employee` não existe): não é prova de nada |
+| `domainAndApplicationDoNotKnowKafka`, `kafkaOnlyInMessagingPackage` (FrameworkIsolation) | Kafka fora de `infrastructure.messaging` | mova para `infrastructure/messaging` (ex.: `KafkaMessagePublisher`); `application` só publica via a porta `DomainEventPublisher` (`event-driven-outbox`) |
+| `useCases*`, `useCasesDoNotDependOnEachOther`, `executeDoesNotDeclareCheckedExceptions`, `*ThrowablesAreUnchecked`, `repositoryPortsAreInterfaces` (DesignConventions) | convenções de caso de uso, exceção e porta | `application-use-cases` e `domain-modeling` |
+| `organizationDoesNotDependOnEmployee` (ModuleIsolation) | `organization` depender de `employee` | `employee` existe desde a fatia 4.2, então a regra deixou de ser vacuosa por falta do módulo; **não há registro de violação controlada** que a prove (**lacuna**, ver regra 4) |
 
 ## Regras
 1. Violação em teste de arquitetura: **corrija o código**. Não edite, enfraqueça, exclua nem suprima a regra; se a regra estiver errada, proponha **ADR**.
 2. Módulo, camada ou dependência Maven novos **exigem ADR**. `domain` só tem dependência de teste; `application` só depende de `domain` e o `bannedDependencies` barra Spring/Jakarta.
 3. Não crie abstração sem uso real nesta tarefa (AGENTS.md, L7).
-4. Regra nova nasce com **violação controlada** que a faça falhar (arquivo temporário, removido depois). Regra que passa sem nada a barrar é vacuosa: marque-a, como em `ModuleIsolationRulesTest`.
+4. Regra nova nasce com **violação controlada** que a faça falhar (arquivo temporário, removido depois). Regra que passa sem nada a barrar é vacuosa: marque-a e registre a prova quando houver (`ModuleIsolationRulesTest` ainda não tem).
 
 ## Como validar
 ```bash

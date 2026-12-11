@@ -3,7 +3,7 @@
 Instruções sempre carregadas para qualquer agente (Claude Code, GitHub Copilot, outros). Curto de propósito: procedimentos longos ficam nos docs apontados. **Em caso de conflito, valem as ADRs e o código.**
 
 ## Projeto
-Serviço de gestão de pessoas (Java 21, Spring Boot 4.2, Maven multi-módulo, hexagonal/DDD). Único módulo de negócio hoje: `organization` (`POST /departments`). Visão: [README](README.md), [spec](docs/spec.md), [ADRs](docs/adr/README.md).
+Serviço de gestão de pessoas (Java 21, Spring Boot 4.2, Maven multi-módulo, hexagonal/DDD). Módulos de negócio: `organization` (departamentos e cargos) e `employee` (colaboradores), com eventos de domínio via Transactional Outbox → Kafka. Visão: [README](README.md), [spec](docs/spec.md), [ADRs](docs/adr/README.md).
 
 ## Mapa de módulos (pacote base `br.com.itau.people.<camada>.<módulo>`)
 | Módulo | Contém | Pode depender de |
@@ -37,7 +37,7 @@ Detalhes e critérios: [quality-gates](docs/engineering/quality-gates.md), [deve
 4. **Não enfraqueça gates**: não baixe limites de cobertura, não use `-DskipTests` como evidência, não suprima regra ArchUnit/Spotless sem exceção justificada + revisão humana. Se a cobertura cair, corrija os testes.
 5. **Erro real vira teste/regra automática antes de virar texto** (ADR-0012).
 6. **Registre a ferramenta realmente usada** em cada sessão; não declare validação em ferramenta sem evidência de execução.
-7. ADRs 0001–0017 estão `Proposta`: cite-as, não as marque como aceitas.
+7. ADRs 0001–0020 estão `Proposta`: cite-as, não as marque como aceitas.
 
 ## Lições já corrigidas (não repetir; evidências em [clean-code-lessons](docs/engineering/clean-code-lessons.md))
 - **Migrations aplicadas são imutáveis** (V1…): nova `V<n+1>` para corrigir; o aviso Sonar `plsql` na V1 é falso positivo (L4). Checagem: `scripts/check-migrations-immutable.sh`.
