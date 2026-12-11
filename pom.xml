@@ -54,7 +54,7 @@
          (corrigido na 1.11.4); snappy-java 1.1.10.7 → CVE-2026-108106/CVE-2026-93451 (corrigido na
          1.1.10.9). Reavaliar quando o kafka-clients subir de versão (o BOM pode voltar a gerenciar
          sozinho). -->
-    <lz4-java.version>1.11.4</lz4-java.version>
+    <lz4-java.version>1.15.0</lz4-java.version>
     <snappy-java.version>1.1.10.9</snappy-java.version>
   </properties>
 
