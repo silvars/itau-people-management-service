@@ -52,6 +52,7 @@ sequenceDiagram
     end
     Note over RL,K: Janela conhecida: queda entre o ack do Kafka e o UPDATE PUBLISHED => reenvio (at-least-once)
     Note over RL,DB: Limite conhecido (OutboxRelayOrderingIT): com 2+ relays, SKIP LOCKED pode publicar o evento N+1 de um agregado antes do N (ordem por agregado so com 1 relay)
+    Note over RL,DB: Linha FAILED nunca e selecionada pelo relay: o reprocessamento e manual (runbook docs/runbooks/outbox-failed-reprocessing.md), sem fluxo automatico
 
     K->>L: registro (chave=employeeId, header correlation-id)
     L->>L: CorrelationScope.open(header) -> MDC

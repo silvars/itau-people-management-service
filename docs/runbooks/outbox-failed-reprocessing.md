@@ -1,6 +1,6 @@
 # Runbook — reprocessamento de eventos `FAILED` do Outbox
 
-> **Status: procedimento manual, proposto** (F56-14.C). Não há endpoint, job nem ferramenta de reprocessamento: a interface de *tooling* (alternativas e riscos no fim) **depende de decisão do autor**. O SQL da §3 é executado, byte a byte, por `OutboxFailedRequeueIT` contra PostgreSQL real; se este arquivo mudar, o teste muda junto.
+> **Status: procedimento manual, proposto** (F56-14.C). Não há endpoint, job nem ferramenta de reprocessamento: a interface de *tooling* (alternativas e riscos no fim) **depende de decisão do autor**. O `UPDATE` da §3 (entre `REQUEUE-SQL-BEGIN/END`) é **extraído deste arquivo e executado** por `OutboxFailedRequeueIT` contra PostgreSQL real, com uma única troca: a variável do `psql` `:'event_id'::uuid` vira parâmetro nomado do JDBC. O teste **não** executa `psql`, `\set`, `begin`/`commit` nem a conferência manual de `UPDATE 1`, e **não** prova registro de quem/quando.
 > Escopo: tabela `outbox_events` (ADR-0006). O replay do **DLT do consumidor** é outro procedimento ([event-flow §4](../architecture/event-flow.md), ADR-0018).
 
 ## 1. Quando usar
