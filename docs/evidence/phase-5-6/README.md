@@ -1,6 +1,6 @@
 # Fase 5.6 — Final Quality, Compliance & Engineering Proof: índice de evidências
 
-> **Estado atual (2026-12-11): Fase 5.6 NÃO concluída.** Branch de trabalho desta rodada: `feat/phase-5-6-golden-tasks` (`HEAD` `6922f6e`, **não integrada**; `main` = `2558026`, PR #27). A tabela vigente do backlog está em [§2](#2-status-do-backlog--estado-atual-2026-12-11) e o mapa de artefatos em [§3](#3-índice-de-artefatos); as seções 1 e 2.1 são o **registro histórico da rodada 1** (2026-12-10) e **não** refletem o estado atual onde dizem o contrário (marcado no texto).
+> **Estado atual (2026-12-11): Fase 5.6 NÃO concluída.** Branch de trabalho desta rodada: `feat/phase-5-6-golden-tasks` (**não integrada**; `main` = `2558026`, PR #27). O commit documental mais recente **informado pelo responsável** é `ac05aa0cc6800d28de00b1214c79c8153092ca48` (`docs(phase-5.6): registra casos de IA, execuções reais, roteiro de violation injection e revisões`); **não foi confirmado por Git** nesta consolidação (o agente não executa Git) e a consolidação documental seguinte ainda **não está commitada** (SHA **pendente de confirmação**). O `HEAD` `6922f6e` citado em registros anteriores é o `HEAD` informado pelo autor para o `./mvnw -pl app -am verify` (o instante exato **não está comprovado**, [validation-runs §2.3](validation-runs/README.md)) e permanece como referência **histórica** nesses pontos. A tabela vigente do backlog está em [§2](#2-status-do-backlog--estado-atual-2026-12-11) e o mapa de artefatos em [§3](#3-índice-de-artefatos); as seções 1 e 2.1 são o **registro histórico da rodada 1** (2026-12-10) e **não** refletem o estado atual onde dizem o contrário (marcado no texto).
 > Branch da rodada 1: `feat/phase-5-6-final-quality-compliance-proof` (base `main@3e164a7`). Especificação: `fase-5-6-final-quality-compliance-engineering-proof.md` (entregue pelo autor fora do repositório).
 > Regra deste índice: só aponta para evidência **real e rastreável**. "Documentado" ≠ "executado"; "workflow configurado" ≠ "check exigido para merge" ≠ "merge bloqueado de fato". Item sem evidência fica **PENDENTE**.
 
@@ -53,10 +53,10 @@ Legenda: **PENDENTE** · **PARCIAL** · **PRONTO (doc)** = documento escrito e r
 | ID | Entrega | Status | O que existe | O que falta / depende |
 |---|---|---|---|---|
 | F56-01 | `AI_USAGE.md`: 2 sucessos, 1 falha, intervenções, decisões não delegadas | **PRONTO (doc)** | [AI_USAGE §6.1](../../../AI_USAGE.md): casos S2 (H2/`ON CONFLICT`), S3 (PIT) e F1 (correções da 5.2 sem executar), com prompts literais do histórico local e divisão agente × autor; candidatos em [ai-usage/candidates.md](ai-usage/candidates.md) | **Revisão/confirmação do autor** da seleção; saídas brutas do Maven das sessões não estão arquivadas |
-| F56-02..04 | Golden Tasks GT-1/2/3 | **PARCIAL** | [GT-1](golden-tasks/GT-1/README.md) (diagnóstico negativo), [GT-2](golden-tasks/GT-2/README.md) (`EmployeeEventsRetryLoggerTest`, `d15e7d9`), [GT-3](golden-tasks/GT-3/README.md) (`ModuleIsolationRuleProofTest`, `11205b9`); resumo em [docs/ai-sessions/README.md](../../ai-sessions/README.md) | Validação = **relato do autor**, sem log; independência **parcial**; o §9 do GT-3 ainda lista a validação como pendente (o `verify` posterior do autor inclui o teste, ver [validation-runs §2.3](validation-runs/README.md)) |
-| F56-05 | Violation Injection (≥3) | **PENDENTE** | **Roteiro** de 3 injeções e tabela vazia: [violation-injection](violation-injection/README.md) | O autor executa uma por vez e registra exit code, trecho do log e restauração |
+| F56-02..04 | Golden Tasks GT-1/2/3 | **PARCIAL** | [GT-1](golden-tasks/GT-1/README.md) (diagnóstico negativo: sem gap de domínio que justificasse alteração de código; **nenhum teste/código** adicionado), [GT-2](golden-tasks/GT-2/README.md) (`EmployeeEventsRetryLoggerTest`, `d15e7d9`: contrato de logging do retry/DLT), [GT-3](golden-tasks/GT-3/README.md) (`ModuleIsolationRuleProofTest`, `11205b9`: prova automática, contra *fixture*, de que a regra `organizationDoesNotDependOnEmployee` reprova a violação); resumo em [docs/ai-sessions/README.md](../../ai-sessions/README.md) | Validação de GT-2/GT-3 = **relato do autor**, sem log bruto; o `verify` posterior inclui o teste da GT-3 (1 teste, sem falha, em artefato local — [validation-runs §2.3](validation-runs/README.md)); independência **parcial**; limites do GT-2: não prova falha real de publicação no DLT com callback invocado pelo Spring, e a ausência de PII é limitada ao e-mail sintético do teste; `InProcessEmployeeEventsListener` (`event.in_process_consume_failed`) fora do escopo |
+| F56-05 | Violation Injection (≥3) | **PARCIAL** | **3 injeções executadas pelo autor**, cada uma com falha esperada e recuperação: VI-1 ArchUnit, VI-2 Spotless, VI-3 teste unitário — [resultados consolidados](violation-injection/README.md) e 6 logs em `validation-logs/violation-injection/` (`VI-1-fail.log`, `VI-1-after.log`, `VI-2-fail.log`, `VI-2-after.log`, `VI-3-fail.log`, `VI-3-after.log`) | Logs **só na máquina do autor** (não versionados); `branch@commit` e `git status` pós-restauração **não arquivados**; exit codes são relato (exceto `make … Error 1` visível); **não** prova bloqueio de merge pelo CI |
 | F56-06 | CI bloqueante + Dependency Review | **PARCIAL** | Ruleset `main-protect` com `required_status_checks` (5 checks, *strict*) e PR obrigatória, sem *bypass* — [ci-blocking-evidence §6](ci-blocking-evidence.md); Dependency Review executado em PR #24 | **Bloqueio não demonstrado** (PR descartável com check vermelho); `dependency-review` e SonarCloud fora da lista; 0 aprovações exigidas |
-| F56-07 | ≥3 execuções reais | **PARCIAL** | [validation-runs](validation-runs/README.md): 2× Validation Kit `--full` + 1× `./mvnw -pl app -am verify` (98,20%, 1202/1224) | As 2 do Kit são **INCOMPLETE** (ShellCheck/Gitleaks/Trivy `NOTRUN` localmente); logs só na máquina do autor (ignorados pelo Git); `BUILD SUCCESS` da 3ª é relato (cobertura corroborada por artefato local) |
+| F56-07 | ≥3 execuções reais | **PARCIAL** | [validation-runs](validation-runs/README.md): 2× Validation Kit `--full` + 1× `./mvnw -pl app -am verify` (`BUILD SUCCESS`, 6 módulos `SUCCESS`, cobertura agregada 98,20%, 1202/1224) | As 2 do Kit são **INCOMPLETE** (ShellCheck/Gitleaks/Trivy FS/Trivy image `NOTRUN` localmente); o `verify` é **evidência separada** e **não** converte o Kit em `PASS`; logs só na máquina do autor (ignorados pelo Git); `BUILD SUCCESS` da 3ª é relato (cobertura corroborada por artefato local) |
 | F56-08 | `main` 100% verde no commit verificado | **PARCIAL** | `main@2558026` verde: [run 48697013134](https://github.com/silvars/itau-people-management-service/actions/runs/48697013134) (5 jobs `success`, `gh run view` em 2026-12-11); anteriores em [ci-blocking-evidence §5](ci-blocking-evidence.md) | O commit **final** da Fase 5.6 não existe até a integração desta branch |
 | F56-09 | Validação final reproduzível | **PENDENTE** | Comando e evidências parciais acima | Nenhum `PASS` completo do Kit; nenhuma execução após `6922f6e` com `overall_status`; passos de scanner só no CI |
 | F56-10 | Revisão de skills/instruções | **PRONTO (doc)** | [skills-review](skills-review.md) (rodada 1 + §5 das GT); `architecture-boundaries` v3 (2026-12-11); `kit-lint` OK e `test-kit-lint.sh` 14/14 reportados pelo autor para a rodada 1 | **Reexecutar** `python3 scripts/kit-lint.py && /bin/bash scripts/test-kit-lint.sh` após a v3; efeito no Claude Code segue **não validado** |
@@ -71,16 +71,30 @@ Legenda: **PENDENTE** · **PARCIAL** · **PRONTO (doc)** = documento escrito e r
 
 | Tema | Artefato |
 |---|---|
-| Golden Tasks | [GT-1](golden-tasks/GT-1/README.md) · [GT-2](golden-tasks/GT-2/README.md) · [GT-3](golden-tasks/GT-3/README.md) |
+| Golden Tasks | [GT-1](golden-tasks/GT-1/README.md) (diagnóstico negativo) · [GT-2](golden-tasks/GT-2/README.md) (contrato de logs retry/DLT) · [GT-3](golden-tasks/GT-3/README.md) (prova da regra de isolamento de módulos) |
 | Uso de IA | [AI_USAGE.md](../../../AI_USAGE.md) (§6.1) · [candidatos](ai-usage/candidates.md) |
-| Violation Injection | [roteiro e tabela](violation-injection/README.md) |
-| Execuções reais | [validation-runs](validation-runs/README.md) |
+| Violation Injection | [resultados consolidados e roteiro](violation-injection/README.md) · logs locais (não versionados): `validation-logs/violation-injection/VI-1-fail.log`, `VI-1-after.log`, `VI-2-fail.log`, `VI-2-after.log`, `VI-3-fail.log`, `VI-3-after.log` |
+| Execuções reais | [validation-runs](validation-runs/README.md) — Validation Kit (2 execuções `INCOMPLETE`; logs locais em `validation-logs/20261210-185935-91813-full/` e `validation-logs/20261210-231916-14556-full/`) e validação integrada `./mvnw -pl app -am verify` (execução separada; log do console **não arquivado**) |
 | CI / proteção da `main` | [ci-blocking-evidence](ci-blocking-evidence.md) |
 | Revisões técnicas | [segurança](security-review.md) · [Outbox/Kafka](outbox-kafka-review.md) · [skills](skills-review.md) |
 | Decisão | [ADR-0020](../../adr/0020-phase-5-quality-hardening-fixes.md) (`Proposta`) |
 | Diagramas | [sequência](../../architecture/diagrams/sequence-flow.mmd) · [módulos](../../architecture/diagrams/module-dependencies.mmd) · [notas](../../architecture/diagrams/README.md) |
 | Executivo e defesa | [README do projeto](../../../README.md) · [roteiro de defesa](../../engineering/defense-notes.md) |
 | Histórico da rodada 1 | [report-round-1](report-round-1.md) |
+
+### 3.1 Lacunas conhecidas (não há artefato; **não** criar referência fictícia)
+
+| Lacuna | Situação |
+|---|---|
+| Logs brutos (Validation Kit, Violation Injection, `verify`) | Só na máquina do autor; `validation-logs/` e `target/` são ignorados pelo Git. Os links acima para esses logs são **caminhos locais**, não links navegáveis no GitHub |
+| Log do console do `./mvnw -pl app -am verify` | **Não arquivado**; `BUILD SUCCESS` e seis módulos `SUCCESS` são relato do autor; 98,20% (1202/1224) corroborado por `jacoco.xml` local |
+| `branch@commit` e `git status` por injeção da VI | Não arquivados |
+| Saídas brutas de GT-2/GT-3 | Relato do autor, sem log |
+| `kit-lint` após a v3 de `architecture-boundaries` | **Não executado**; comando para o autor: `python3 scripts/kit-lint.py && /bin/bash scripts/test-kit-lint.sh` ([skills-review](skills-review.md) P6) |
+| Histórico de sessões que sustenta [AI_USAGE §6.1](../../../AI_USAGE.md) | Fora do repositório; **não reverificado** na consolidação documental; revisão do autor pendente |
+| Prova de bloqueio de merge pelo CI | Não demonstrada ([ci-blocking-evidence §6](ci-blocking-evidence.md)) |
+| `main` verde no commit final / pós-merge da Fase 5.6 | Sem evidência (a branch não está integrada) |
+| `PASS` completo do Validation Kit | Inexistente (ferramentas de segurança ausentes localmente) |
 
 ## 2.1 Status do backlog — rodada 1 (2026-12-10; **histórico, superado pelo §2**)
 

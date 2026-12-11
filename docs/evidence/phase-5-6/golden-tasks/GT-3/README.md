@@ -350,6 +350,8 @@ sem o comando acima ter sido rodado (regra 3 do `AGENTS.md`; regra 1/9 da skill
 de API feita via `javap`, mas a confirmação final do resultado (`BUILD SUCCESS`/`FAILURE`) **fica
 explicitamente pendente** até o usuário rodar os comandos da seção 8.
 
+> **Atualização da consolidação documental (2026-12-11; o texto acima é o registro original e foi preservado):** os critérios 3 e 4 da seção 7 têm agora **evidência indireta**. Em [validation-runs §2.3](../../validation-runs/README.md), o autor relatou `./mvnw -pl app -am verify` com `BUILD SUCCESS` e seis módulos `SUCCESS`, e o agente leu, em artefato local, o relatório Surefire do módulo `app` com `ModuleIsolationRuleProofTest` (1 teste, sem falha). O console do `verify` **não está arquivado**; a execução isolada do teste novo e o `spotless:check` específico desta GT (critério 5) **não** têm saída registrada aqui — seguem **pendentes de confirmação**. A skill `architecture-boundaries` foi atualizada para a v3 depois desta GT ([skills-review §1](../../skills-review.md)); `kit-lint` **não** foi reexecutado após a v3.
+
 ## 10. Intervenções humanas, limitações e avaliação de independência
 
 - **Decisão de escopo tomada de forma independente pelo agente**, sem intervenção humana durante a
