@@ -16,9 +16,9 @@ class ModuleIsolationRulesTest {
   /**
    * Deixou de ser vacuosa na fatia 4.2: o módulo {@code employee} existe e depende de {@code
    * organization} (ids e portas de repositório), então a regra agora barra a seta inversa. A prova
-   * com violação controlada (um arquivo temporário em {@code organization} importando {@code
-   * employee}, que deve fazer este teste falhar, e depois removido) ainda não foi executada: fica a
-   * cargo do autor (nota da sessão da fatia 4.2).
+   * com violação controlada contra esta mesma instância da regra está em {@link
+   * ModuleIsolationRuleProofTest} (GT-3, Fase 5.6): fixture de teste em {@code organization}
+   * importando {@code employee}, com asserção de que a regra reporta a violação.
    */
   @ArchTest
   static final ArchRule organizationDoesNotDependOnEmployee =

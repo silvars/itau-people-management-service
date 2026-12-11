@@ -106,13 +106,44 @@ def _read_steps(run_dir: Path) -> list[dict]:
     return steps
 
 
+_OVERALL_STATUS_DESCRIPTIONS = {
+    "PASS": "todas as etapas obrigatórias foram executadas e terminaram em OK",
+    "INCOMPLETE": "nenhuma etapa obrigatória falhou, mas há etapa(s) obrigatória(s) não executada(s) (NOT RUN)",
+    "FAIL": "pelo menos uma etapa obrigatória terminou em FAIL",
+}
+
+
+def _compute_overall_status(steps: list[dict]) -> str:
+    """Classifica o resultado geral considerando só as etapas obrigatórias.
+
+    Etapas opcionais (mandatory=False) nunca entram nesta conta. FAIL
+    prevalece sobre NOTRUN quando os dois ocorrem entre as obrigatórias.
+    Nenhuma etapa obrigatória registrada não é evidência de que todas rodaram
+    e terminaram OK: trata como INCOMPLETE, não como PASS.
+    """
+    mandatory_statuses = [step["status"] for step in steps if step["mandatory"]]
+    if not mandatory_statuses:
+        return "INCOMPLETE"
+    # Fail closed: somente OK é evidência positiva. Status desconhecido ou
+    # malformado não pode ser promovido a PASS por engano.
+    if any(status not in {"OK", "FAIL", "NOTRUN"} for status in mandatory_statuses):
+        return "FAIL"
+    if any(status == "FAIL" for status in mandatory_statuses):
+        return "FAIL"
+    if any(status == "NOTRUN" for status in mandatory_statuses):
+        return "INCOMPLETE"
+    return "PASS"
+
+
 def build_manifest(run_dir: Path, mode: str, stamp: str, overall_rc: int) -> None:
     steps = _read_steps(run_dir)
+    overall_status = _compute_overall_status(steps)
 
     manifest = {
         "stamp": stamp,
         "mode": mode,
         "overall_exit_code": overall_rc,
+        "overall_status": overall_status,
         "step_count": len(steps),
         "steps": steps,
     }
@@ -122,9 +153,16 @@ def build_manifest(run_dir: Path, mode: str, stamp: str, overall_rc: int) -> Non
     md_lines = [
         f"# Validation Kit — resumo da execução ({mode}, {stamp})",
         "",
+        f"Resultado geral: **{overall_status}** ({_OVERALL_STATUS_DESCRIPTIONS[overall_status]})",
         f"Código de saída final: **{overall_rc}** "
         + ("(sem falha obrigatória)" if overall_rc == 0 else "(houve ao menos uma falha obrigatória)"),
         "",
+    ]
+    if overall_status == "INCOMPLETE":
+        notrun_mandatory = [step["name"] for step in steps if step["mandatory"] and step["status"] == "NOTRUN"]
+        md_lines.append("Etapas obrigatórias não executadas (NOT RUN): " + ", ".join(notrun_mandatory))
+        md_lines.append("")
+    md_lines += [
         "## Índice da execução",
         "",
         "| # | Etapa | Status | Obrigatória | Duração | Log / motivo |",

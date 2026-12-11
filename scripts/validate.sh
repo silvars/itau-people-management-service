@@ -181,6 +181,13 @@ finalize() {
   python3 scripts/validate-report.py manifest "$RUN_DIR" "$MODE" "$STAMP" "$OVERALL_RC" \
     || echo "AVISO: falha ao gerar 00-manifest.json/00-summary.md (python3 ausente ou erro no helper)." >&2
 
+  # overall_status (PASS/INCOMPLETE/FAIL) vem do 00-manifest.json gerado acima
+  # (scripts/validate-report.py já aplica a regra: só etapas obrigatórias
+  # contam, FAIL prevalece sobre NOTRUN). Extração por sed evita depender de
+  # um segundo processo Python só para ler um campo.
+  OVERALL_STATUS="$(sed -n 's/.*"overall_status": *"\([A-Z]*\)".*/\1/p' "${RUN_DIR}/00-manifest.json" 2>/dev/null | head -1)"
+  OVERALL_STATUS="${OVERALL_STATUS:-DESCONHECIDO}"
+
   if tool_available zip; then
     ( cd "$LOG_DIR" && zip -rq "${RUN_NAME}.zip" "${RUN_NAME}" -x '*.DS_Store' )
   else
@@ -190,7 +197,7 @@ finalize() {
   echo ""
   echo "=== Índice da execução (${MODE}) ==="
   if [[ -f "${RUN_DIR}/00-summary.md" ]]; then
-    tail -n +5 "${RUN_DIR}/00-summary.md"
+    sed -n '/^## Índice da execução/,$p' "${RUN_DIR}/00-summary.md"
   fi
   echo ""
   if [[ -f "$ZIP_PATH" ]]; then
@@ -198,11 +205,20 @@ finalize() {
   fi
   echo "Evidências (diretório): $(pwd)/${RUN_DIR}"
   echo "Containers/volumes do Docker Compose (se subidos) foram preservados."
-  if [[ "$OVERALL_RC" -eq 0 ]]; then
-    echo "Resultado: nenhuma etapa obrigatória falhou."
-  else
-    echo "Resultado: pelo menos uma etapa obrigatória falhou (exit ${OVERALL_RC})."
-  fi
+  case "$OVERALL_STATUS" in
+    PASS)
+      echo "Resultado: PASS — todas as etapas obrigatórias foram executadas e terminaram em OK."
+      ;;
+    INCOMPLETE)
+      echo "Resultado: INCOMPLETE — nenhuma etapa obrigatória falhou, mas há etapa(s) obrigatória(s) NOT RUN (ver 00-summary.md). Não trate como aprovação completa."
+      ;;
+    FAIL)
+      echo "Resultado: FAIL — pelo menos uma etapa obrigatória falhou (exit ${OVERALL_RC})."
+      ;;
+    *)
+      echo "Resultado: indeterminado — não foi possível ler overall_status de 00-manifest.json (exit ${OVERALL_RC})." >&2
+      ;;
+  esac
 }
 trap finalize EXIT
 
