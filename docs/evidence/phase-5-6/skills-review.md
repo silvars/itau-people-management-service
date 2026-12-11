@@ -1,5 +1,7 @@
 # A-03 — Revisão de skills e instruções
 
+> **Atualização de 2026-12-11:** a rodada 1 (abaixo) foi mantida; acrescentei a edição **v3** de `architecture-boundaries` (§1), o estado de `kit-lint` (P6) e a §5 com o que as Golden Tasks mostraram. Nenhuma skill nova foi criada. `kit-lint` **não** foi executado por mim.
+
 > Revisão por leitura (rodada 1 da Fase 5.6). **`kit-lint` e `test-kit-lint.sh` não foram executados por mim** (spec: o agente não roda scripts do projeto): as alterações abaixo **precisam** de `python3 scripts/kit-lint.py` verde, executado pelo autor, antes de serem aceitas. Metodologia: ciclo de [agent-kit-maintenance](../../../.claude/skills/agent-kit-maintenance/SKILL.md) (evidência de origem, exemplos reais, CHANGELOG, sem skill redundante).
 
 ## 1. O que foi revisado
@@ -9,7 +11,7 @@
 | `AGENTS.md` | **2 defasagens corrigidas** (ver §2) |
 | `CLAUDE.md` | Só `@AGENTS.md`; sem alteração |
 | `.claude/settings.json` | Contagem conferida (allow 20 / ask 40 / deny 51); sem alteração. Efeito real no Claude Code segue **PENDENTE** (`docs/agent-kit/data-and-permissions.md` §5.3) |
-| `architecture-boundaries` | v1 → **v2** |
+| `architecture-boundaries` | v1 → v2 → **v3 (2026-12-11)**: catálogo e regra 4 deixam de apontar a "lacuna" de `organizationDoesNotDependOnEmployee` (provada por `ModuleIsolationRuleProofTest`, GT-3) |
 | `domain-modeling` | v1 → **v2** |
 | `application-use-cases` | v1 → **v2** |
 | `persistence-and-migrations` | v1 → **v2** |
@@ -49,13 +51,27 @@ Cada alteração de skill tem linha de CHANGELOG em `docs/agent-kit/<skill>.md` 
 | P2 | `domain-modeling`/`application-use-cases`: "reavaliar a fusão somente após a Fase 4" | A Fase 4 terminou, mas a decisão de fusão é do autor (D-11) e exige evidência de uso conjunto (GT) |
 | P3 | Nenhuma skill cobre CI/segurança de pipeline (Gitleaks, Trivy, mutation) — a skill `testing-and-verification` só aponta | `docs/agent-kit/README.md` §3 decidiu **não** criar `ci-and-pipelines` (CI "é a defesa"); mantido |
 | P4 | Carregamento real das skills e efeito de `.claude/settings.json` **no Claude Code** nunca foram validados | Depende de execução real pelo autor (S1–S8, casos 25–32); nada simulado |
-| P5 | Sem **prova de uso** das skills por agente independente | É o objeto das Golden Tasks (próxima etapa, depende de execução) |
-| P6 | `kit-lint` não foi reexecutado após as edições | Spec proíbe o agente de rodar scripts; **comando para o autor:** `python3 scripts/kit-lint.py && /bin/bash scripts/test-kit-lint.sh` |
+| P5 | Sem **prova de uso** das skills por agente **independente** | *(2026-12-11)* Parcialmente tratado: GT-1/2/3 foram executadas e registradas (§5), mas o agente é o mesmo modelo/ferramenta do projeto e as validações são relato do autor; **não** é independência estrita |
+| P6 | `kit-lint` não foi reexecutado após as edições | Spec proíbe o agente de rodar scripts. *(2026-12-11)* O autor reportou `kit-lint` OK e `test-kit-lint.sh` 14/14 para as edições da rodada 1 (índice, F56-10); a edição **v3** de `architecture-boundaries` (§1) é posterior e **não** foi reexecutada — **comando para o autor:** `python3 scripts/kit-lint.py && /bin/bash scripts/test-kit-lint.sh` |
 
-## 4. Alinhamento com GT-1/GT-2/GT-3
+## 4. Alinhamento com GT-1/GT-2/GT-3 (previsão da rodada 1; resultado real em §5)
 
 | GT | Skills que o agente independente deve usar | Prontidão após esta revisão |
 |---|---|---|
 | GT-1 (domínio) | `architecture-boundaries` → `domain-modeling` → `testing-and-verification` | Pronta: escopo cobre `employee`; comando do PIT correto |
 | GT-2 (Outbox/Kafka) | `event-driven-outbox` + `persistence-and-migrations` + `testing-and-verification` | Pronta; lacuna conhecida: ordem com ≥2 instâncias do relay não coberta por teste ([outbox-kafka-review](outbox-kafka-review.md) cenário 3) |
 | GT-3 (qualidade/arquitetura) | `architecture-boundaries` + `testing-and-verification` + `agent-kit-maintenance` | Pronta; candidata natural: a **lacuna P-ArchUnit** (`organizationDoesNotDependOnEmployee` sem violação controlada registrada) |
+
+## 5. O que as Golden Tasks mostraram sobre as skills (2026-12-11)
+
+Fonte: os READMEs de [GT-1](golden-tasks/GT-1/README.md), [GT-2](golden-tasks/GT-2/README.md) e [GT-3](golden-tasks/GT-3/README.md); nada reexecutado por mim.
+
+| GT | Skills efetivamente consultadas (segundo a GT) | Resultado | O que revelou sobre o kit |
+|---|---|---|---|
+| GT-1 | `domain-modeling`, `architecture-boundaries`, `testing-and-verification` | Diagnóstico negativo (sem alteração) | As regras "não force teste só para matar mutante equivalente" e "não crie abstração sem uso real" bastaram para **não** inventar mudança; a skill citou corretamente `Employee.restore` em uso (diferente de `Department.restore`, **P1** acima segue válido) |
+| GT-2 | `event-driven-outbox`, `testing-and-verification`, `persistence-and-migrations` (+ `AGENTS.md`, `event-flow.md`, ADRs) | Teste unitário do contrato de logs `event.*`; lacuna real: `event.dead_letter_failed` sem cobertura | As skills indicaram o fluxo e o limite do que um teste unitário prova; a lacuna veio da leitura do código, não da skill (a skill `event-driven-outbox` **não** cita os logs `event.*` — sem edição nesta rodada, ver abaixo) |
+| GT-3 | `architecture-boundaries`, `testing-and-verification`, `agent-kit-maintenance` | `ModuleIsolationRuleProofTest` + *fixture* | A regra 4 da própria skill apontava a lacuna (a skill funcionou como diagnóstico) e a GT a fechou; **efeito colateral:** a skill ficou desatualizada — corrigida aqui (v3, §1) |
+
+**Limites (valem para as três):** execuções relatadas pelo autor sem log bruto; o agente é da mesma família do que escreveu as skills; GT-3 registra um desvio de processo (Git de escrita pontual, revertido) e GT-2 outro (`python3` por heredoc) — ambos nos próprios READMEs. **Não** provam que um agente *externo* decida melhor com as skills, nem que o Claude Code as carregue (**P4**, pendente).
+
+**Problemas novos observados e não corrigidos:** (i) `event-driven-outbox` não menciona o contrato `event.*` de retry/DLT (`EmployeeEventsRetryLogger`, `EmployeeEventsRetryLoggerTest`); sugestão de CHANGELOG v4, **decisão do autor** (a skill já é extensa); (ii) o doc [docs/agent-kit/architecture-boundaries.md](../../agent-kit/architecture-boundaries.md) ainda abre com "versão **1** · estado: implementada na branch `feat/phase-3-4-agent-skills`" (rótulo histórico, não corrigido por ser cabeçalho de 3.4 já superado pelo CHANGELOG).

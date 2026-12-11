@@ -63,4 +63,11 @@ Protocolo completo: [../engineering/ai-proof-of-use.md](../engineering/ai-proof-
 
 ## Execuções de golden tasks
 
-Sem registros ainda. Definição vigente: GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura), pela especificação da Fase 5.6; as golden tasks antigas do [agent-kit-plan](../engineering/agent-kit-plan.md) estão **superadas**. Evidência em [docs/evidence/phase-5-6](../evidence/phase-5-6/README.md) (convenção da Fase 5.6; a pasta `evals/` prevista antes não foi criada).
+Definição vigente: GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura), pela especificação da Fase 5.6; as golden tasks antigas do [agent-kit-plan](../engineering/agent-kit-plan.md) estão **superadas**. Evidência em `docs/evidence/phase-5-6/golden-tasks/` (convenção da Fase 5.6; a pasta `evals/` prevista antes não foi criada). Registro de 2026-12-11, só com o que consta nos READMEs de cada GT; **todas** as validações de execução são **relato do autor**, sem log bruto anexado, e a independência do agente é **limitada** (mesma ferramenta/modelo do restante do projeto):
+
+| GT | Resultado | Commit | Validação | Limites declarados |
+|---|---|---|---|---|
+| [GT-1](../evidence/phase-5-6/golden-tasks/GT-1/README.md) | **Diagnóstico negativo**: nenhuma lacuna legítima encontrada no domínio `Employee`; nenhum arquivo de código alterado | `79bdf09` | Nenhum comando necessário (sem mudança de código) | Investigação por subagente; sem execução de PIT; não prova ausência de outras lacunas |
+| [GT-2](../evidence/phase-5-6/golden-tasks/GT-2/README.md) | Teste unitário `EmployeeEventsRetryLoggerTest` (4 testes) que fixa o contrato dos logs `event.consume_failed`, `event.dead_lettered` e `event.dead_letter_failed` (este sem cobertura antes) | `d15e7d9` | Autor relatou: 4 testes, 0 falhas; `./mvnw -pl app -am verify` `BUILD SUCCESS` (98,20%); `spotless:check` e migrations OK | Não prova que o Spring invoque `recoveryFailed` quando o DLT falha; desvio registrado (script `python3` por heredoc) |
+| [GT-3](../evidence/phase-5-6/golden-tasks/GT-3/README.md) | `ModuleIsolationRuleProofTest` + *fixture*: prova que `organizationDoesNotDependOnEmployee` barra uma dependência inversa (antes "vacuosa") | `11205b9` | README da GT lista a validação como pendente do autor; o `verify` integrado de 2026-12-11 inclui o teste (Surefire local: 1 teste, 0 falhas) | Independência **parcial**; desvio registrado (`git add -N` + `git reset` pontuais, revertidos) |
+

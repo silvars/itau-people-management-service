@@ -49,4 +49,4 @@ flowchart TB
     OUTB -. "implementa DomainEventPublisher" .-> PORTS
 
 
-    RULES["Regras impostas (ArchUnit + enforcer):<br/>- camadas so dependem para dentro (LayerRulesTest)<br/>- interfaces NAO importa domain nem infrastructure (ADR-0017)<br/>- infrastructure NAO importa interfaces<br/>- domain e application sem framework (FrameworkIsolationRulesTest, bannedDependencies)<br/>- Kafka so em infrastructure.messaging; @Transactional so em infrastructure<br/>- organization NAO depende de employee (ModuleIsolationRulesTest)"]
+    RULES["Regras impostas (ArchUnit + enforcer):<br/>- camadas so dependem para dentro (LayerRulesTest)<br/>- interfaces NAO importa domain nem infrastructure (ADR-0017)<br/>- infrastructure NAO importa interfaces<br/>- domain e application sem framework (FrameworkIsolationRulesTest, bannedDependencies)<br/>- Kafka so em infrastructure.messaging; @Transactional so em infrastructure<br/>- organization NAO depende de employee (ModuleIsolationRulesTest; prova: ModuleIsolationRuleProofTest, GT-3)"]

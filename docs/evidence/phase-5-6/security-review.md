@@ -1,6 +1,7 @@
 # B-07 — Revisão de segurança e limitações
 
 > Revisão **só de leitura**; nenhum scanner, teste ou script foi executado por mim. **[F]** fato (com arquivo), **[I]** inferência, **[R]** recomendação. **Ausência de alertas de scanner não prova segurança**: Gitleaks, Trivy e Dependency Review cobrem classes específicas de problema (segredo em histórico/arquivos, CVE conhecido em dependência/imagem, dependência nova vulnerável), não autenticação, autorização, lógica de negócio nem configuração em produção.
+> **Revalidação de 2026-12-11 (`HEAD` `6922f6e`):** reli os pontos de maior risco contra o código atual — nenhuma ocorrência de Spring Security, CORS, headers de segurança ou `server.ssl` em `*.java`/`*.xml`/`*.yml` (`grep`); exposição do Actuator (`health,info`; `info.env.enabled=false`) e `springdoc` sem condição de perfil em `application.yml` (os perfis `local`/`docker` não o alteram); `USER people` no `Dockerfile`; contagem de permissões de `.claude/settings.json` (allow 20 / ask 40 / deny 51, lida do JSON); e o estado do ruleset da `main` por consulta `gh api` somente leitura (§2.10). O resto da revisão da rodada 1 foi **mantido**; as mudanças desta rodada estão marcadas "(2026-12-11)".
 > Classificação conforme a spec: **implementado e evidenciado** · **parcial** · **não implementado** · **fora de escopo** (só quando o repositório documenta a decisão).
 
 ## 1. Resumo
@@ -17,7 +18,9 @@
 | 8 | TLS | **Não implementado** (nem no serviço nem no Compose) | `docker-compose.yml`: listeners Kafka `PLAINTEXT`; sem `server.ssl` |
 | 9 | Swagger/OpenAPI por ambiente | **Parcial** | springdoc ativo em todos os perfis (`application.yml` `springdoc.swagger-ui.path`); `README` admite "desabilitar em produção é decisão futura" |
 | 10 | Exposição de Kafka/PostgreSQL no Compose | **Parcial** (adequado só a desenvolvimento local) | Portas publicadas no host; PostgreSQL com senha sintética padrão; Kafka sem autenticação/TLS |
-| 11 | Permissões do agente (processo, não produto) | **Parcial** | `.claude/settings.json`: allow 20 / ask 40 / deny 51 (contagem conferida por mim com JSON); efeito real no Claude Code **pendente** de validação (`AGENTS.md`, `docs/agent-kit/data-and-permissions.md` §5.3) |
+| 11 | Permissões do agente (processo, não produto) | **Parcial** | `.claude/settings.json`: allow 20 / ask 40 / deny 51 (contagem conferida com JSON em 2026-12-10 e 2026-12-11); efeito real no Claude Code **pendente** de validação (`AGENTS.md`, `docs/agent-kit/data-and-permissions.md` §5.3) |
+| 12 | Controle de merge e do pipeline (processo) *(2026-12-11)* | **Parcial** | Ruleset `main-protect` ativo, sem *bypass*, com `deletion`, `non_fast_forward`, `pull_request` (0 aprovações exigidas) e `required_status_checks` (`build-test`, `quality`, `clean-start`, `mutation`, `security`; *strict*); **`dependency-review` não é check obrigatório**; efeito de bloqueio **não demonstrado** por PR de teste. Detalhe em [ci-blocking-evidence §6](ci-blocking-evidence.md) |
+| 13 | Minimização de dados nos eventos *(2026-12-11)* | **Implementado e evidenciado** (escopo delimitado) | `EmployeeCreatedEvent` e `EmployeeStatusChangedEvent` carregam só ids, status e timestamps — "sem nome nem e-mail, por minimização de dados pessoais (RN-11)" (`domain/.../employee/EmployeeCreatedEvent.java`) |
 
 ## 2. Detalhe por tema
 
@@ -43,6 +46,7 @@
 - **[F]** Testes: `SensitiveDataInLogsIT` (3 cenários), `StructuredLoggingIT`, `UnexpectedErrorIT`.
 - **[F]** Dados de demonstração sintéticos (domínio `example.test`; seed `R__seed_departments.sql` só em `local`/`docker`) — ADR-0013, regra 1 do `AGENTS.md`.
 - **Limite [I]:** os testes provam cenários delimitados; não provam ausência universal de PII em log.
+- **(2026-12-11) [F]** `OutboxRelay.markFailedAttempt` grava `last_error` (`varchar(500)`, V4) com a mensagem da exceção de publicação truncada em 500 caracteres e a registra em log com a pilha (`log.warn(..., error)`). **[I]** Como o payload dos eventos não leva nome nem e-mail, o risco de PII ali é baixo, mas **não há teste** que prove que uma mensagem de exceção do cliente Kafka nunca ecoa conteúdo sensível; o saneamento universal da 5.2 vale para `ApiExceptionHandler`, não para o relay. **[R]** só se for requisito: teste que injeta uma exceção com valor sensível no `MessagePublisher` e confere `last_error`/log.
 
 ### 2.5 Gestão de segredos
 - **[F]** `application.yml` usa `${DB_URL:…}`, `${DB_USER:…}`, `${DB_PASSWORD:people}`; `docker-compose.yml` usa `${POSTGRES_PASSWORD:-people}` ("padrão sintético de desenvolvimento"). `.gitignore` cobre `.env`, `.env.*`, `*.env` (exceto `.env.example`).
@@ -67,6 +71,12 @@
 - **[F]** Portas publicadas no host (PostgreSQL `POSTGRES_PORT`, Kafka `KAFKA_PORT`, API `APP_PORT`); credenciais sintéticas; Kafka sem autenticação/TLS. O README descreve a porta do Kafka como "só para depurar a partir do host".
 - **[R]** Manter o aviso "Compose = desenvolvimento local" no README executivo.
 
+### 2.10 Controle de merge (2026-12-11)
+- **[F]** `gh api repos/silvars/itau-people-management-service/rulesets` → 1 ruleset `main-protect`, `enforcement: active`, `bypass_actors: []`; regras `deletion`, `non_fast_forward`, `pull_request` (`required_approving_review_count: 0`) e `required_status_checks` com `build-test`, `quality`, `clean-start`, `mutation`, `security` e `strict_required_status_checks_policy: true`; `updated_at` 2026-12-10T23:28:05-03:00 (consulta somente leitura).
+- **[F]** `dependency-review` **não** está entre os checks obrigatórios (o workflow só roda em PR).
+- **[I]** Nenhuma PR de teste com check vermelho foi tentada, então "o GitHub recusa o merge" **não está demonstrado**; a PR #27 foi mergeada às 23:17 (-03), **antes** do `updated_at` acima, logo não prova o bloqueio.
+- **[R]** Decisão do autor: incluir `dependency-review` e/ou SonarCloud; anexar a prova de bloqueio (ver [ci-blocking-evidence §6](ci-blocking-evidence.md)).
+
 ## 3. Riscos residuais (para a defesa técnica)
 
 1. API e Actuator **sem autenticação/autorização** (decisão documentada; exige gateway/IdP em qualquer exposição real).
@@ -77,6 +87,8 @@
 6. Scanners com `--ignore-unfixed`; workaround de glibc e imagem sem digest fixo.
 7. Efeito real das permissões do agente (`.claude/settings.json`) **não validado** no Claude Code; regras `deny` de Bash não são fronteira de segurança (`docs/agent-kit/data-and-permissions.md`).
 8. Sem rate limiting; sem auditoria de acesso; sem rotação de segredos.
+9. *(2026-12-11)* Bloqueio de merge pelos checks **configurado, não demonstrado**; `dependency-review` não é obrigatório; sem aprovação humana obrigatória (0 revisões).
+10. *(2026-12-11)* `last_error` do Outbox e log do relay guardam mensagens de exceção sem teste de ausência de dado sensível (risco baixo, payload minimizado).
 
 ## 4. Limites desta revisão
-Revisão estática; não fiz teste de intrusão, análise de bytecode nem verifiquei configuração de produção (inexistente no repositório). A frase "segurança completa" **não** é sustentada; o que o repositório sustenta é a lista da §1 com os limites da §3.
+Revisão estática; não fiz teste de intrusão, análise de bytecode nem verifiquei configuração de produção (inexistente no repositório). Nenhum scanner foi executado por mim nesta rodada: os resultados de Gitleaks/Trivy citados vêm do CI (PR #24, runs listados em [validation-runs §5](validation-runs/README.md)) e **não** foram reinspecionados; localmente `gitleaks`, `trivy-fs` e `trivy-imagem` ficaram `NOTRUN` nas duas execuções do Validation Kit ([validation-runs](validation-runs/README.md)). A frase "segurança completa" **não** é sustentada; o que o repositório sustenta é a lista da §1 com os limites da §3.

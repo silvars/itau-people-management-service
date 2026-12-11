@@ -1,6 +1,7 @@
 # Diário de engenharia com agentes
 
 > Regra deste documento: **somente fatos reais**, registrados ao fim de cada fase. Onde não há fato, está escrito "Sem registros ainda". Estimativas são marcadas como tal; o que não se sabe fica "desconhecido".
+> **Atualização de 2026-12-11 (Fase 5.6, estado atual deste item):** §6.1 registra 2 casos de sucesso e 1 malsucedido, com prompts literais do histórico local de sessões e a divisão do que foi do agente × do autor; **revisão do autor pendente**; a Fase 5.6 **não** está concluída (ver [índice de evidências](docs/evidence/phase-5-6/README.md)). As atualizações abaixo são históricas.
 > *Atualização de ~22:20 (histórico; não é a mais recente):* Etapa A da Fase 3 — correções documentais (2026-12-08, ~22:20 UTC−3). Fase 2 **tecnicamente encerrada e aprovada pelo autor**. Plano da Fase 3 **aprovado com ajustes** (decisões 24–33); **nenhuma fatia da Fase 3 implementada** e **nenhuma skill criada**. Alterações documentais *(texto de ~22:20, histórico: "sem commit, aguardando autorização explícita")*.
 > **Atualização de 11:15 (estado atual):** `origin` = `1f0202b`. **No working tree, sem commit/push (instrução conflitante, aguardando o autor):** `git add -Af`/`-fA`/`-uf` **contornavam** os `deny` (confirmado no Git e por emulação estática) → 9 `deny` novos; `git merge` **não tinha regra** → `deny` (inclusive `git -C`/`-c … merge`), por decisão do autor ("nem de PR nem localmente"). Schema 0 erros; allow 20 / ask 40 / deny 51. Maven não executado. **Claude Code real: NÃO executado** (casos 25–32 pendentes); `git pull` não coberto (decisão pendente). A 3.4 **não** está operacionalmente aprovada. Registro: [nota §10](docs/ai-sessions/2026-12-09-phase-3-4-skills-v1.md#10-verificação-de-git-add--af-e-git-merge-local-2026-12-09-1106).
 > **Atualização de 11:05 (histórico quanto a `git add` combinado e merge local):** `origin/feat/phase-3-4-agent-skills` = `b0c1449`. **Decisões do autor aplicadas no working tree, SEM commit/push:** (1) o agente **não executa merge de PR** (`deny`; ADR-0013 por acréscimo; `AGENTS.md` e skill atualizados); (2) `deny` de `git add -f` e `*.env` no `.gitignore` (conferido: nenhum arquivo legítimo afetado); (3) Actuator: `info.env.enabled=false` e `ExecutionModeInfo` publicando só o modo (teste vermelho→verde; `clean verify` BUILD SUCCESS, G3 99,53%). **Claude Code real: NÃO executado** (casos 25–29 pendentes); a 3.4 **não** está operacionalmente aprovada; `kit-lint` (3.5) não iniciado. Registro: [nota §9](docs/ai-sessions/2026-12-09-phase-3-4-skills-v1.md#9-decisões-do-autor-sobre-merge-git-add-e-actuator-2026-12-09-1041-em-diante).
@@ -335,7 +336,257 @@ O mínimo de 5 só será considerado atingido com intervenções de implementaç
 
 ## 6. Prompts e skills
 
-Sem registros ainda de **prompts** (serão incluídos 2 que funcionaram e 1 que falhou, na íntegra, apenas se de fato ocorrerem). **Skills usadas:** `agent-kit-maintenance`, duas vezes — na revisão do próprio kit (3.5, ver §5) e na atualização de `api-contract`/`event-driven-outbox` (4.6, ver §5). As 5 skills de camada restantes (`architecture-boundaries`, `domain-modeling`, `application-use-cases`, `persistence-and-migrations`, `secure-data-handling`, `testing-and-verification`) seguem **não usadas** por um agente para decidir onde colocar código (prova de uso: Fase 5).
+*(Atualização 2026-12-11, Fase 5.6, F56-01: o texto "Sem registros ainda de prompts", que estava aqui, foi substituído pelos três casos de §6.1. Os demais parágrafos desta seção são anteriores e seguem como histórico.)*
+
+**Skills usadas (até a Fase 4/5.5):** `agent-kit-maintenance`, duas vezes — na revisão do próprio kit (3.5, ver §5) e na atualização de `api-contract`/`event-driven-outbox` (4.6, ver §5). As 5 skills de camada restantes (`architecture-boundaries`, `domain-modeling`, `application-use-cases`, `persistence-and-migrations`, `secure-data-handling`, `testing-and-verification`) seguem **não usadas** por um agente para decidir onde colocar código (prova de uso: Fase 5).
+
+### 6.1 Casos reais de uso de prompt (Fase 5.6, F56-01) — registro de 2026-12-11
+
+**Como foi levantado.** Consulta **somente leitura** ao histórico local de sessões do Copilot desta máquina (os turnos citados foram reabertos em 2026-12-11) cruzada com os registros versionados. A ferramenta se identifica nas sessões como GitHub Copilot (Copilot SDK no VS Code); o **modelo não é identificável** nelas (mesma ressalva do §1). Carimbos de hora são os do histórico (**UTC**). Prompts em bloco de citação estão **transcritos literalmente** do turno indicado; onde só há trecho, está dito. Resultados e validações vêm das respostas do agente e dos registros versionados, **não** de execução do agente (em todos os casos citados o agente estava proibido de executar Maven/Docker). O histórico de sessões **não está no repositório**; por isso cada caso aponta também para registros versionados. Nenhum token, credencial ou dado pessoal foi copiado. **Seleção:** feita nesta rodada entre os candidatos de [ai-usage/candidates.md](docs/evidence/phase-5-6/ai-usage/candidates.md) (S2, S3 e F1); **revisão do autor: pendente**. Outros candidatos (S1, S4, F2, F3) seguem listados lá, não registrados aqui.
+
+#### Caso 1 — SUCESSO: `ON CONFLICT (event_id)` incompatível com H2 no perfil `local` (Fase 4.5, pós-validação)
+
+| Campo | Registro |
+|---|---|
+| Objetivo | Corrigir `BadSqlGrammarException` em `JdbcEmployeeHistoryRepository.appendIfAbsent()` no perfil `local`, sem enfraquecer arquitetura nem idempotência |
+| Sessão / turno | `76132775-b199-437c-9eb5-d75f87ca785d`, turno 1, 2026-12-09 21:44:56 UTC |
+| Prompt | Literal, abaixo |
+| Resultado (resposta do agente) | Causa raiz: o H2 2.5.252, mesmo em `MODE=PostgreSQL`, só aceita `ON CONFLICT DO NOTHING` **sem** lista de colunas (leitura do bytecode do parser via `javap` e *probe* isolado fora do Maven: reproduziu o erro; sem alvo funcionou, inclusive com 20 *threads* no mesmo `event_id` → 1 linha). Correção: remover a lista de colunas (uma única instrução atômica, sem `SELECT`-então-`INSERT`); novo `JdbcEmployeeHistoryRepositoryH2Test` (H2 puro, com concorrência). A pergunta "padronizar o `local` em PostgreSQL?" foi avaliada e **descartada** (exigiria Docker, contra EXE-01) |
+| Validação | **Pelo autor**, em sessão posterior: `./mvnw verify` `BUILD SUCCESS` (305 testes) e `make up` + `make smoke` 15/15, segundo a [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-5-h2-postgresql-fix.md) (saída bruta **não arquivada**). O agente só fez leitura estática e *probes* |
+| Intervenção humana | O autor detectou o defeito ao validar a 4.5, escreveu as 8 diretrizes (inclusive a proibição de `SELECT`+`INSERT` sem proteção transacional e a de executar Maven/Docker/commit), executou a validação real e decidiu manter H2 |
+| Evidência no repositório | [nota da sessão](docs/ai-sessions/2026-12-09-phase-4-5-h2-postgresql-fix.md); `JdbcEmployeeHistoryRepositoryH2Test`; [ADR-0018](docs/adr/0018-kafka-retry-dlt-and-broker-unavailability.md) itens 4 e 12 (`Proposta`); [clean-code-lessons L19](docs/engineering/clean-code-lessons.md) |
+| Lacuna | Log bruto da validação do autor não arquivado |
+
+<details><summary>Prompt (literal, turno 1)</summary>
+
+> Identificamos uma falha durante a validação da Fase 4.5.
+>
+> No perfil `local`, o `InProcessEmployeeEventsListener` recebe o evento, mas a persistência falha em `JdbcEmployeeHistoryRepository.appendIfAbsent()`.
+>
+> Erro:
+> `BadSqlGrammarException`
+>
+> SQL incompatível com H2:
+> `INSERT ... ON CONFLICT (event_id) DO NOTHING`
+>
+> O PostgreSQL aceita essa sintaxe, mas o H2 não.
+>
+> Quero que você investigue e corrija o problema sem enfraquecer a arquitetura ou os critérios de qualidade.
+>
+> Diretrizes:
+>
+> 1. Inspecione os profiles `local`, `docker` e `kafka`, além da configuração de datasource.
+> 2. Avalie se devemos padronizar o perfil local em PostgreSQL, evitando divergências de dialeto SQL.
+> 3. Preserve a idempotência por `event_id`, com garantia de concorrência.
+> 4. Não substitua a operação por um SELECT seguido de INSERT sem proteção transacional adequada.
+> 5. Não enfraqueça testes nem esconda exceções.
+> 6. Se optar por manter H2, demonstre que a estratégia funciona corretamente e sob concorrência.
+> 7. Revise também o uso de `SKIP LOCKED`, `ON CONFLICT` e o mapeamento de `seq` nos diferentes profiles.
+> 8. Atualize testes e documentação, incluindo README e instruções de execução local.
+> Não execute Maven, Docker ou testes sem minha autorização. Não faça commit, push ou PR.
+>
+> Ao terminar, apresente:
+>
+> - Causa raiz.
+> - Solução adotada e justificativa.
+> - Arquivos alterados.
+> - Testes adicionados ou ajustados.
+> - Comandos exatos para eu validar.
+
+</details>
+
+#### Caso 2 — SUCESSO: mutation testing do `domain` (Fase 5.3): classificar 7 sobreviventes sem inflar o score
+
+| Campo | Registro |
+|---|---|
+| Objetivo | Com o resultado real do PIT, classificar cada mutante sobrevivente (lacuna real × equivalente × inconclusivo) e propor um limiar, sem alterar produção nem criar teste artificial |
+| Sessão / turnos | `c5f8c25a-6a75-494f-b949-c2294e2ae21e`; turno 0 (2026-12-10 21:20:50 UTC, pedido da fase), turno 1 (21:24:35, limites do autor), **turno 2 (21:34:08, prompt abaixo)**, turno 3 (21:38:36, aprovação das correções e de `mutationThreshold=90`; **síntese**, não transcrito aqui) |
+| Prompt | Literal (turno 2), abaixo; o turno 0 (pedido original da fase) e o turno 3 não foram transcritos |
+| Resultado (resposta do agente) | Classificou os 7 sobreviventes: **4 lacunas reais** (`Email.isLetterOrDigit` fronteiras `'0'` e `'9'`; `Email.toString`; `PersonName.toString`) e **3 equivalentes** (`hashCode` de `Employee`, `Position`, `Department`, após verificar o contrato `equals`/`hashCode` e buscar uso como chave de `Map`/`Set`); não propôs teste para os equivalentes; recomendou `mutationThreshold=90`. Após a aprovação do autor (turno 3): 1 teste novo e 2 asserções fortalecidas nos testes de `Email`/`PersonName`, e o limiar em `domain/pom.xml` |
+| Validação | **Pelo autor**: PIT local `BUILD SUCCESS` com 94,57% (122/129) antes das correções (colado no turno 2). Depois das correções, **evidência arquivada localmente**: nas duas execuções de [validation-runs](docs/evidence/phase-5-6/validation-runs/README.md) o `mutation-summary.txt` mostra 97,67% (126/129; os 3 `SURVIVED` são os `hashCode`). **CI:** job `mutation` verde na PR #24 ([run 48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851), consultado via `gh` em 2026-12-11: `mutation` e os outros 4 jobs `success`) |
+| Intervenção humana | O autor limitou o escopo (turno 1: nada de job no CI, de limiar ou de teste antes de analisar), executou o PIT, colou o resultado, aprovou apenas as 4 correções e o limiar (turno 3) e vetou teste para os `hashCode` |
+| Evidência no repositório | [nota da sessão](docs/ai-sessions/2026-12-10-phase-5-3-mutation-testing-diagnosis.md); `EmailTest`, `PersonNameTest`; `domain/pom.xml` (`mutationThreshold`) |
+| Lacuna | A saída bruta do PIT local do autor (94,57%) não está versionada |
+
+<details><summary>Prompt (literal, turno 2)</summary>
+
+> A execução local do PIT foi concluída com BUILD SUCCESS.
+>
+> Evidências:
+>
+> - PIT 1.30.2
+> - Java 21.0.13.1
+> - Maven 3.9.9
+> - 129 mutações geradas
+> - 122 KILLED
+> - 7 SURVIVED
+> - 0 NO_COVERAGE
+> - 0 TIMED_OUT
+> - 0 RUN_ERROR
+> - Mutation Coverage: 95% (122/129)
+> - Test Strength: 95%
+> - Line Coverage: 190/190 (100%)
+> - 41 testes examinados
+> - 328 execuções
+> - Tempo PIT: 35 segundos
+> O BUILD SUCCESS confirma a conclusão da execução.
+>
+> Continue a Fase 5.3:
+>
+> 1. Analise individualmente os sete sobreviventes do mutations.xml:
+>
+> - Email: dois mutantes de fronteira e um mutante de toString.
+> - Employee: um hashCode.
+> - Position: um hashCode.
+> - Department: um hashCode.
+> - PersonName: um toString.
+> 2. Classifique cada sobrevivente como lacuna real, equivalente/sem relevância comportamental ou inconclusivo. Não descarte hashCode sem verificar o contrato equals/hashCode.
+> 3. Não altere código de produção.
+> 4. Não crie testes sem justificar qual mutante será eliminado e qual comportamento será protegido.
+> 5. Recomende mutationThreshold de 90%, considerando o resultado medido de 94,57%, mas não ative o threshold ainda. Aguarde minha aprovação.
+> 6. Atualize execution-plan.md, safeguards-strategy.md se necessário e a nota da sessão com os resultados reais.
+> 7. Preserve ADRs históricos.
+> 8. Não implemente o job mutation no CI; isso fica para a entrega conjunta 5.4 + 5.5.
+> 9. Não execute Maven, Docker, testes ou scripts. Não faça commit, push, PR ou merge.
+> Entregue a classificação dos sete mutantes, as alterações documentais e a recomendação final. Aguarde minha aprovação antes de qualquer alteração em testes ou configuração.
+
+</details>
+
+#### Caso 3 — MALSUCEDIDO / com intervenção humana repetida: correções da Fase 5.2 escritas sem poder executar
+
+| Campo | Registro |
+|---|---|
+| Objetivo | Implementar as correções dos seis gaps da 5.1 (concorrência na desativação, ordem do outbox, 406, limite de corpo, PII em log) preservando a arquitetura, com o agente proibido de executar Maven/Docker |
+| Sessão / turnos | `b1af7184-352a-408f-bf65-553eb9e97831`; turnos 5 (2026-12-10 18:50:22 UTC), 6 (19:01:01), 7 (19:07:36), 9 (19:22:01); o prompt original da 5.2 (turno 4) **não** foi transcrito |
+| Prompt | Literais abaixo: turno 5 (compilação), turno 7 (reclamação do autor) e turno 9 (causa raiz). Turno 6 (fronteira arquitetural): só o início, na descrição do resultado |
+| O que falhou (fatos, segundo o histórico) | (a) `EmployeeRepository.save` mudou de `void` para `boolean` e duas implementações anônimas em `CreateEmployeeTest` deixaram de compilar (turno 5); (b) a 1ª correção do gap B4 importou `DataIntegrityViolationException` (`org.springframework.dao`) em `ApiExceptionHandler`, no módulo `interfaces`, que não tem esse pacote no classpath — quebra de compilação **e** da fronteira de módulos (ADR-0003/0017), segundo o próprio relatório do agente no turno 6; (c) no turno 7 o agente, sem conseguir achar o erro por leitura, pediu a saída do Maven; (d) a 1ª correção do gap A2 (capturar `ObjectOptimisticLockingFailureException` e decidir por leitura SQL) **falhou em execução real**: o `commit` lançava `UnexpectedRollbackException` (transação marcada *rollback-only*) — o agente escreveu, no turno 9, que "a exceção real **não** era a que eu supunha" |
+| Como terminou | A causa real só apareceu nos relatórios Surefire da execução do autor. Correção final: `UPDATE` condicional (`status <> :status`) sem depender de `@Version`, e sanitização universal do log em `ApiExceptionHandler`. A tentativa descartada está registrada na [ADR-0020](docs/adr/0020-phase-5-quality-hardening-fixes.md) (`Proposta`), §1 e *Alternativas* |
+| Validação | **Pelo autor**, a cada rodada: builds repetidos (20 testes: 6 falhas na 5.1; 18 aprovados/2 falhas depois da primeira correção; depois erro de compilação; depois Spotless). PR #21 **mergeada** (`ee93a56`, 2026-12-10 20:50:55 UTC, consultada via `gh`); os runs de CI dessa PR **não** foram reabertos nesta rodada |
+| Intervenção humana | O autor executou cada build, colou as saídas, endureceu o prompt (causa raiz obrigatória, "sem catches genéricos", preservar RN-05 e as assertions), restringiu o escopo e decidiu a política D1 (204 idempotente); o agente **não** teve como confirmar nenhuma correção sozinho |
+| Evidência no repositório | [ADR-0020](docs/adr/0020-phase-5-quality-hardening-fixes.md); `EmployeeConcurrencyIT`; `SensitiveDataInLogsIT`; `JpaEmployeeRepository`; PR #21 |
+| Lacuna | As saídas do Maven coladas pelo autor (turnos 5, 6, 8, 9) estão **só** no histórico local, não arquivadas no repositório; não há nota em `docs/ai-sessions/` para as Fases 5.1/5.2 |
+| Lição (não é regra automática) | Correção de compilação, fronteira de módulo e concorrência **sem executar** foi tentativa e erro; o que barrou foi o compilador, o ArchUnit/fronteira e os ITs reais, não a leitura do agente. É o argumento de [AGENTS.md](AGENTS.md) regra 3 ("afirmar exige evidência") |
+
+<details><summary>Prompt (literal, turno 5)</summary>
+
+> # Correção pontual — Fase 5.2
+> A validação local identificou erro de compilação em:
+>
+> `application/src/test/java/br/com/itau/people/application/employee/CreateEmployeeTest.java`
+>
+> Nas linhas 208 e 235, duas implementações anônimas de `EmployeeRepository.save(Employee)` continuam retornando `void`, enquanto o contrato atual retorna `boolean`.
+>
+> ## Tarefa
+>
+> 1. Inspecione as duas implementações.
+> 2. Ajuste o retorno para respeitar o contrato atual de `EmployeeRepository`.
+> 3. Preserve a semântica dos cenários de teste existentes.
+> 4. Revise se existem outras implementações de `EmployeeRepository` com a mesma inconsistência.
+> 5. Não altere código de produção nesta correção, salvo se identificar uma inconsistência real de contrato — nesse caso, explique antes de alterar.
+> 6. Não enfraqueça ou remova assertions.
+> 7. Não amplie o escopo.
+>
+> ## Restrições
+>
+> - Não execute Maven, Docker, builds, testes ou scripts.
+> - Não faça commit, push, PR ou merge.
+> - Não inicie a Fase 5.3.
+>
+> ## Entrega
+> Informe:
+>
+> - Arquivos alterados.
+> - Correções realizadas.
+> - Outras implementações verificadas.
+> - Eventuais riscos identificados.
+> Pare e aguarde a validação local.
+
+</details>
+
+<details><summary>Prompt (literal, turno 7)</summary>
+
+> dando erro ainda, nao consegue investigar e resolver?
+
+</details>
+
+<details><summary>Prompt (literal, turno 9)</summary>
+
+> # Fase 5.2 — Correção final dos dois testes restantes
+> A última validação local apresentou 20 testes, com 18 aprovados e 2 falhas:
+>
+> 1. `EmployeeConcurrencyIT.simultaneousDeactivationsOfTheSameEmployeeAllEndWith204AndRecordOneStatusChange`
+> 2. `SensitiveDataInLogsIT.anUnexpectedDatabaseErrorIsLoggedWithoutTheValuesTheDatabaseEchoed`
+> Os demais cenários passaram. Não os altere.
+>
+> ## 1. A2 — Desativação concorrente
+> A implementação atual ainda retorna HTTP 500 para requisições concorrentes de desativação.
+>
+> Investigue o fluxo completo, desde o endpoint até a persistência e o tratamento transacional.
+>
+> Obrigatório:
+>
+> - Identificar a exceção original que gera cada HTTP 500.
+> - Inspecionar a cadeia de causas, sem registrar dados pessoais.
+> - Verificar se o conflito acontece durante `saveAndFlush`, commit ou outro ponto transacional.
+> - Verificar o comportamento de `@Version`, EntityManager e transações.
+> - Corrigir a causa real, sem adicionar catches genéricos.
+> - Preservar o contrato RN-05: todas as requisições concorrentes válidas de desativação devem terminar com HTTP 204.
+> - Garantir que somente uma alteração de status e um evento de domínio sejam registrados.
+> Não transformar qualquer falha de persistência em sucesso idempotente.
+>
+> Preservar o teste de integração original sem enfraquecer assertions. Se necessário, adicionar testes para a exceção específica encontrada.
+>
+> ## 2. B4 — ApiExceptionHandler
+> O teste `anUnexpectedDatabaseErrorIsLoggedWithoutTheValuesTheDatabaseEchoed` ainda falha.
+>
+> Investigue o conteúdo real dos eventos de log capturados pelo teste.
+>
+> Obrigatório:
+>
+> - Identificar exatamente qual mensagem, argumento ou stack trace contém o valor sensível.
+> - Diferenciar logger identificado de conteúdo efetivamente sensível.
+> - Corrigir o caminho de log de forma que mensagens e stack traces potencialmente contendo PII não sejam registrados.
+> - Preservar informações úteis para diagnóstico, como classe da exceção, categoria e correlationId.
+> - Não enfraquecer a assertion do teste.
+> - Não alterar o teste para simplesmente ignorar o logger.
+>
+> ## 3. Preservação do que já passou
+> Não modificar o comportamento ou as assertions dos cenários que já passaram:
+>
+> - OutboxRelayIT;
+> - OutboxRelayConcurrencyIT;
+> - MvcErrorMappingIT;
+> - RequestBodyLimitIT;
+> - Proteção de logs do Hibernate.
+>
+> ## 4. Restrições
+>
+> - Não executar Maven, Docker, builds, testes ou scripts.
+> - Não fazer commit, push, PR ou merge.
+> - Não iniciar a Fase 5.3.
+> - Não fazer refatorações fora dos dois itens.
+> - Não alterar limiares de qualidade ou ignorar testes.
+>
+> ## 5. Entrega
+> Apresentar:
+>
+> 1. Exceção original identificada no A2 e evidência do caminho.
+> 2. Causa raiz e correção aplicada.
+> 3. Conteúdo real do log que provocava a falha B4, sem reproduzir PII.
+> 4. Correção aplicada ao logging.
+> 5. Arquivos alterados.
+> 6. Testes adicionais escritos, se necessário.
+> 7. Comando exato para nova validação local.
+> Não declarar os testes aprovados. Pare e aguarde a execução local do usuário.
+
+</details>
+
+#### Decisões que **não** foram delegadas ao agente (Fase 5.6) e quem validou o quê
+
+- **Não delegado, sempre do autor:** executar comandos locais (Maven/`./mvnw`, Docker/Compose, testes, PIT, Spotless, ArchUnit, scripts do projeto e scanners); toda operação Git de escrita (`add`, `commit`, `cherry-pick`, `merge`, `push`, `tag`, PR); o **aceite** de cada entrega (inclusive das Golden Tasks e deste registro); aprovar ADRs (ADR-0020 segue `Proposta`); a proteção da `main` (UI do GitHub). Base: [AGENTS.md](AGENTS.md) regras 2–4 e 7; [§8](#8-o-que-eu-não-deleguei-e-por-quê) (a preencher pelo autor).
+- **Golden Tasks GT-1/2/3:** o agente (em *worktree* separada, por ordem do autor; GT-1 registra execução por subagente) investigou/escreveu; **o autor** executou as validações e commitou/integrou na branch (`79bdf09`, `d15e7d9`, `11205b9`). Em GT-2 e GT-3 a saída bruta dos comandos **não** foi anexada ao repositório: o que consta é o relato do autor. Detalhes e limites: [golden-tasks](docs/evidence/phase-5-6/golden-tasks/GT-1/README.md), [GT-2](docs/evidence/phase-5-6/golden-tasks/GT-2/README.md), [GT-3](docs/evidence/phase-5-6/golden-tasks/GT-3/README.md).
+- **Evidência de execução, por origem:** `validation-logs/` (Validation Kit) e `./mvnw -pl app -am verify` foram executados **pelo autor**; o agente só **leu** os artefatos resultantes ([validation-runs](docs/evidence/phase-5-6/validation-runs/README.md)). O agente **não** executou nenhum comando de build/teste/scanner nesta rodada.
+- **Não validado em nenhuma ferramenta:** a validação real no Claude Code (carregamento das skills e efeito de `.claude/settings.json`) continua **pendente** (§5, [data-and-permissions §5.3](docs/agent-kit/data-and-permissions.md)). Nada neste §6.1 afirma o contrário.
 
 ## 7. Verificação
 

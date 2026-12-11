@@ -14,7 +14,7 @@ Complementam (não substituem) os diagramas de comportamento detalhado de [event
 | Elemento | Fonte |
 |---|---|
 | Módulos e dependências | `pom.xml` (raiz, `<modules>`) e `*/pom.xml`: `domain` sem dependência de módulo; `application` → `domain`; `infrastructure` → `application`, `domain`; `interfaces` → `application` (não depende de `domain`); `app` → todos |
-| Regras de dependência | `app/src/test/java/br/com/itau/people/architecture/`: `LayerRulesTest` (`layersOnlyDependInward`, `interfacesDoNotDependOnDomain`, `interfacesDoNotDependOnInfrastructure`, `infrastructureDoesNotDependOnInterfaces`), `FrameworkIsolationRulesTest`, `DesignConventionsRulesTest`, `ModuleIsolationRulesTest` |
+| Regras de dependência | `app/src/test/java/br/com/itau/people/architecture/`: `LayerRulesTest` (`layersOnlyDependInward`, `interfacesDoNotDependOnDomain`, `interfacesDoNotDependOnInfrastructure`, `infrastructureDoesNotDependOnInterfaces`), `FrameworkIsolationRulesTest`, `DesignConventionsRulesTest`, `ModuleIsolationRulesTest` (e `ModuleIsolationRuleProofTest`, que prova a regra de módulos contra um *fixture*, GT-3) |
 | Controller → caso de uso | `EmployeeController` (`POST /employees`, `DELETE /employees/{id}`) |
 | Transação e Outbox | `CreateEmployee.execute` (`save` → `pullDomainEvents()` → `DomainEventPublisher.publish`), `DeactivateEmployee.execute`, `OutboxDomainEventPublisher`, `TransactionalUseCaseConfig` |
 | Relay | `OutboxRelay` (`@Scheduled`, `SELECT … FOR UPDATE SKIP LOCKED`, `attempts`, `PUBLISHED`/`FAILED`, `BrokerUnavailableException`) |

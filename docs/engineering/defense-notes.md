@@ -1,6 +1,7 @@
 # Roteiro de defesa técnica (Fase 5.6, C-04)
 
-> Respostas **preparadas a partir de evidência já no repositório**. Quando uma evidência ainda não existe (Golden Tasks, Violation Injection, branch protection), o roteiro diz isso — **não** responda como se existisse. Cada cenário: pergunta provável → resposta estruturada → o que mostrar → evidência → o que reconhecer.
+> Respostas **preparadas a partir de evidência já no repositório**. Quando uma evidência ainda não existe ou é só relato (Violation Injection executada, bloqueio de merge demonstrado, `PASS` completo do Validation Kit, aprovação das ADRs), o roteiro diz isso — **não** responda como se existisse.
+> **Atualização de 2026-12-11** (cenários 1, 3, 4 e 5 e perguntas-relâmpago revisados): Golden Tasks executadas (com limites), casos de IA registrados no `AI_USAGE.md` §6.1, ruleset com checks obrigatórios, três execuções reais catalogadas e roteiro de Violation Injection pronto. **Fase 5.6 não concluída.** Cada cenário: pergunta provável → resposta estruturada → o que mostrar → evidência → o que reconhecer.
 > Preparado pelo agente a partir de leitura; **a fala é do autor**. Os números citados têm fonte (link ou arquivo).
 
 ## Cenário 1 — Arquitetura hexagonal, módulos e direção das dependências
@@ -15,8 +16,8 @@
 5. `interfaces` só importa `application`; erros chegam traduzidos (ADR-0017).
 
 **Mostrar:** [module-dependencies.mmd](../architecture/diagrams/module-dependencies.mmd); `app/src/test/java/br/com/itau/people/architecture/LayerRulesTest.java`; `pom.xml` de `interfaces` (sem `people-domain`).
-**Evidência:** regras ArchUnit no job `build-test`; violação controlada das 18 regras iniciais registrada em [AI_USAGE §7](../../AI_USAGE.md) ("Fatia 3.1: 18 de 18 falharam"); Violation Injection **final da 5.6: pendente**.
-**Reconhecer:** ADRs estão `Proposta` (não aprovadas formalmente); a regra `organizationDoesNotDependOnEmployee` ainda não tem violação controlada registrada ([skills-review](../evidence/phase-5-6/skills-review.md) §2 item 8); ArchUnit prova as regras codificadas, não que o desenho é bom.
+**Evidência:** regras ArchUnit no job `build-test`; violação controlada das 18 regras iniciais registrada em [AI_USAGE §7](../../AI_USAGE.md) ("Fatia 3.1: 18 de 18 falharam"); `ModuleIsolationRuleProofTest` (GT-3) prova a regra de módulos contra um *fixture*; Violation Injection **final da 5.6: roteiro pronto, resultados pendentes** ([violation-injection](../evidence/phase-5-6/violation-injection/README.md)).
+**Reconhecer:** ADRs estão `Proposta` (não aprovadas formalmente); a prova de `organizationDoesNotDependOnEmployee` (GT-3) tem validação **relatada pelo autor**, sem log bruto, e cobre só a direção `organization → employee` ([GT-3 §10](../evidence/phase-5-6/golden-tasks/GT-3/README.md)); ArchUnit prova as regras codificadas, não que o desenho é bom.
 
 ## Cenário 2 — Consistência transacional e o problema que o Outbox resolve
 
@@ -44,7 +45,8 @@
 5. Replay do DLT: manual (republicar o corpo no tópico original), exercitado em teste.
 
 **Mostrar:** `OutboxRelay.java`, `KafkaMessagingConfiguration.java`, `JdbcEmployeeHistoryRepository.java`, [event-flow.md](../architecture/event-flow.md).
-**Evidência:** `EmployeeEventsConsumerIT` (`aRedeliveredMessageProducesASingleHistoryRow`, `concurrentAttemptsToRecordTheSameEventIdResultInExactlyOneRowInPostgres`, `exhaustedRetriesOfARecoverableFailureGoToTheDeadLetterTopic`, `aDeadLetteredMessageCanBeReprocessedAfterTheCauseIsFixed`), `OutboxRelayIT`, `CorrelationFlowIT`.
+**Evidência de execução local:** nas duas execuções do Validation Kit ([validation-runs](../evidence/phase-5-6/validation-runs/README.md)) o Compose real terminou com todas as linhas do Outbox `PUBLISHED` (`max_tentativas` 0), `event_id` distintos em `employee_events` e DLT vazio — cenário feliz, **não** prova de falha/duplicata.
+**Evidência:** `EmployeeEventsRetryLoggerTest` (GT-2: contrato dos logs `event.consume_failed`/`dead_lettered`/`dead_letter_failed`, validação relatada pelo autor), `EmployeeEventsConsumerIT` (`aRedeliveredMessageProducesASingleHistoryRow`, `concurrentAttemptsToRecordTheSameEventIdResultInExactlyOneRowInPostgres`, `exhaustedRetriesOfARecoverableFailureGoToTheDeadLetterTopic`, `aDeadLetteredMessageCanBeReprocessedAfterTheCauseIsFixed`), `OutboxRelayIT`, `CorrelationFlowIT`.
 **Reconhecer (riscos residuais, da [revisão](../evidence/phase-5-6/outbox-kafka-review.md)):** com ≥2 instâncias do relay a ordem por agregado **não está provada** por teste (hipótese); linhas `FAILED` do Outbox não têm reprocessamento automático; sem métricas de fluxo nem alerta de DLT; sem ferramenta de replay.
 
 ## Cenário 4 — Qualidade, mutation testing, Violation Injection e CI bloqueante
@@ -56,11 +58,12 @@
 2. Cobertura mede execução, não asserts ⇒ **PIT no `domain`**: 94,57% na 1ª medição, 4 lacunas reais corrigidas, limiar bloqueante 90%; 97,67% (126/129) no CI, com 3 sobreviventes equivalentes (`hashCode`) justificados.
 3. Segurança no CI: Gitleaks, Trivy FS/imagem, Dependency Review, Dependabot.
 4. O CI **detectou** problemas reais: CVEs HIGH em `lz4-java`/`snappy-java`/glibc e uma misconfiguration na PR #24 — corrigidos até ficar verde.
-5. **Violation Injection:** a prova sistemática (≥3 violações, log, exit code, restauração) é **pendente nesta fase**; antes houve violações controladas pontuais (ArchUnit 18/18, G1–G3, Spotless, migrations) registradas em [quality-gates §6](quality-gates.md).
+5. **Violation Injection:** a prova sistemática (≥3 violações, log, exit code, restauração) tem **roteiro pronto e resultados pendentes** ([violation-injection](../evidence/phase-5-6/violation-injection/README.md): arquitetura, Spotless e teste); antes houve violações controladas pontuais (ArchUnit 18/18, G1–G3, Spotless, migrations) registradas em [quality-gates §6](quality-gates.md).
+6. **Execuções reais:** duas do Validation Kit `--full` e um `./mvnw -pl app -am verify` (98,20%, 1202/1224), catalogadas em [validation-runs](../evidence/phase-5-6/validation-runs/README.md); as duas do Kit são **INCOMPLETAS** (ShellCheck, Gitleaks e Trivy `NOTRUN` localmente; rodam no CI).
 
-**Mostrar:** `.github/workflows/ci.yml`; [quality-gates](quality-gates.md); [ci-blocking-evidence](../evidence/phase-5-6/ci-blocking-evidence.md).
-**Evidência:** runs [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) (PR #24 verde), [48685472492](https://github.com/silvars/itau-people-management-service/actions/runs/48685472492) (`main@3e164a7` verde), [48677624093](https://github.com/silvars/itau-people-management-service/actions/runs/48677624093) e [48680979159](https://github.com/silvars/itau-people-management-service/actions/runs/48680979159) (falhas reais detectadas).
-**Reconhecer (importante):** o CI **detecta**, mas **não bloqueia o merge**: a `main` não tem branch protection/ruleset — a PR #25 foi mergeada com o check `mutation` vermelho (falha de download do Maven Wrapper). Proposta de configuração pronta, aguardando decisão do autor. Violation Injection final, Golden Tasks e validação final reproduzível: pendentes.
+**Mostrar:** `.github/workflows/ci.yml`; [quality-gates](quality-gates.md); [ci-blocking-evidence](../evidence/phase-5-6/ci-blocking-evidence.md) §6; [validation-runs](../evidence/phase-5-6/validation-runs/README.md).
+**Evidência:** runs [48681702851](https://github.com/silvars/itau-people-management-service/actions/runs/48681702851) (PR #24 verde), [48685472492](https://github.com/silvars/itau-people-management-service/actions/runs/48685472492) (`main@3e164a7` verde), [48697013134](https://github.com/silvars/itau-people-management-service/actions/runs/48697013134) (`main@2558026`, pós-merge da PR #27, verde), [48677624093](https://github.com/silvars/itau-people-management-service/actions/runs/48677624093) e [48680979159](https://github.com/silvars/itau-people-management-service/actions/runs/48680979159) (falhas reais detectadas).
+**Reconhecer (importante):** o ruleset `main-protect` **exige** `build-test`, `quality`, `clean-start`, `mutation` e `security` (consulta `gh api`, 2026-12-11), **mas** (a) o efeito de bloqueio **não foi demonstrado** (falta a PR descartável com check vermelho), (b) `dependency-review` não é obrigatório, (c) o ruleset foi atualizado **depois** do merge da PR #27, e (d) antes dele a PR #25 foi mergeada com `mutation` vermelho (falha de download do Maven Wrapper). Violation Injection final, `PASS` completo do Kit e a `main` verde no **commit final** da fase: pendentes.
 
 ## Cenário 5 — Engenharia assistida por IA, AI_USAGE, Golden Tasks, skills e intervenções humanas
 
@@ -70,11 +73,11 @@
 1. Divisão: o agente levantou, implementou e testou; o autor decidiu arquitetura (ex.: ADR-0015, não `@Transactional` em `application`), escopo, segurança/permissões (agente **não** faz `merge`, `commit`/`push`/PR só sob instrução explícita) e aceitou/rejeitou propostas. Registro factual: [AI_USAGE.md](../../AI_USAGE.md) (12 intervenções documentadas, §4; decisões não delegadas, §8).
 2. Falhas reais viraram teste/regra antes de virar texto (ADR-0012): ex.: gap A2 (tentativa com `@Version` falhou por *rollback-only*, registrada na [ADR-0020](../adr/0020-phase-5-quality-hardening-fixes.md)); flaky de CI por `@Scheduled` (L22 em [clean-code-lessons](clean-code-lessons.md)).
 3. Kit: 9 skills + `kit-lint` no CI; revisadas contra o código na 5.6 ([skills-review](../evidence/phase-5-6/skills-review.md)), com CHANGELOG e evidência por alteração.
-4. Prova de evolução por terceiro: **Golden Tasks GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura)** — definidas pela especificação da 5.6; **ainda não executadas**.
+4. Prova de evolução por terceiro: **Golden Tasks GT-1 (domínio), GT-2 (Outbox/Kafka), GT-3 (qualidade/arquitetura)** foram **executadas e registradas** ([golden-tasks](../evidence/phase-5-6/golden-tasks/GT-1/README.md)): GT-1 deu **diagnóstico negativo** (sem alteração), GT-2 produziu o teste do contrato de logs `event.*` (cobrindo `event.dead_letter_failed`, antes sem teste), GT-3 produziu a prova automática da regra `organizationDoesNotDependOnEmployee`. A skill `architecture-boundaries` apontava a lacuna da GT-3 e foi atualizada depois (v3).
 
-**Mostrar:** `AGENTS.md`, `.claude/settings.json`, `docs/agent-kit/README.md`, [AI_USAGE.md](../../AI_USAGE.md) §4 e §8, [candidatos de casos reais](../evidence/phase-5-6/ai-usage/candidates.md) (a confirmar pelo autor).
-**Evidência:** `kit-lint` no CI; CHANGELOG das skills; notas em `docs/ai-sessions/`.
-**Reconhecer:** os dois prompts bem-sucedidos e o malsucedido exigidos em A-01 **ainda não estão no `AI_USAGE.md`** (candidatos aguardam sua confirmação); as skills **nunca foram carregadas/testadas no Claude Code** e o efeito das permissões é **não validado**; sem prova de uso por agente independente até as Golden Tasks.
+**Mostrar:** `AGENTS.md`, `.claude/settings.json`, `docs/agent-kit/README.md`, [AI_USAGE.md](../../AI_USAGE.md) §4, §6.1 e §8, [golden-tasks](../evidence/phase-5-6/golden-tasks/GT-1/README.md), [skills-review](../evidence/phase-5-6/skills-review.md) §5.
+**Evidência:** `kit-lint` no CI; CHANGELOG das skills; notas em `docs/ai-sessions/`; AI_USAGE §6.1 (2 sucessos — H2/`ON CONFLICT` e PIT — e 1 falha — correções da 5.2 sem poder executar —, com prompts literais).
+**Reconhecer:** os casos do §6.1 foram selecionados pelo agente entre candidatos e **aguardam a revisão do autor**; as Golden Tasks **não** têm independência estrita (mesma ferramenta/modelo), a validação de GT-2/GT-3 é **relato do autor** sem log bruto e GT-3 registra um desvio de processo (Git de escrita pontual, revertido); as skills **nunca foram carregadas/testadas no Claude Code** e o efeito das permissões é **não validado**.
 
 ## Perguntas-relâmpago (respostas curtas)
 
@@ -83,4 +86,6 @@
 | Autenticação? | Fora de escopo por decisão documentada (PRD, ADR-0009); risco residual alto se exposto sem gateway — [security-review](../evidence/phase-5-6/security-review.md) |
 | Por que H2 no modo local? | Demonstração sem Docker; **não** prova concorrência/Outbox/Kafka (ADR-0016) |
 | As ADRs estão aceitas? | Não: todas `Proposta`; critérios de aceite da ADR-0020 estão na própria ADR |
-| O CI está 100% verde? | `main@3e164a7` e `main@3f84798` verdes nos runs citados; "100% verde no commit final desta fase" **ainda não verificado** |
+| O CI está 100% verde? | `main@3e164a7`, `main@3f84798` e `main@2558026` (pós-merge da PR #27, run 48697013134) verdes; "100% verde no commit final desta fase" **ainda não verificado** (a branch não está integrada) |
+| O CI impede o merge? | Configurado: o ruleset exige 5 checks; **bloqueio não demonstrado** por PR de teste; `dependency-review` não é obrigatório |
+| O Validation Kit passa? | Nas duas execuções: todas as etapas executadas ficaram `OK` (exceto 1 não obrigatória na primeira), mas 4 obrigatórias ficaram `NOTRUN` (ShellCheck, Gitleaks, Trivy FS/imagem) ⇒ **INCOMPLETO**, não `PASS` |

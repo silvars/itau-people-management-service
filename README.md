@@ -2,7 +2,7 @@
 
 Serviço backend do time de **Gente & Gestão**: colaboradores, departamentos e cargos, com eventos assíncronos de domínio. Java 21 · Spring Boot 4.2 · arquitetura hexagonal + DDD · PostgreSQL · Flyway.
 
-> **Estado (2026-12-11, `main@3f84798`):** fases 1 a 5.5 integradas; **Fase 5.6 (prova final de qualidade e conformidade) em andamento** — [índice de evidências](docs/evidence/phase-5-6/README.md). O CI roda `build-test`, `quality`, `mutation`, `clean-start` e `security` mais o Dependency Review em PR; **a `main` ainda não exige esses checks para merge** (lacuna registrada em [ci-blocking-evidence](docs/evidence/phase-5-6/ci-blocking-evidence.md)). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
+> **Estado (2026-12-11; `main@2558026`, branch `feat/phase-5-6-golden-tasks` em `6922f6e` ainda **não integrada**):** fases 1 a 5.5 integradas; **Fase 5.6 (prova final de qualidade e conformidade) em andamento, não concluída** — [índice de evidências](docs/evidence/phase-5-6/README.md). O CI roda `build-test`, `quality`, `mutation`, `clean-start` e `security` mais o Dependency Review em PR; o ruleset da `main` **exige** os cinco primeiros checks, mas o **bloqueio efetivo do merge ainda não foi demonstrado** ([ci-blocking-evidence](docs/evidence/phase-5-6/ci-blocking-evidence.md) §6). Diário de engenharia com agentes: [AI_USAGE.md](AI_USAGE.md).
 
 ## Visão executiva
 
@@ -30,7 +30,7 @@ Estes controles **detectam**; não é afirmado que sejam suficientes. Limites e 
 
 **Decisões técnicas.** [ADRs](docs/adr/README.md) (todas `Proposta`, aguardando aprovação formal), [SPEC](docs/spec.md), [PRD](docs/prd.md). **Uso de IA e evidências:** [AI_USAGE.md](AI_USAGE.md), [Agent Engineering Kit](docs/agent-kit/README.md), [roteiro de defesa técnica](docs/engineering/defense-notes.md), [evidências da Fase 5.6](docs/evidence/phase-5-6/README.md).
 
-**Ainda pendente na Fase 5.6** (não declarado como feito): Golden Tasks, Violation Injection, registro de execuções reais, validação final reproduzível, `main` verde no commit final, branch protection.
+**Ainda pendente na Fase 5.6** (não declarado como feito): resultados reais da Violation Injection (roteiro pronto em [violation-injection](docs/evidence/phase-5-6/violation-injection/README.md)), prova de que o CI **bloqueia** o merge, validação final reproduzível (nenhum `PASS` completo do Validation Kit: 4 etapas obrigatórias `NOTRUN` localmente, ver [validation-runs](docs/evidence/phase-5-6/validation-runs/README.md)), `main` verde no commit final, aprovação formal das ADRs e a revisão do autor dos casos de [AI_USAGE §6.1](AI_USAGE.md). **Já registrado, com limites:** três execuções reais, Golden Tasks GT-1/2/3 (independência parcial; validação relatada pelo autor) e revisões de segurança, Outbox/Kafka e skills.
 
 ## Começar em 2 minutos
 
@@ -216,7 +216,7 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 
 ## Agent Engineering Kit
 
-**Skills 3.4/3.5/4.x mergeadas** (PRs #12, #13, #16): 9 skills em `.claude/skills/` (7 de camada, `agent-kit-maintenance` e `event-driven-outbox`), `kit-lint` no CI, `AGENTS.md`/`CLAUDE.md`/`.claude/settings.json` (PR #11, mergeada com ressalva). **Revisadas na Fase 5.6 (A-03)** contra o código real: [skills-review](docs/evidence/phase-5-6/skills-review.md). **Pendentes:** carregamento real das skills e efeito das permissões **no Claude Code** (nunca validados) e as Golden Tasks (prova de uso por agente independente, ainda não executadas). Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md); índice: [docs/agent-kit](docs/agent-kit/README.md); evidências: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
+**Skills 3.4/3.5/4.x mergeadas** (PRs #12, #13, #16): 9 skills em `.claude/skills/` (7 de camada, `agent-kit-maintenance` e `event-driven-outbox`), `kit-lint` no CI, `AGENTS.md`/`CLAUDE.md`/`.claude/settings.json` (PR #11, mergeada com ressalva). **Revisadas na Fase 5.6 (A-03)** contra o código real: [skills-review](docs/evidence/phase-5-6/skills-review.md). **Pendentes:** carregamento real das skills e efeito das permissões **no Claude Code** (nunca validados); prova de uso por agente **estritamente independente** (as Golden Tasks GT-1/2/3 foram executadas, com independência parcial e validação relatada pelo autor). Plano: [agent-kit-plan](docs/engineering/agent-kit-plan.md); índice: [docs/agent-kit](docs/agent-kit/README.md); evidências: [docs/ai-sessions/](docs/ai-sessions/README.md). Diário: [AI_USAGE.md](AI_USAGE.md).
 
 ## Estado do projeto
 
@@ -230,11 +230,11 @@ Hexagonal com as camadas do desafio, como **módulos Maven**: `domain` (puro Jav
 | API governance e observabilidade (fatia 4.6): `API-Version`, OpenAPI por operação, `correlationId`, liveness/readiness, logs JSON | ✅ **mergeada (PR #20)**; métricas Micrometer e tracing distribuído seguem **fora** ([ADR-0019](docs/adr/0019-api-governance-and-operational-observability.md)) |
 | Fase 5.1/5.2 — gaps de concorrência, ordem do outbox, PII em log, 406/413 | ✅ **mergeada (PR #21)**; decisões na [ADR-0020](docs/adr/0020-phase-5-quality-hardening-fixes.md) (`Proposta`) |
 | Fase 5.3 — mutation testing (PIT) do `domain`, limiar 90% | ✅ **mergeada (PR #22)** |
-| Fases 5.4/5.5 — CI (`mutation`, `clean-start`, `security`), Dependency Review, Dependabot | ✅ **mergeadas (PR #24)**; checks **não exigidos** para merge (sem branch protection) |
+| Fases 5.4/5.5 — CI (`mutation`, `clean-start`, `security`), Dependency Review, Dependabot | ✅ **mergeadas (PR #24)**; ruleset da `main` exige `build-test`, `quality`, `clean-start`, `mutation`, `security` (não exige `dependency-review`); bloqueio não demonstrado |
 | ArchUnit (fatia 3.1) | ✅ mergeado (PR #9) |
 | Spotless, gates de cobertura G1–G3, CI `build-test`/`quality` e pre-commit opcional (fatia 3.2) | ✅ mergeado (PR #10; [quality-gates](docs/engineering/quality-gates.md)); PR template e `CODEOWNERS` seguem pendentes |
 | `AGENTS.md`, `CLAUDE.md` e `.claude/settings.json` (fatia 3.3) | 🟡 **mergeado com ressalva** (PR #11): validado **por schema** e **por CI de build**; **efeito real no Claude Code pendente** ([permissões](docs/agent-kit/data-and-permissions.md)) |
-| Skills e `kit-lint` (fatias 3.4, 3.5, 4.3) | 🟡 **mergeados** (PRs #12, #13, #16); `kit-lint` no CI; revisadas na 5.6 ([skills-review](docs/evidence/phase-5-6/skills-review.md)); **sem prova de uso por agente independente** (Golden Tasks pendentes) e **não carregadas/testadas no Claude Code** |
-| **Fase 5.6** — prova final (AI_USAGE, Golden Tasks, Violation Injection, CI bloqueante, validação final) | 🟡 **em andamento**; rodada 1 (diagramas, revisões, sincronização) feita; o resto **pendente** — [índice](docs/evidence/phase-5-6/README.md) |
+| Skills e `kit-lint` (fatias 3.4, 3.5, 4.3) | 🟡 **mergeados** (PRs #12, #13, #16); `kit-lint` no CI; revisadas na 5.6 ([skills-review](docs/evidence/phase-5-6/skills-review.md)); Golden Tasks executadas com **independência parcial** ([GT-1](docs/evidence/phase-5-6/golden-tasks/GT-1/README.md), [GT-2](docs/evidence/phase-5-6/golden-tasks/GT-2/README.md), [GT-3](docs/evidence/phase-5-6/golden-tasks/GT-3/README.md)); **não carregadas/testadas no Claude Code** |
+| **Fase 5.6** — prova final (AI_USAGE, Golden Tasks, Violation Injection, CI bloqueante, validação final) | 🟡 **em andamento, não concluída**; feitos (com limites): `AI_USAGE` §6.1, GT-1/2/3, 3 execuções catalogadas, revisões, diagramas, defesa; **pendentes:** resultados da Violation Injection, prova de bloqueio do CI, validação final, `main` verde no commit final — [índice](docs/evidence/phase-5-6/README.md) |
 
 Documentos: [PRD](docs/prd.md) · [SPEC](docs/spec.md) · [ADRs](docs/adr/README.md) · [matriz de rastreabilidade](docs/engineering/requirements-matrix.md) · [diagramas](docs/architecture/diagrams/README.md) · [evidências da Fase 5.6](docs/evidence/phase-5-6/README.md) · [roteiro de defesa técnica](docs/engineering/defense-notes.md).

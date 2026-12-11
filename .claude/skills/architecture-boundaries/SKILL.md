@@ -2,7 +2,7 @@
 name: architecture-boundaries
 description: Decide em qual módulo e camada do People Management Service (domain, application, infrastructure, interfaces, app) um código novo pertence, e como corrigir uma violação das regras ArchUnit ou do enforcer. Use ao criar ou mover classes e pacotes, ao adicionar dependência entre módulos, ou quando `./mvnw -pl app -am test` falhar em LayerRulesTest, FrameworkIsolationRulesTest, DesignConventionsRulesTest ou ModuleIsolationRulesTest. Não use para decidir modelagem, SQL ou contrato HTTP (skills irmãs).
 metadata:
-  version: "2"
+  version: "3"
   owner: engineering
 ---
 
@@ -44,13 +44,13 @@ Código em `app/src/test/java/br/com/itau/people/architecture/`; a mensagem do t
 | `entitiesOnlyInInfrastructure` | `@Entity` fora de `infrastructure` | crie `...JpaEntity` em `infrastructure` e mapeie (`persistence-and-migrations`) |
 | `domainAndApplicationDoNotKnowKafka`, `kafkaOnlyInMessagingPackage` (FrameworkIsolation) | Kafka fora de `infrastructure.messaging` | mova para `infrastructure/messaging` (ex.: `KafkaMessagePublisher`); `application` só publica via a porta `DomainEventPublisher` (`event-driven-outbox`) |
 | `useCases*`, `useCasesDoNotDependOnEachOther`, `executeDoesNotDeclareCheckedExceptions`, `*ThrowablesAreUnchecked`, `repositoryPortsAreInterfaces` (DesignConventions) | convenções de caso de uso, exceção e porta | `application-use-cases` e `domain-modeling` |
-| `organizationDoesNotDependOnEmployee` (ModuleIsolation) | `organization` depender de `employee` | `employee` existe desde a fatia 4.2, então a regra deixou de ser vacuosa por falta do módulo; **não há registro de violação controlada** que a prove (**lacuna**, ver regra 4) |
+| `organizationDoesNotDependOnEmployee` (ModuleIsolation) | `organization` depender de `employee` | `employee` existe desde a fatia 4.2; a regra é **provada** por `ModuleIsolationRuleProofTest` (GT-3, Fase 5.6), que a avalia contra um *fixture* de violação em `src/test/java` (a prova vive no próprio teste, sem arquivo temporário) |
 
 ## Regras
 1. Violação em teste de arquitetura: **corrija o código**. Não edite, enfraqueça, exclua nem suprima a regra; se a regra estiver errada, proponha **ADR**.
 2. Módulo, camada ou dependência Maven novos **exigem ADR**. `domain` só tem dependência de teste; `application` só depende de `domain` e o `bannedDependencies` barra Spring/Jakarta.
 3. Não crie abstração sem uso real nesta tarefa (AGENTS.md, L7).
-4. Regra nova nasce com **violação controlada** que a faça falhar (arquivo temporário, removido depois). Regra que passa sem nada a barrar é vacuosa: marque-a e registre a prova quando houver (`ModuleIsolationRulesTest` ainda não tem).
+4. Regra nova nasce com **violação controlada** que a faça falhar (arquivo temporário, removido depois — ou, preferível quando couber, um teste que avalia a própria regra contra um *fixture* em `src/test/java`, como `ModuleIsolationRuleProofTest`). Regra que passa sem nada a barrar é vacuosa: marque-a e registre a prova.
 
 ## Como validar
 ```bash
