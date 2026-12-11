@@ -124,6 +124,10 @@ def _compute_overall_status(steps: list[dict]) -> str:
     mandatory_statuses = [step["status"] for step in steps if step["mandatory"]]
     if not mandatory_statuses:
         return "INCOMPLETE"
+    # Fail closed: somente OK é evidência positiva. Status desconhecido ou
+    # malformado não pode ser promovido a PASS por engano.
+    if any(status not in {"OK", "FAIL", "NOTRUN"} for status in mandatory_statuses):
+        return "FAIL"
     if any(status == "FAIL" for status in mandatory_statuses):
         return "FAIL"
     if any(status == "NOTRUN" for status in mandatory_statuses):
