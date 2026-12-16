@@ -30,7 +30,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jacoco.version>0.8.16</jacoco.version>
     <enforcer.version>3.7.0</enforcer.version>
-    <springdoc.version>3.2.1</springdoc.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <!-- Mesma versão que o springdoc 3.2.1 resolve (swagger-core 3.0.0): só as anotações, em interfaces -->
     <swagger-annotations.version>3.0.0</swagger-annotations.version>
     <archunit.version>1.5.1</archunit.version>
@@ -54,7 +54,7 @@
          (corrigido na 1.11.4); snappy-java 1.1.10.7 → CVE-2026-108106/CVE-2026-93451 (corrigido na
          1.1.10.9). Reavaliar quando o kafka-clients subir de versão (o BOM pode voltar a gerenciar
          sozinho). -->
-    <lz4-java.version>1.15.0</lz4-java.version>
+    <lz4-java.version>1.16.0</lz4-java.version>
     <snappy-java.version>1.1.10.12</snappy-java.version>
   </properties>
 
